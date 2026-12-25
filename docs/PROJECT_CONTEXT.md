@@ -2,6 +2,10 @@
 
 This file gives future contributors and coding models a compact map of the current project and the reasons behind important decisions.
 
+## Product direction
+
+The long-term goal is an independent desktop design app with a workflow comparable to Cricut Design Space: create or import artwork, prepare it, preview the work area, and control the machine. The Cricut Maker is driven through the open CutCutGo firmware. Build toward that goal in small, usable increments, using the physical Maker to validate device behavior when a test is needed.
+
 ## Architecture
 
 1. Electron hosts the React/TypeScript UI in `studio/frontend/`.
@@ -28,3 +32,5 @@ These points are recorded for safe follow-up; firmware-level behavior should be 
 - 2026-12-25: Fixed SVG parser integration in `studio/frontend/src/renderer/App.tsx`. The parser returns `{ paths, normOffsetX, normOffsetY }`; the UI had stored that object as if it were a path array. The UI now stores the path list and passes the normalization offset to the canvas. Raster imports reset the SVG-only offset.
 - 2026-12-25: Reworked the root README to describe the current desktop app, documented the local reference snapshots, and ignored the downloaded reference trees/archives so large upstream assets are not added to the Studio repository accidentally.
 - 2026-12-25: Compared the local CutCutGo firmware source with the Studio tool selection. Firmware `T0`/`T1` handling matches the app's pen/blade mapping. Fixed explicit job pressure values being ignored by `CricutMaker.setup()`; labeled the setting as Z-axis tool lowering in millimetres. A pen-only paper test is the next hardware check.
+- 2026-12-25: Added `examples/pen-test.svg`, a small closed outline for the first manual pen test of the lowering setting.
+- 2026-12-25: Recorded the user's product direction: build an independent Design-Space-like app around CutCutGo, incrementally.
