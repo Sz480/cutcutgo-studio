@@ -155,6 +155,8 @@ Use the **X Offset** and **Y Offset** fields to shift the cut area. Positive X s
 
 The default mat size is **304.8 × 609.6 mm** (12 × 24 in). Place your material in the upper-left corner of the mat, aligned with the registration marks. Load the mat into the machine as you would normally for CutCutGo.
 
+**Mat buttons.** The sidebar has a *Matte* panel. *Einziehen* pulls the mat in by the *Einzug* distance (default 10 mm) so it sits under the feed rollers; *Ausfahren* moves it back out by the same distance so you can take it out. A finished job returns the mat to where it was when the job started (still pulled in), so press *Ausfahren* afterwards. The job position is corrected automatically for the pulled-in distance. Please use either these buttons or the physical one on the machine, not both in a row: the machine's own button moves the mat by a fixed 50 mm without telling the app.
+
 The canvas in the app represents this mat. Your design is positioned relative to the mat origin (top-left corner). Use X/Y offsets to move the design away from the edge if needed.
 
 ---
