@@ -76,6 +76,10 @@ Firmware facts verified locally:
 
 Plan: (0) build the unmodified source and compare with the official UF2; (1) replace burst driving by per-axis proportional drive with encoder feedback (needs a look at the PWM period/resolution in `hal/motor.c`); (2) protocol work: real MPos, buffer state, safe queue flush, mat commands + physical button behaviour, no Y re-zero on `$H`, version string. Open decisions: firmware inside this repo (`firmware/`) or a fork; CI on GitHub vs local MPLAB X.
 
+Motor drive facts for the firmware redesign (read from `firmware/cutcutgo.X/src/hal/`, 2026-12-25): SYS_FREQ 96 MHz; the motor PWM is Timer 2 at **20 kHz with PR2 = 2400** (inaudible, ~11 bit duty resolution); `hal_motor_set_speed()` writes the duty register (`OCxRS`) directly; the H-bridge is driven in slow-decay mode (one input high, the other PWM'd), STOP = brake (both high). Today X runs bursts at `HAL_MOTOR_SPEED_X` 2000 (83 % duty), Y at 1500 (62 %). So proportional drive needs no hardware change. The encoder gives 8 counts per GRBL step (X about 94 counts/mm, Y about 233 counts/mm), counted in a change-notification ISR; Timer 1 gives a 1 kHz tick (usable as control tick; timer slots have 1 ms granularity). **Trap:** `hal_motor_stall_detection()` runs every ms and declares a hard limit when a DRIVEN motor shows no encoder progress between two ticks; a slowly crawling minor axis (X can be below 0.2 counts per ms) would trigger it falsely, so the stall check must be reworked together with the drive. Z (tool motor) uses the same burst mechanism and can stay unchanged at first.
+
+Toolchain on the user's private notebook (2026-12-25): MPLAB X IDE 6.20 (do not update), XC32 **v4.45** (project file asks for v4.20, the official firmware was built with 4.35), configuration `cutcutgo_bl`. A byte-identical match with the official UF2 is therefore not expected.
+
 ## Work log
 
 - 2026-12-25: Mat load/eject confirmed on hardware (button, eject after job, job shift gone). Earlier the same day: pen and blade pass the pen test; status dot and Cancel work; Cancel run-out parked as a known minor issue.
