@@ -59,13 +59,14 @@ class CutJob(BaseModel):
 class JobResponse(BaseModel):
     success: bool
     message: str
+    cancelled: bool = False
     bbox: Optional[dict] = None
     optimized_paths: Optional[PathList] = None
 
 
 class DeviceStatus(BaseModel):
     connected: bool
-    status: str  # "ready" | "moving" | "unloaded" | "not_found" | "error"
+    status: str  # "ready" | "moving" | "not_found" | "error" | "unknown"
     version: Optional[str] = None
     port: Optional[str] = None
 
@@ -86,7 +87,14 @@ class ToolRequest(BaseModel):
     action: str  # "up" | "pen" | "blade"
 
 
+class MatRequest(BaseModel):
+    action: str  # "load" | "eject"
+    load_mm: float = Field(default=10.0, gt=0, le=50, description="How far 'load' pulls the mat in")
+
+
 class PositionResponse(BaseModel):
     x_mm: float
     y_mm: float
     tool_state: str  # "up" | "pen" | "blade"
+    mat_state: str = "unknown"  # "out" | "loaded" | "unknown"
+    mat_feed_mm: float = 0.0

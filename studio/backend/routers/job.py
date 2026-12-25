@@ -3,12 +3,15 @@ import threading
 from fastapi import APIRouter, HTTPException, Query
 
 from studio.backend.models import CutJob, JobResponse
-from studio.backend.device_service import get_device_service
+from studio.backend.device_service import get_device_service, DeviceBusyError
+from cutcutgo.Cutcutgo import JobCancelled
 from studio.backend.optimizer_service import optimize_paths
 
 router = APIRouter()
 
 _cancel_event = threading.Event()
+# Held for the whole duration of a device job; also tells /cancel whether one runs.
+_job_guard = threading.Lock()
 
 # Physical distance from GRBL home to the top-left corner of the paper/mat.
 # Applied on top of the user's x/y_offset (which is paper-relative, 0 = paper corner).
@@ -19,18 +22,20 @@ _TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
 
 
 def _run_cut_job(job: CutJob, dry_run: bool) -> dict:
-    _cancel_event.clear()
     optimized = optimize_paths(job.paths, job.settings)
     path_tuples = [[(pt[0], pt[1]) for pt in path] for path in optimized]
 
-    # Check cancellation before touching the device
-    if _cancel_event.is_set():
-        raise RuntimeError("Job cancelled before device communication started")
-
-    s = job.settings
     svc = get_device_service()
-    device = svc.get_raw()
 
+    def run(device):
+        return _stream_to_device(device, job, path_tuples, dry_run, svc.mat_feed_mm())
+
+    return svc.run_job(run, _cancel_event)
+
+
+def _stream_to_device(device, job: CutJob, path_tuples, dry_run: bool,
+                      mat_feed_mm: float = 0.0) -> dict:
+    s = job.settings
     # setup() confirmed parameters from CricutMaker.setup() signature:
     # media, speed, pressure, toolholder, pen, autoblade, depth,
     # bladediameter, sw_clipping, sharpencorners
@@ -55,7 +60,9 @@ def _run_cut_job(job: CutJob, dry_run: bool) -> dict:
         pathlist=path_tuples,
         mediawidth=s.media_width_mm,
         mediaheight=s.media_height_mm,
-        offset=(s.x_offset + home_x, s.y_offset + home_y),
+        # '$H' makes the mat's current position Y=0, so a mat the app pulled in
+        # by mat_feed_mm would shift the job by that much: shift it back.
+        offset=(s.x_offset + home_x, s.y_offset + home_y - mat_feed_mm),
         bboxonly=dry_run,
         endposition="below",
     )
@@ -91,15 +98,33 @@ def job_send(
             optimized_paths=optimized,
         )
 
+    if not _job_guard.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="A job is already running")
+    # A cancel pressed while optimizing is still honoured: the driver checks
+    # the event before its first command.
+    _cancel_event.clear()
     try:
         bbox = _run_cut_job(job, dry_run)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except JobCancelled:
+        return JobResponse(success=False, cancelled=True, message="Job cancelled: machine stopped, tool raised. Re-homing is recommended.")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        _job_guard.release()
 
     return JobResponse(success=True, message="Job complete", bbox=bbox)
 
 
 @router.post("/cancel")
 def job_cancel() -> dict:
-    _cancel_event.set()
-    return {"cancelled": True}
+    """Ask the running job to stop before its next device command.
+
+    The move already acknowledged by the machine finishes; the tool is then
+    raised. Has no effect when no job is running.
+    """
+    running = _job_guard.locked()
+    if running:
+        _cancel_event.set()
+    return {"cancelled": True, "job_running": running}

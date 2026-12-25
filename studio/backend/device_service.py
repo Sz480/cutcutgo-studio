@@ -3,14 +3,51 @@ import sys
 import time
 import threading
 import datetime
+import re
 from collections import deque
+from contextlib import contextmanager
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).parent.parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from cutcutgo.Cutcutgo import CricutMaker  # type: ignore[import]
+from cutcutgo.Cutcutgo import CricutMaker, JobCancelled  # type: ignore[import]
+
+
+# How far 'load' pulls the mat in so it sits under the feed rollers.
+#
+# The firmware does not really track Y (MPos stays 0). '$H', which every job
+# starts with, makes the mat's current position the new Y=0, and a job ends with
+# G01Y0, i.e. back where the mat was at job start. So a mat loaded by the app
+# stays loaded after a job, and the job geometry is relative to the loaded
+# position: the job must be shifted back by the loaded distance (mat_feed_mm()).
+MAT_LOAD_MM = 10.0
+
+
+class DeviceBusyError(RuntimeError):
+    """Raised when another operation (job, jog, home, ...) owns the serial port."""
+
+
+_GRBL_STATE_MAP = {
+    "idle": "ready",
+    "run": "moving",
+    "jog": "moving",
+    "home": "moving",
+    "hold": "moving",
+    "alarm": "error",
+}
+
+
+def parse_grbl_status(line: bytes) -> str:
+    """Map a GRBL '?' report such as b'<Idle|MPos:0,0,0|...>' to an app status.
+
+    Returns 'unknown' when the line is not a status report.
+    """
+    m = re.search(rb"<\s*([A-Za-z]+)", line)
+    if not m:
+        return "unknown"
+    return _GRBL_STATE_MAP.get(m.group(1).decode("ascii").lower(), "unknown")
 
 
 class DeviceService:
@@ -31,11 +68,140 @@ class DeviceService:
         self._pos_x: float = 0.0
         self._pos_y: float = 0.0
         self._tool_state: str = "up"
-        self._cmd_log: deque[str] = deque(maxlen=200)
+        self._mat_state: str = "unknown"   # "out" | "loaded" | "unknown"
+        self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
+        self._cmd_log: deque[str] = deque(maxlen=1000)
+
+    @contextmanager
+    def _exclusive(self):
+        """Own the serial port, or fail fast with DeviceBusyError.
+
+        Every operation that writes to the device goes through this lock, so a
+        running job and a jog/home/tool command can never interleave.
+        """
+        if not self._lock.acquire(blocking=False):
+            raise DeviceBusyError("Device is busy with another operation")
+        try:
+            yield
+        finally:
+            self._lock.release()
+
+    def run_job(self, fn, cancel_event: threading.Event):
+        """Run fn(device) with exclusive port access and cancel support.
+
+        GRBL acknowledges ('ok') a line as soon as it is queued in its planner,
+        not when the move has run. So after fn() has streamed everything we keep
+        the port and wait until the machine reports Idle; only then is the job
+        done. A cancel, during streaming or while waiting, stops sending,
+        lets the already queued moves finish and raises the tool before
+        JobCancelled is re-raised to the caller.
+        """
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            d.cancel_check = cancel_event.is_set
+            d.y_ref_job = False
+            self._log("--  job start")
+            try:
+                result = fn(d)
+                self._wait_until_idle(d, cancel_event)
+                # plot() ends with G01Y0: the mat is back where it was at job
+                # start, so the mat state is unchanged and Y tracking restarts.
+                self._pos_y = 0.0
+                return result
+            except JobCancelled:
+                d.cancel_check = None
+                self._stop_and_raise_tool(d)
+                d.tool_up = True
+                self._tool_state = "up"
+                raise
+            finally:
+                d.cancel_check = None
+
+    def _log(self, text: str) -> None:
+        ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        self._cmd_log.append(f"{ts}  {text}")
+
+    def _query_state(self, d: "CricutMaker", trace: bool = False) -> str:
+        """Send GRBL '?' and return the parsed state (see parse_grbl_status).
+
+        trace=True writes every raw reply to the command log (used while a job
+        runs, to learn what the firmware reports during motion).
+        """
+        d.dev.reset_input_buffer()
+        d.dev.write(b"?")
+        prev = d.dev.timeout
+        d.dev.timeout = 1
+        try:
+            for _ in range(3):
+                line = d.dev.readline()
+                if trace:
+                    self._log(f"?> {line!r}")
+                if not line:
+                    break
+                state = parse_grbl_status(line)
+                if state != "unknown":
+                    return state
+        finally:
+            d.dev.timeout = prev
+        return "unknown"
+
+    def _wait_until_idle(
+        self,
+        d: "CricutMaker",
+        cancel_event: threading.Event,
+        timeout_s: float = 1800.0,
+        poll_s: float = 0.25,
+        max_silent_polls: int = 8,
+    ) -> None:
+        """Block until GRBL reports Idle. Raises JobCancelled on cancel.
+
+        Gives up (returns) when GRBL reports an alarm, when it stays silent for
+        max_silent_polls polls in a row, or after timeout_s, so a firmware that
+        does not answer '?' cannot hang the job forever.
+        """
+        deadline = time.monotonic() + timeout_s
+        silent = 0
+        self._log("--  all commands sent, waiting for Idle")
+        while time.monotonic() < deadline:
+            if cancel_event.is_set():
+                self._log("--  cancel seen while waiting")
+                raise JobCancelled()
+            state = self._query_state(d, trace=True)
+            if state == "ready":
+                return
+            if state == "error":
+                return
+            silent = silent + 1 if state == "unknown" else 0
+            if silent >= max_silent_polls:
+                return
+            time.sleep(poll_s)
+
+    def _stop_and_raise_tool(self, d: "CricutMaker") -> None:
+        """Stop feeding the machine and raise the tool, without any reset.
+
+        Hardware finding (2026-12-25): '!' + Ctrl-X (+ '$X') puts the CutCutGo
+        firmware into a red-LED error state that needs a power cycle, so no
+        real-time or reset commands are used. Moves already queued in the
+        planner finish; the tool-up command queues behind them and runs last.
+        """
+        self._cmd_log.append("--  CANCEL: stop sending, queue G01Z0F10")
+        try:
+            self._send_timed(d, [b"G01Z0F10"], timeout_s=60.0)
+            if d.y_ref_job:
+                # Y=0 is this job's start position: bring the mat back to where
+                # it was before the job. Without a reference ('$H' not yet sent)
+                # Y was not touched and must not be moved.
+                self._send_timed(d, [b"G01Y0F10"], timeout_s=60.0)
+                self._pos_y = 0.0
+            self._wait_until_idle(d, threading.Event(), timeout_s=120.0)
+        except Exception as exc:
+            self._cmd_log.append(f"--  CANCEL cleanup failed: {exc}")
 
     def connect(self) -> None:
         """Attempt to find and connect to the device. Raises RuntimeError if not found."""
-        with self._lock:
+        with self._exclusive():
             if self._device is not None:
                 return
             try:
@@ -80,7 +246,7 @@ class DeviceService:
         return list(self._cmd_log)
 
     def disconnect(self) -> None:
-        with self._lock:
+        with self._exclusive():
             if self._device is not None:
                 try:
                     dev = getattr(self._device, "dev", None)
@@ -93,17 +259,32 @@ class DeviceService:
             self._pos_x = 0.0
             self._pos_y = 0.0
             self._tool_state = "up"
+            self._mat_state = "unknown"
+            self._mat_feed_mm = 0.0
 
     def is_connected(self) -> bool:
         return self._device is not None
 
     def status(self) -> str:
+        """Live GRBL state: ready | moving | error | unknown | not_found.
+
+        While another operation owns the port, report 'moving' without touching
+        the serial line. 'unknown' means the firmware gave no parsable report.
+        """
         if self._device is None:
             return "not_found"
+        if not self._lock.acquire(blocking=False):
+            return "moving"
         try:
-            return self._device.status()
-        except Exception:
-            return "error"
+            d = self._device
+            if d is None:
+                return "not_found"
+            try:
+                return self._query_state(d)
+            except Exception:
+                return "error"
+        finally:
+            self._lock.release()
 
     def version(self) -> str | None:
         if self._device is None:
@@ -115,7 +296,7 @@ class DeviceService:
 
     def jog(self, dx_mm: float, dy_mm: float) -> None:
         """Move by relative offset; clamps to non-negative positions. Always raises tool."""
-        with self._lock:
+        with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
             new_x = max(0.0, self._pos_x + dx_mm)
@@ -128,7 +309,7 @@ class DeviceService:
 
     def home(self) -> None:
         """Raise tool, run homing cycle ($H), wait for completion, reset position."""
-        with self._lock:
+        with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
             d = self._device
@@ -163,7 +344,7 @@ class DeviceService:
         after T1. T2 only switches the carriage; an explicit G01Z is needed.
         Always raise the current tool before switching carriages.
         """
-        with self._lock:
+        with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
             d = self._device
@@ -195,20 +376,65 @@ class DeviceService:
                 raise ValueError(f"Unknown action: {action!r}")
             self._tool_state = action
 
+    def mat_feed_mm(self) -> float:
+        """Distance the app pulled the mat in (0 when out or unknown)."""
+        return self._mat_feed_mm if self._mat_state == "loaded" else 0.0
+
+    def mat_move(self, action: str, load_mm: float = MAT_LOAD_MM) -> None:
+        """Load or eject the mat, like the up/down button on the machine.
+
+        'load'  pulls the mat in by load_mm so it sits under the feed rollers
+                (no-op when it is already loaded, to avoid feeding twice).
+        'eject' moves it back out by the distance it was pulled in; when that is
+                not known it moves back by load_mm, so the button never gets
+                stuck on a wrong state.
+        The firmware does not track Y across jobs, so moves are relative to the
+        tracked Y. The tool is raised first, and the call returns once idle.
+        """
+        if action not in ("load", "eject"):
+            raise ValueError(f"Unknown mat action: {action!r}")
+        if not 0 < load_mm <= 50:
+            raise ValueError("load_mm must be within (0, 50]")
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            if action == "load":
+                if self._mat_state == "loaded":
+                    return
+                delta = load_mm
+            else:
+                delta = -(self._mat_feed_mm if self._mat_state == "loaded" else load_mm)
+            target = self._pos_y + delta
+            self._send_timed(d, [b"G01Z0F10"])
+            d.tool_up = True
+            self._tool_state = "up"
+            self._send_timed(d, [b"G01Y%fF10" % target], timeout_s=60.0)
+            self._wait_until_idle(d, threading.Event(), timeout_s=120.0)
+            self._pos_y = target
+            self._mat_state = "loaded" if action == "load" else "out"
+            self._mat_feed_mm = load_mm if action == "load" else 0.0
+
     def send_raw(self, cmd: str) -> None:
-        with self._lock:
+        with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
             self._send(self._device, [cmd.encode("ascii")])
 
     def reset_position(self) -> None:
         """Reset tracked (x, y) to (0, 0) without moving the device."""
-        with self._lock:
+        with self._exclusive():
             self._pos_x = 0.0
             self._pos_y = 0.0
 
     def get_position(self) -> dict:
-        return {"x_mm": self._pos_x, "y_mm": self._pos_y, "tool_state": self._tool_state}
+        return {
+            "x_mm": self._pos_x,
+            "y_mm": self._pos_y,
+            "tool_state": self._tool_state,
+            "mat_state": self._mat_state,
+            "mat_feed_mm": self._mat_feed_mm if self._mat_state == "loaded" else 0.0,
+        }
 
     def get_raw(self) -> CricutMaker | None:
         return self._device

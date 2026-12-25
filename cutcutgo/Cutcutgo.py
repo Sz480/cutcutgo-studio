@@ -5,6 +5,7 @@
 #
 # [ ] Automatic detection of CutcutGo firmware 
 
+import math
 import os
 import re
 import sys
@@ -58,7 +59,53 @@ def to_bytes(b_or_s):
   if isinstance(b_or_s, bytes): return b_or_s
   raise TypeError("Value must be a string or bytes.")
 
+_XY_MOVE = re.compile(rb"^G01X(-?\d+(?:\.\d+)?)Y(-?\d+(?:\.\d+)?)F10$")
+
+
+def split_long_moves(cmds, max_step_mm):
+  """Split long straight X/Y moves into collinear pieces of at most max_step_mm.
+
+  GRBL answers 'ok' as soon as a line is queued, and its planner holds only 15
+  blocks. A shape made of a few long edges is therefore queued completely at
+  once and cannot be cancelled. With short pieces the planner holds at most
+  15 * max_step_mm of travel, so a cancel takes effect after a short, bounded
+  run-out. The pieces lie on the original line, the drawn shape is unchanged.
+  The first X/Y move of the list is left alone: its start point is unknown.
+  """
+  if not max_step_mm or max_step_mm <= 0:
+    return list(cmds)
+  out = []
+  prev = None
+  for cmd in cmds:
+    m = _XY_MOVE.match(cmd)
+    if not m:
+      out.append(cmd)
+      continue
+    x, y = float(m.group(1)), float(m.group(2))
+    if prev is not None:
+      n = math.ceil(math.hypot(x - prev[0], y - prev[1]) / max_step_mm)
+      for i in range(1, n):
+        t = i / n
+        out.append(b"G01X%fY%fF10" % (prev[0] + (x - prev[0]) * t,
+                                      prev[1] + (y - prev[1]) * t))
+    out.append(cmd)
+    prev = (x, y)
+  return out
+
+
+class JobCancelled(Exception):
+  """Raised between two device commands when cancel_check() reports a cancel."""
+
+
 class CricutMaker:
+  # Longest single X/Y move sent to the firmware, see split_long_moves().
+  # Smaller = a Cancel acts sooner, larger = fewer commands. None disables.
+  max_move_mm = 2.0
+  # True once setup() has sent '$H' for the current job. The firmware does not
+  # track Y; '$H' makes the mat's *current* position the new Y=0, and plot() ends
+  # with G01Y0, so a job always returns the mat to where it was at job start.
+  y_ref_job = False
+
   def __init__(self, log=sys.stderr, cmdfile=None, inc_queries=False,
                dry_run=False, progress_cb=None, force_hardware=None):
     """ This initializer simply finds the first known device.
@@ -143,6 +190,9 @@ class CricutMaker:
     self.clip_fuzz = 0.05
     self.mock_response = None
     self.tool_up = True
+    # Optional callable returning True when the running job must stop. It is
+    # checked before every command in send_receive_command().
+    self.cancel_check = None
 
   def __del__(self, *args):
     if self.commands:
@@ -218,6 +268,10 @@ class CricutMaker:
     o = 0
     for cmd in cmds:
       """ Sends a query and returns its response as a string """
+      # Commands are sent one at a time and acknowledged, so stopping here
+      # leaves at most the already-acknowledged move in progress.
+      if self.cancel_check is not None and self.cancel_check():
+        raise JobCancelled()
       if special:
         self.send_special_command(cmd, timeout=tx_timeout)
       else:
@@ -463,12 +517,14 @@ class CricutMaker:
 
     if bboxonly == True:
       # move the bounding box
-      cmd_list = [
-        self.move_mm_cmd(bbox['ury'], bbox['llx']),
-        self.draw_mm_cmd(bbox['ury'], bbox['urx']),
-        self.draw_mm_cmd(bbox['lly'], bbox['urx']),
-        self.draw_mm_cmd(bbox['lly'], bbox['llx']),
-        self.draw_mm_cmd(bbox['ury'], bbox['llx'])]
+      cmd_list = (
+        self.move_mm_cmd(bbox['ury'], bbox['llx']) +
+        self.draw_mm_cmd(bbox['ury'], bbox['urx']) +
+        self.draw_mm_cmd(bbox['lly'], bbox['urx']) +
+        self.draw_mm_cmd(bbox['lly'], bbox['llx']) +
+        self.draw_mm_cmd(bbox['ury'], bbox['llx']))
+
+    cmd_list = split_long_moves(cmd_list, self.max_move_mm)
 
     # Move tool near the media
     self.send_receive_command([
@@ -657,6 +713,7 @@ class CricutMaker:
 
     # Select the right toolholder
     self.send_receive_command([b'T%d' % toolholder, b'$H'])
+    self.y_ref_job = True
     self.tool_up = True
 
     print("toolholder: %d" % toolholder, file=self.log)

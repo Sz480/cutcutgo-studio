@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from studio.backend.models import DeviceStatus, JogRequest, ToolRequest, PositionResponse
-from studio.backend.device_service import get_device_service
+from studio.backend.models import DeviceStatus, JogRequest, ToolRequest, PositionResponse, MatRequest
+from studio.backend.device_service import get_device_service, DeviceBusyError
 
 router = APIRouter()
 
@@ -24,6 +24,8 @@ def device_connect() -> DeviceStatus:
     svc = get_device_service()
     try:
         svc.connect()
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return DeviceStatus(
@@ -36,7 +38,10 @@ def device_connect() -> DeviceStatus:
 
 @router.post("/disconnect")
 def device_disconnect() -> dict:
-    get_device_service().disconnect()
+    try:
+        get_device_service().disconnect()
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     return {"disconnected": True}
 
 
@@ -47,6 +52,8 @@ def device_jog(req: JogRequest) -> dict:
         raise HTTPException(status_code=409, detail="Device not connected")
     try:
         svc.jog(req.dx_mm, req.dy_mm)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return svc.get_position()
@@ -59,6 +66,8 @@ def device_home() -> dict:
         raise HTTPException(status_code=409, detail="Device not connected")
     try:
         svc.home()
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return svc.get_position()
@@ -73,6 +82,24 @@ def device_tool(req: ToolRequest) -> dict:
         raise HTTPException(status_code=422, detail="action must be 'up', 'pen', or 'blade'")
     try:
         svc.set_tool(req.action)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return svc.get_position()
+
+
+@router.post("/mat")
+def device_mat(req: MatRequest) -> dict:
+    svc = get_device_service()
+    if not svc.is_connected():
+        raise HTTPException(status_code=409, detail="Device not connected")
+    if req.action not in ("load", "eject"):
+        raise HTTPException(status_code=422, detail="action must be 'load' or 'eject'")
+    try:
+        svc.mat_move(req.action, req.load_mm)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return svc.get_position()
@@ -81,7 +108,10 @@ def device_tool(req: ToolRequest) -> dict:
 @router.post("/reset-position")
 def device_reset_position() -> dict:
     svc = get_device_service()
-    svc.reset_position()
+    try:
+        svc.reset_position()
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     return svc.get_position()
 
 
@@ -105,6 +135,8 @@ def device_raw(req: RawCommandRequest) -> dict:
         raise HTTPException(status_code=409, detail="Device not connected")
     try:
         svc.send_raw(req.cmd)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return {"sent": req.cmd}
