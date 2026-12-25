@@ -376,6 +376,42 @@ class DeviceService:
                 raise ValueError(f"Unknown action: {action!r}")
             self._tool_state = action
 
+    def run_motion_test(self, cmds: list, cancel_event: threading.Event) -> None:
+        """Run a relative test move list (tool up, no material), see motion_test.py.
+
+        Homes first ($H: X is then known to be at 0, so the relative moves stay
+        in range), runs the moves in G91 and always restores G90. After a
+        cancel the carriage may be displaced: home again.
+        """
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            d.cancel_check = cancel_event.is_set
+            d.y_ref_job = False
+            self._log("--  motion test start")
+            try:
+                self._send(d, [b"$H"])
+                self._wait_until_idle(d, cancel_event, timeout_s=60.0)
+                d.tool_up = True
+                self._tool_state = "up"
+                self._pos_x = 0.0
+                self._pos_y = 0.0            # '$H' made the mat's position Y=0
+                self._send(d, [b"G91"])
+                try:
+                    d.send_receive_command(cmds)
+                    self._wait_until_idle(d, cancel_event, timeout_s=900.0)
+                finally:
+                    d.cancel_check = None
+                    self._send_timed(d, [b"G90"], timeout_s=5.0)
+            except JobCancelled:
+                d.cancel_check = None
+                self._stop_and_raise_tool(d)
+                self._tool_state = "up"
+                raise
+            finally:
+                d.cancel_check = None
+
     def mat_feed_mm(self) -> float:
         """Distance the app pulled the mat in (0 when out or unknown)."""
         return self._mat_feed_mm if self._mat_state == "loaded" else 0.0

@@ -2,7 +2,8 @@ from __future__ import annotations
 import threading
 from fastapi import APIRouter, HTTPException, Query
 
-from studio.backend.models import CutJob, JobResponse
+from studio.backend.models import CutJob, JobResponse, MotionTestRequest
+from studio.backend.motion_test import build_motion_test
 from studio.backend.device_service import get_device_service, DeviceBusyError
 from cutcutgo.Cutcutgo import JobCancelled
 from studio.backend.optimizer_service import optimize_paths
@@ -115,6 +116,36 @@ def job_send(
         _job_guard.release()
 
     return JobResponse(success=True, message="Job complete", bbox=bbox)
+
+
+@router.post("/motion-test", response_model=JobResponse)
+def motion_test(req: MotionTestRequest) -> JobResponse:
+    """Listening test for X/Y motion: tool up, no material. Stop with /cancel."""
+    svc = get_device_service()
+    if not svc.is_connected():
+        raise HTTPException(status_code=409, detail="Device not connected")
+    try:
+        cmds = build_motion_test(
+            req.pattern, req.length_x_mm, req.length_y_mm,
+            req.feed, req.step_mm, req.repeats,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if not _job_guard.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="A job is already running")
+    _cancel_event.clear()
+    try:
+        svc.run_motion_test(cmds, _cancel_event)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except JobCancelled:
+        return JobResponse(success=False, cancelled=True,
+                           message="Test stopped. Press Home before the next move.")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    finally:
+        _job_guard.release()
+    return JobResponse(success=True, message=f"Test done ({len(cmds)} moves)")
 
 
 @router.post("/cancel")

@@ -12,6 +12,7 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { ScalePanel } from './components/ScalePanel'
 import { DeviceStatus } from './components/DeviceStatus'
 import { MatPanel } from './components/MatPanel'
+import { MotionTestPanel } from './components/MotionTestPanel'
 import { ImportPanel } from './components/ImportPanel'
 import { TeachPanel } from './components/TeachPanel'
 import { useTeachPanel } from './hooks/useTeachPanel'
@@ -195,6 +196,10 @@ export default function App() {
             deviceConnected={deviceStatus.connected}
             jobBusy={jobState === 'sending'}
             jobState={jobState}
+          />
+          <MotionTestPanel
+            deviceConnected={deviceStatus.connected}
+            jobBusy={jobState === 'sending'}
           />
           <SettingsPanel
             settings={settings}

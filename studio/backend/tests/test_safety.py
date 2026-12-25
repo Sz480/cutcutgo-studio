@@ -564,3 +564,122 @@ def test_mat_endpoint_validation_and_busy():
     svc.is_connected.return_value = False
     with patch("studio.backend.routers.device.get_device_service", return_value=svc):
         assert client.post("/api/device/mat", json={"action": "eject"}).status_code == 409
+
+
+# ── motion (listening) test ───────────────────────────────────────────────────
+
+import re as _re
+from studio.backend.motion_test import build_motion_test, MAX_COMMANDS
+
+
+def _deltas(cmds):
+    out = []
+    for c in cmds:
+        x = _re.search(rb"X(-?[\d.]+)", c)
+        y = _re.search(rb"Y(-?[\d.]+)", c)
+        out.append((float(x.group(1)) if x else 0.0, float(y.group(1)) if y else 0.0))
+    return out
+
+
+@pytest.mark.parametrize("pattern", ["x", "y", "diagonal", "stairs"])
+def test_motion_test_returns_to_start_and_uses_requested_feed(pattern):
+    cmds = build_motion_test(pattern, 60.0, 30.0, 2500, 0.5, 2)
+    sx, sy = map(sum, zip(*_deltas(cmds)))
+    assert abs(sx) < 1e-6 and abs(sy) < 1e-6
+    assert all(c.startswith(b"G01") and c.endswith(b"F2500") for c in cmds)
+
+
+def test_x_and_y_patterns_move_a_single_axis_only():
+    for c in build_motion_test("x", 60, 30, 1500, 0.5, 1):
+        assert b"Y" not in c
+    for c in build_motion_test("y", 60, 30, 1500, 0.5, 1):
+        assert b"X" not in c
+
+
+def test_diagonal_is_one_coupled_move_each_way():
+    cmds = build_motion_test("diagonal", 60, 30, 1500, 0.5, 1)
+    assert len(cmds) == 2 and all(b"X" in c and b"Y" in c for c in cmds)
+
+
+def test_stairs_are_single_axis_moves_no_larger_than_the_step():
+    cmds = build_motion_test("stairs", 60, 30, 1500, 0.5, 1)
+    assert all((b"X" in c) != (b"Y" in c) for c in cmds)         # never coupled
+    assert max(abs(v) for d in _deltas(cmds) for v in d) <= 0.5 + 1e-6
+    forward = _deltas(cmds)[: len(cmds) // 2]
+    assert abs(sum(d[0] for d in forward) - 60) < 1e-6
+    assert abs(sum(d[1] for d in forward) - 30) < 1e-6
+
+
+def test_motion_test_rejects_bad_input():
+    with pytest.raises(ValueError):
+        build_motion_test("zigzag", 60, 30, 1500, 0.5, 1)
+    with pytest.raises(ValueError):
+        build_motion_test("stairs", 120, 60, 1500, 0.1, 5)       # too many commands
+    assert MAX_COMMANDS == 5000
+
+
+def test_run_motion_test_homes_first_and_always_restores_absolute_mode():
+    svc = _service_with_mock_device()
+    cmds = build_motion_test("diagonal", 60, 30, 1500, 0.5, 1)
+    svc.run_motion_test(cmds, threading.Event())
+    sent = [c.args[0] for c in svc._device.send_receive_command.call_args_list]
+    assert sent == [[b"$H"], [b"G91"], cmds]          # home, relative mode, moves
+    assert _written(svc).count(b"G90\n") == 1       # absolute mode restored last
+    assert svc._pos_x == 0.0 and svc._tool_state == "up"
+
+
+def test_run_motion_test_restores_g90_and_raises_tool_after_cancel():
+    svc = _service_with_mock_device()
+    cancel = threading.Event()
+    real = svc._device.send_receive_command
+
+    def cancelled(cmds, *a, **k):
+        if cmds != [b"$H"] and cmds != [b"G91"]:
+            raise JobCancelled()
+
+    svc._device.send_receive_command.side_effect = cancelled
+    with pytest.raises(JobCancelled):
+        svc.run_motion_test([b"G01X1F1500"], cancel)
+    w = _written(svc)
+    assert b"G90\n" in w and b"G01Z0F10\n" in w
+    assert svc._lock.acquire(blocking=False)
+    svc._lock.release()
+
+
+def test_run_motion_test_rejected_while_busy():
+    svc = _service_with_mock_device()
+
+    def job(d):
+        with pytest.raises(DeviceBusyError):
+            svc.run_motion_test([b"G01X1F1500"], threading.Event())
+
+    svc.run_job(job, threading.Event())
+
+
+def test_motion_test_endpoint_runs_and_reports_cancel():
+    svc = MagicMock()
+    svc.is_connected.return_value = True
+    with patch("studio.backend.routers.job.get_device_service", return_value=svc):
+        r = client.post("/api/job/motion-test", json={"pattern": "stairs"})
+        assert r.status_code == 200 and r.json()["success"] is True
+        svc.run_motion_test.assert_called_once()
+        svc.run_motion_test.side_effect = JobCancelled()
+        r = client.post("/api/job/motion-test", json={"pattern": "diagonal"})
+        assert r.json()["cancelled"] is True
+    assert not job_router._job_guard.locked()
+
+
+def test_motion_test_endpoint_validation_and_guard():
+    svc = MagicMock()
+    svc.is_connected.return_value = True
+    with patch("studio.backend.routers.job.get_device_service", return_value=svc):
+        assert client.post("/api/job/motion-test", json={"pattern": "zigzag"}).status_code == 422
+        assert client.post("/api/job/motion-test", json={"feed": 100}).status_code == 422
+        assert job_router._job_guard.acquire(blocking=False)
+        try:
+            assert client.post("/api/job/motion-test", json={}).status_code == 409
+        finally:
+            job_router._job_guard.release()
+    svc.is_connected.return_value = False
+    with patch("studio.backend.routers.job.get_device_service", return_value=svc):
+        assert client.post("/api/job/motion-test", json={}).status_code == 409

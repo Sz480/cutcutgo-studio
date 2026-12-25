@@ -1,6 +1,7 @@
 import axios from 'axios'
 import type {
-  CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse
+  CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse,
+  MotionTestParams
 } from '../types'
 
 const BASE = 'http://127.0.0.1:8765'
@@ -37,6 +38,11 @@ export const api = {
 
   async sendJob(job: CutJob, dryRun = false): Promise<JobResponse> {
     const res = await axios.post(`${BASE}/api/job/send?dry_run=${dryRun}`, job)
+    return res.data
+  },
+
+  async motionTest(params: MotionTestParams): Promise<JobResponse> {
+    const res = await axios.post(`${BASE}/api/job/motion-test`, params)
     return res.data
   },
 

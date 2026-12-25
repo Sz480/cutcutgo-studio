@@ -94,6 +94,17 @@ export interface TraceResult {
   layers: ColorLayer[]
 }
 
+export type MotionPattern = 'x' | 'y' | 'diagonal' | 'stairs'
+
+export interface MotionTestParams {
+  pattern: MotionPattern
+  feed?: number
+  step_mm?: number
+  length_x_mm?: number
+  length_y_mm?: number
+  repeats?: number
+}
+
 export type MatState = 'out' | 'loaded' | 'unknown'
 
 export interface PositionResponse {
