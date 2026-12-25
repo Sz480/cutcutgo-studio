@@ -46,6 +46,36 @@ Open follow-up: change the firmware so the physical button does the same (about 
 
 These points are recorded for safe follow-up; firmware-level behavior should be changed only with the matching source/release and a deliberate validation plan.
 
+## Motor noise when X and Y move together (investigation started 2026-12-25)
+
+Symptom (user): each axis alone runs quietly; coupled X+Y moves rattle loudly, mostly from the tool unit (X carriage). The original Cricut software did not. The firmware README lists this as an open issue ("drive DC motors with a PID-based algorithm ... reduce vibrations when X and Y axes are driven together").
+
+What the firmware source (`references/cutcutgo-main`, `main`; the installed release may be older, version unverified) does, from `grbl/grbl/stepper.c` and `hal/motor.c`:
+- The machine has DC motors with optical encoders, not steppers. GRBL's step generator and velocity planner are replaced by a custom Bresenham loop (`st_prep_buffer` / `st_execute_next_step`): per GRBL step it commands **one** motor burst, alternating X and Y. The planner's acceleration profile is not used.
+- One burst (`hal_motor_step`) drives the motor at a fixed PWM (`HAL_MOTOR_SPEED_X` 2000, `_Y` 1500) until 8 encoder counts are reached, then brakes (`hal_motor_update_encoder_state`). No closed-loop speed control.
+- The pause between bursts is a timer interval computed only from the programmed feed rate: `step_dtx = ceil(60000 / (F * 11.76))`, `step_dty = ceil(60000 / (F * 29.14))`, with F clamped to **1500..5000 mm/min** (`STEPPER_FEEDRATE_MIN/MAX`). The app sends `F10`, so every move runs at the 1500 minimum (dtx 4 ms, dty 2 ms, integer-rounded).
+- Hypothesis (not yet verified): a single axis gets a burst every dtx, roughly continuous motion; in a coupled move the timer is re-armed with the interval of whichever axis stepped last, so each motor's bursts become slower and irregular, and the heavy X carriage repeatedly starts and brakes hard. Higher F shortens the intervals and may make coupled motion more continuous, at the risk of path distortion because the axes then run at their own motor speed.
+- Side effect to check: the 2 mm move splitting (for Cancel) turns one diagonal into many blocks; raw-terminal moves are not split, which allows an A/B test.
+
+Measured (user, raw terminal, tool up, noise 1 = quiet .. 5 = rattling): X only F1500 = 1; Y only F1500 = 1; coupled `G01X100Y30` F1500 = 4, F2500 = 4, F5000 = 5. **A higher feed rate does not help (it makes it louder), so the interval hypothesis is refuted; the noise comes from alternating the two motors inside one coupled move.** Each axis alone is quiet.
+
+Idea being tested: replace coupled diagonal moves by a staircase of short single-axis moves (deviation from the line <= the stair size). It also keeps the planner queue short, which would help Cancel. Test tool: sidebar panel *Motortest* (`POST /api/job/motion-test`, `studio/backend/motion_test.py`): homes, then runs X / Y / diagonal / stairs round trips (60 x 30 mm, relative G91, G90 restored afterwards), stoppable. If stairs are quieter: add a stair-step stage to `plot()` next to `split_long_moves()` and judge pen line quality. If not: the real fix is in the firmware (continuous per-axis drive with encoder feedback; needs MPLAB X + XC32 and flashing).
+
+### Update: where the noise comes from, and the firmware route (2026-12-25)
+
+More measurements (noise 1..5): `G01X100F5000` = 1 (X alone is quiet even at maximum speed), `G01X100Y5F1500` = 1 (X dominant, Y a minor axis), `G01X5Y30F1500` = **5** (Y dominant, X a minor axis). Together with the earlier 100 x 30 mm move (4) the noise appears when the heavy X/tool carriage is the *minor* axis: it then receives sparse, isolated full-power bursts (kick + brake each), which rattle. Isolated Y bursts (light mat motor) are not audible. Consequence: a better burst cadence alone will not make slow minor-axis motion smooth; the X motor needs a proportional drive (PWM matched to the wanted speed, encoder feedback) instead of 8-count full-power bursts. The "stairs" test pattern (single-axis moves) was rejected by the user as impractical.
+
+Firmware facts verified locally:
+- The user downloaded release 1.0 (`firmware/backup/cutcutgo-1.0.zip`/`.tar.gz`, `Cutcutgo_maker1_bootloader_app.uf2`, `Cutcutgo_maker1_standalone_app.hex`; the folder is git-ignored). Extracted to `references/cutcutgo-1.0-src/`: **`cutcutgo.X` is byte-identical to the `main` snapshot in `references/cutcutgo-main/`** (0 differing files), so the source read above matches release 1.0.
+- The UF2 is valid: 537 blocks, family `0x4d414b52`, base `0x1d010000`, 137 KB payload, reports `Grbl 1.1h`. It is the rollback image; flashing needs no programmer (bootloader mode: hold Power + Pause while powering on, copy the UF2 to the "CutcutGo" drive).
+- Build: MPLAB X project, XC32 4.20, PIC32MX470F512L, configuration `cutcutgo_bl` for the bootloader variant. Upstream builds in GitHub Actions with `Rockman18/ghactions-mplabx@master`. Reviewed: a tiny unvetted fork; its Dockerfile installs MPLAB X 6.15 + XC32 4.35 from Microchip over HTTPS without checksum verification, from an unpinned `ubuntu:latest`, and `build.sh` runs `prjMakefilesGenerator.sh` + `make CONF=...`. Do not use it unpinned; either pin a reviewed commit or write our own workflow/Dockerfile (note it builds with XC32 4.35 while the project file says 4.20: compare against the official UF2).
+- Stepper timing uses one timer slot with 1 ms resolution (`timer_create_timer(1, ...)`), so `step_dtx/dty` are ceil'ed to whole milliseconds.
+- License: firmware is MIT, Studio is GPLv2 (compatible; keep the MIT notice if the source is vendored).
+
+**Decision 2026-12-25:** the firmware lives in this repository under `firmware/` (see `firmware/README.md`); it is built with MPLAB X on the user's private notebook, not in CI, so the reviewed-action question above is moot for now. Imported without `nbproject/private/` (personal data); tools: `firmware/tools/uf2tool.py` (hex->UF2, info, compare; its test builds the official UF2 back from a HEX and matches it byte for byte).
+
+Plan: (0) build the unmodified source and compare with the official UF2; (1) replace burst driving by per-axis proportional drive with encoder feedback (needs a look at the PWM period/resolution in `hal/motor.c`); (2) protocol work: real MPos, buffer state, safe queue flush, mat commands + physical button behaviour, no Y re-zero on `$H`, version string. Open decisions: firmware inside this repo (`firmware/`) or a fork; CI on GitHub vs local MPLAB X.
+
 ## Work log
 
 - 2026-12-25: Mat load/eject confirmed on hardware (button, eject after job, job shift gone). Earlier the same day: pen and blade pass the pen test; status dot and Cancel work; Cancel run-out parked as a known minor issue.

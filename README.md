@@ -7,6 +7,7 @@ CutCutGo Studio is a desktop application for preparing vector or raster artwork 
 - `studio/frontend/` — Electron, React and TypeScript desktop interface.
 - `studio/backend/` — FastAPI service for device control, image tracing and cut jobs.
 - `cutcutgo/` — Python device driver and path strategies used by the backend.
+- `firmware/` — CutCutGo firmware for the Cricut Maker (vendored from upstream, MIT), build and flashing notes: see [`firmware/README.md`](firmware/README.md).
 - `Inkscape-Extension/` — the related Inkscape extension, retained as a reference implementation.
 - `references/` — local snapshots of upstream projects. These are intentionally excluded from Git; see [`references/README.md`](references/README.md).
 - [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) — architecture notes, known integration risks and handover context.

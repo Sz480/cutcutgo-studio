@@ -24,3 +24,6 @@ testcut_square_triangle_o.cmd
 # Local upstream snapshots and their download archives
 /references/*
 !/references/README.md
+
+# Firmware release downloads and rollback images (large, re-downloadable from GitHub releases)
+firmware/backup/
