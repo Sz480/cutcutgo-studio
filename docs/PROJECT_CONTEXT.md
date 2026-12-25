@@ -80,8 +80,24 @@ Motor drive facts for the firmware redesign (read from `firmware/cutcutgo.X/src/
 
 Toolchain on the user's private notebook (2026-12-25): MPLAB X IDE 6.20 (do not update), XC32 **v4.45** (project file asks for v4.20, the official firmware was built with 4.35), configuration `cutcutgo_bl`. A byte-identical match with the official UF2 is therefore not expected.
 
+## Handover and next steps (end of 2026-12-25)
+
+**State.** Studio app: safe job cancel, serialized device access, live status, mat load/eject, motor listening test: all confirmed on the machine (see work log). Firmware: source vendored in `firmware/`, builds reproducibly with XC32 4.45 (headless `firmware/tools/build.py`, validated byte-identical to MPLAB X), **nothing flashed yet**; the machine still runs the official release 1.0.
+
+**Tomorrow, in this order**
+1. On the private notebook: `git pull`, build in MPLAB X (config `cutcutgo_bl`, DFP 1.5.259) and run `Get-FileHash` on the hex. Expected with XC32 4.45 + DFP 1.5.259: `beb7d6a14e8f47350ea165dffbfcaeedf3680e7d11197727270e4442ec593478`. If it differs, find out why (compiler or pack) before anything else.
+2. Convert to UF2 (`uf2tool.py hex2uf2`, relative paths work now), compare with the official image, then **flash the unmodified build** (steps and rollback in `firmware/README.md`). Check LED white, app connects, Home/jog/tool/mat/pen rectangle work, and measurements m1..m5 from `firmware/DEVLOG.md` (m5 must still rattle: same behaviour as the official firmware). Record the result in `firmware/DEVLOG.md`.
+3. Only then change firmware, in small flashed steps: (a) build id (date/time) in the `$I` version line, and make the Studio raw terminal show the device's replies; (b) cheap experiments: `HAL_MOTOR_SPEED_X` 2000 -> about 1200, and burst size 8 -> 2 encoder counts (see the motor facts above); (c) if not enough: motor identification (PWM step response logged per ms), Python simulation, per-axis 1 kHz controller with feed-forward and minimum duty, rework `hal_motor_stall_detection()` at the same time; (d) protocol work (real MPos, buffer state, safe queue flush, mat commands and physical button behaviour, no Y re-zero on `$H`).
+
+**Parked / known.** Cancel run-out after the click (queued moves finish; parked by the user). The Studio speed setting is still ignored; the firmware clamps F to 1500..5000 mm/min. 12 stale tests: 10 in `studio/backend/tests/test_device.py` (expect `T1`/`T2` instead of `T0`), 2 in `test_tracer.py`.
+
+**Environment.** Work PC: MPLAB X 6.35, XC32 at `C:\Program Files\Microchip\xc32\v4.45`, DFP 1.5.259 extracted to `firmware/backup/PIC32MX_DFP-1.5.259` (git-ignored with the rollback UF2 and release downloads). Notebook: MPLAB X 6.20, XC32 4.45, builds and flashes. Build here: `python firmware/tools/build.py --xc32 "C:/Program Files/Microchip/xc32/v4.45" --dfp firmware/backup/PIC32MX_DFP-1.5.259`.
+
+**Housekeeping.** MPLAB X rewrites five tracked files under `firmware/cutcutgo.X/nbproject/` (host paths, line endings) on every IDE build; never commit them (`git restore firmware/cutcutgo.X/nbproject`). They are modified in the work PC's tree at this moment on purpose. Rollback image: `firmware/backup/Cutcutgo_maker1_bootloader_app.uf2`; bootloader mode = hold Power + Pause while powering on.
+
 ## Work log
 
+- 2026-12-25 (firmware): vendored release 1.0 into `firmware/` (identical to upstream `main`), `uf2tool.py` (hex->UF2, info, compare; round trip reproduces the official UF2 byte for byte), headless `build.py` (identical to MPLAB X output), `firmware/DEVLOG.md`. Measured the noise: it appears when the X/tool carriage is the minor axis of a coupled move; higher feed rate does not help. Fixed a relative-path bug in `uf2tool hex2uf2`. Motor drive facts and toolchain notes are above.
 - 2026-12-25: Mat load/eject confirmed on hardware (button, eject after job, job shift gone). Earlier the same day: pen and blade pass the pen test; status dot and Cancel work; Cancel run-out parked as a known minor issue.
 - 2026-12-25: Added mat load/eject (backend endpoint, `MatPanel` in the sidebar, tests). Parked the Cancel run-out issue. Found in the firmware that the status report's `MPos` is always 0 and the digits after the state are a `PORTG` debug print; GRBL planner holds 15 blocks. Long X/Y moves are now split into 2 mm pieces.
 - 2026-12-25: Safety pass on the backend: real job cancel (between commands, tool raised afterwards), port serialization with 409 on conflict, live GRBL status, `cancelled` flag in `JobResponse`, frontend Cancel no longer resets to idle before the device has stopped. New tests in `studio/backend/tests/test_safety.py`. Hardware validation outstanding.
