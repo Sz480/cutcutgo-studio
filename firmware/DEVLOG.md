@@ -29,5 +29,13 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 
 - Built on the private notebook: MPLAB X 6.20, XC32 4.45 (project asks 4.20, official CI used 4.35), DFP PIC32MX_DFP 1.5.259, configuration `cutcutgo_bl` (`-DBOOTLOADER_MODE`, linker script `p32MX470F512H.bl.ld`, `-Werror -Wall`).
 - Result: `BUILD SUCCESSFUL` (15 s), no errors with the newer compiler.
-- Status: built, UF2 comparison with the official image and first flash still to do.
+- Status (notebook): built, UF2 comparison with the official image and first flash still to do.
 - Expected: behaviour identical to the reference (m5 still 5).
+
+## Build 1b: headless builder validated, second environment (2026-12-25)
+
+- Second machine (work PC): MPLAB X 6.35, XC32 4.45, DFP 1.7.380 (MPLAB X 6.35 bundles 1.7.380 only; the project asks for 1.5.259). MPLAB X build there: `BUILD SUCCESSFUL` (32 s), extra assembler warnings in the newer pack's `crt0.S` (dspr2/mcu extension), no errors. Hex sha256 `4d059796f4bfabc3ca359926287bf8ea14aae34a5ed6a2ecee0f6666cc9121f6`.
+- `firmware/tools/build.py` (replays MPLAB X's command lines) produced the **identical** hex with the same compiler and pack, so it is a faithful replacement for the IDE build.
+- Same source, XC32 4.45, **DFP 1.5.259** (downloaded from packs.download.microchip.com, atpack sha256 `1ddc00c2...1c9`): hex sha256 `beb7d6a14e8f47350ea165dffbfcaeedf3680e7d11197727270e4442ec593478`, UF2 136 704 bytes. This is the expected result of the notebook build too: **to be compared with `Get-FileHash` on the notebook**.
+- Versus the official UF2 (137 472 bytes): 768 bytes smaller and many small differences, the same size with either pack, so most likely the compiler (4.45 here, 4.35 in the official CI image). A byte-exact reproduction would need XC32 4.35 (optional, only for provenance).
+- Status: not flashed yet.

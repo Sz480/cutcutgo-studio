@@ -11,3 +11,6 @@ cutcutgo.X/.vscode/
 *.elf
 # Large release downloads and rollback images (re-downloadable from GitHub releases)
 backup/
+
+# Output of tools/build.py
+build/

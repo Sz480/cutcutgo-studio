@@ -90,6 +90,19 @@ class Uf2(unittest.TestCase):
         self.assertEqual(lo, t.APP_BASE_ADDR)
         self.assertEqual(payload[:1000], blob)
 
+    def test_hex2uf2_accepts_relative_paths_for_input_and_output(self):
+        """Regression: a relative output path was resolved against tools/ and failed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            wtext(os.path.join(tmp, "a.hex"), make_hex(t.APP_BASE_ADDR, b"\x07" * 700))
+            cwd = os.getcwd()
+            os.chdir(tmp)
+            try:
+                rc, _, _ = run(t.cmd_hex2uf2, "a.hex", "out.uf2")
+            finally:
+                os.chdir(cwd)
+            self.assertEqual(rc, 0)
+            self.assertTrue(os.path.exists(os.path.join(tmp, "out.uf2")))
+
     def test_hex2uf2_refuses_the_standalone_image(self):
         rc, data, err = self.convert(0x1D000000, b"\x01" * 64)
         self.assertEqual(rc, 2)

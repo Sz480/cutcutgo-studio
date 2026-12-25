@@ -175,6 +175,9 @@ def cmd_compare(path_a: str, path_b: str) -> int:
 
 
 def cmd_hex2uf2(hex_path: str, out_path: str) -> int:
+    # uf2conv.py runs with its own folder as cwd, so a relative output path
+    # would end up (or fail) in the wrong place.
+    out_path = os.path.abspath(out_path)
     with open(hex_path, "r", encoding="ascii", errors="strict") as fh:
         lo, blob = image_to_bin(parse_hex(fh.read()))
     if lo != APP_BASE_ADDR:

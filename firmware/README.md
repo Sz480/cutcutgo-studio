@@ -16,7 +16,18 @@ firmware/
   backup/            NOT in git: official release downloads, your rollback images
 ```
 
-## Build (on the machine with MPLAB X)
+## Build without the IDE (recommended)
+
+`tools/build.py` replays the exact compiler and linker commands MPLAB X issues for `cutcutgo_bl`, but does not touch the working tree (MPLAB X rewrites five tracked files under `nbproject/` on every build: do not commit those). It needs XC32 and the pack folder; with the same compiler and pack the hex is **byte-identical** to the IDE's (verified: sha256 `4d059796...` with XC32 4.45 and PIC32MX_DFP 1.7.380).
+
+```
+python firmware/tools/build.py --xc32 "C:/Program Files/Microchip/xc32/v4.45" --dfp "<...>/PIC32MX_DFP/1.5.259"
+python firmware/tools/uf2tool.py hex2uf2 firmware/build/cutcutgo.X.production.hex firmware/build/build.uf2
+```
+
+The pack the project asks for (1.5.259) can be fetched from <https://packs.download.microchip.com/Microchip.PIC32MX_DFP.1.5.259.atpack> (a zip; extract it into its own folder, e.g. `firmware/backup/PIC32MX_DFP-1.5.259`). Reference result with XC32 4.45 + DFP 1.5.259: sha256 `beb7d6a14e8f47350ea165dffbfcaeedf3680e7d11197727270e4442ec593478`.
+
+## Build in MPLAB X (alternative)
 
 Needs MPLAB X IDE and the XC32 compiler. The project asks for **XC32 v4.20** and the pack **PIC32MX_DFP 1.5.259** (MPLAB X offers to download the pack). The official CI image used XC32 4.35, so a build with 4.35 is the one most likely to match the official UF2 byte for byte; any other compiler is fine for working on the firmware but will not match.
 
