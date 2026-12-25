@@ -9,7 +9,7 @@ The long-term goal is an independent desktop design app with a workflow comparab
 ## Architecture
 
 1. Electron hosts the React/TypeScript UI in `studio/frontend/`.
-2. The Electron main process starts the local Python backend (`studio/backend/main.py`).
+2. The Electron main process starts the local Python backend (`studio/backend/main.py`), preferring the project-local `.venv` interpreter.
 3. SVG files are parsed in the frontend into millimetre-coordinate paths. PNG/JPEG files are traced by the backend with Pillow and vtracer.
 4. The backend orders paths with the existing `cutcutgo` strategies and sends jobs through `cutcutgo.Cutcutgo.CricutMaker` over the USB serial connection.
 5. `Inkscape-Extension/` is a separate host application integration and a useful behavior reference.
@@ -35,3 +35,4 @@ These points are recorded for safe follow-up; firmware-level behavior should be 
 - 2026-12-25: Added `examples/pen-test.svg`, a small closed outline for the first manual pen test of the lowering setting.
 - 2026-12-25: Recorded the user's product direction: build an independent Design-Space-like app around CutCutGo, incrementally.
 - 2026-12-25: Added root-level `run.ps1` to check the local launch prerequisites and start the Electron development app. The launcher checks for the Electron binary and electron-vite command so a partial npm installation is reported clearly.
+- 2026-12-25: Updated the launch path to use a project-local Python 3.11 environment. This avoids the global Python 3.13 installation trying to build the pinned Pydantic native dependency without the Visual C++ linker.

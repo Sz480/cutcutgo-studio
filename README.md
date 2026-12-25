@@ -13,10 +13,11 @@ CutCutGo Studio is a desktop application for preparing vector or raster artwork 
 
 ## Development setup
 
-Install Python dependencies from the repository root:
+The backend dependencies are pinned for Python 3.11. Create a project-local environment and install them from the repository root:
 
 ```powershell
-python -m pip install -r studio/backend/requirements.txt
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r studio\backend\requirements.txt
 ```
 
 Install frontend dependencies and start the desktop app:
@@ -24,12 +25,10 @@ Install frontend dependencies and start the desktop app:
 ```powershell
 cd studio/frontend
 npm ci
-npm run dev
 ```
 
-Electron starts the local Python backend. Make sure `python` is available on `PATH` and points to the environment where the backend requirements were installed.
+After the one-time setup, start the desktop app with `npm run dev` from `studio/frontend`, or use `.\run.ps1` from the project root. Electron starts the backend using `.venv` automatically.
 
-After setup, you can also start the app with `.\run.ps1` from the project root.
 
 ## Device
 

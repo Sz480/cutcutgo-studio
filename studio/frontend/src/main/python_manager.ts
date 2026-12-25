@@ -1,4 +1,5 @@
 import { ChildProcess, spawn } from 'child_process'
+import { existsSync } from 'fs'
 import { join } from 'path'
 
 const BACKEND_PORT = 8765
@@ -13,8 +14,12 @@ function repoRoot(): string {
 
 export async function startPythonBackend(): Promise<void> {
   const root = repoRoot()
+  const venvPython = process.platform === 'win32'
+    ? join(root, '.venv', 'Scripts', 'python.exe')
+    : join(root, '.venv', 'bin', 'python')
+  const pythonExecutable = existsSync(venvPython) ? venvPython : 'python'
 
-  proc = spawn('python', ['-m', 'studio.backend.main'], {
+  proc = spawn(pythonExecutable, ['-m', 'studio.backend.main'], {
     cwd: root,
     env: { ...process.env, PYTHONPATH: root },
     stdio: ['ignore', 'pipe', 'pipe'],
