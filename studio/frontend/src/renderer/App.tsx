@@ -11,6 +11,7 @@ import { Canvas } from './components/Canvas'
 import { SettingsPanel } from './components/SettingsPanel'
 import { ScalePanel } from './components/ScalePanel'
 import { DeviceStatus } from './components/DeviceStatus'
+import { MatPanel } from './components/MatPanel'
 import { ImportPanel } from './components/ImportPanel'
 import { TeachPanel } from './components/TeachPanel'
 import { useTeachPanel } from './hooks/useTeachPanel'
@@ -190,6 +191,11 @@ export default function App() {
           {jobError && (
             <div className="text-red-400 text-xs p-2 rounded bg-gray-800">{jobError}</div>
           )}
+          <MatPanel
+            deviceConnected={deviceStatus.connected}
+            jobBusy={jobState === 'sending'}
+            jobState={jobState}
+          />
           <SettingsPanel
             settings={settings}
             mediaPresets={mediaPresets}

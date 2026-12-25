@@ -14,6 +14,7 @@ const STATUS_COLOUR: Record<string, string> = {
   unloaded: 'bg-orange-400',
   not_found: 'bg-gray-400',
   error: 'bg-red-500',
+  unknown: 'bg-gray-500',
 }
 
 export function DeviceStatus({ status, loading, error, onConnect, onDisconnect }: Props) {

@@ -30,7 +30,7 @@ export function useJob() {
     try {
       const res = await api.sendJob(job, dryRun)
       setResult(res)
-      setState('done')
+      setState(res.cancelled ? 'idle' : 'done')
     } catch (e: any) {
       setError(e?.response?.data?.detail ?? 'Send failed')
       setState('error')
@@ -39,7 +39,9 @@ export function useJob() {
 
   const cancel = useCallback(async () => {
     await api.cancelJob()
-    setState('idle')
+    // A running send resets the state itself once the device has stopped;
+    // only previews can be dropped immediately.
+    setState((s) => (s === 'sending' ? s : 'idle'))
   }, [])
 
   const reset = useCallback(() => {

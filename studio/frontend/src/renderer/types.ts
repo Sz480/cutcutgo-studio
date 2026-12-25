@@ -55,13 +55,14 @@ export interface CutJob {
 export interface JobResponse {
   success: boolean
   message: string
+  cancelled?: boolean
   bbox?: Record<string, number>
   optimized_paths?: PathList
 }
 
 export interface DeviceStatus {
   connected: boolean
-  status: 'ready' | 'moving' | 'unloaded' | 'not_found' | 'error'
+  status: 'ready' | 'moving' | 'unloaded' | 'not_found' | 'error' | 'unknown'
   version?: string
   port?: string
 }
@@ -93,10 +94,14 @@ export interface TraceResult {
   layers: ColorLayer[]
 }
 
+export type MatState = 'out' | 'loaded' | 'unknown'
+
 export interface PositionResponse {
   x_mm: number
   y_mm: number
   tool_state: 'up' | 'pen' | 'blade'
+  mat_state?: MatState
+  mat_feed_mm?: number
 }
 
 export const DEFAULT_TRACE_PARAMS: TraceParams = {

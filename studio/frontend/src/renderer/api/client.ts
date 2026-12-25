@@ -74,6 +74,11 @@ export const api = {
     return res.data
   },
 
+  async matMove(action: 'load' | 'eject', loadMm = 10): Promise<PositionResponse> {
+    const res = await axios.post(`${BASE}/api/device/mat`, { action, load_mm: loadMm })
+    return res.data
+  },
+
   async resetPosition(): Promise<PositionResponse> {
     const res = await axios.post(`${BASE}/api/device/reset-position`)
     return res.data
