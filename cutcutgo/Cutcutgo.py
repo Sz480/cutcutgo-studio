@@ -646,9 +646,14 @@ class CricutMaker:
         if media in MEDIA:
             selected_media = MEDIA[media]
             print("Media=%d, name='%s'" % (media, selected_media['name']), file=self.log)
+            self.clearance = selected_media['clearance']
             if pressure is None:
               self.pressure = selected_media['pressure']
-              self.clearance = selected_media['clearance']
+
+    if pressure is not None:
+      # CutCutGo's GRBL Z axis uses this value as the tool lowering position
+      # in millimetres. Keep the selected media's clearance as a separate value.
+      self.pressure = float(pressure)
 
     # Select the right toolholder
     self.send_receive_command([b'T%d' % toolholder, b'$H'])

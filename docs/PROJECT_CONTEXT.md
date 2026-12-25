@@ -16,7 +16,7 @@ The upstream source snapshots are kept locally under `references/` and excluded 
 
 ## Current hardware integration risks
 
-- The frontend exposes settings such as speed and pressure, while the vendored Python driver's `setup()` currently does not apply every argument passed by the job router. Reconcile this with the exact installed firmware before changing command generation.
+- The frontend exposes a speed setting that the Python driver's `setup()` still ignores. Its mapping to CutCutGo's GRBL feed rate needs to be established before enabling it.
 - The job cancel endpoint sets an event, but the active device plot does not check it while sending commands. The current Cancel control must not be treated as a verified hardware stop.
 - `CricutMaker.status()` currently reports `ready` without querying the machine. Do not rely on it to establish that the cutter is idle.
 - Device I/O uses both `DeviceService` methods and direct access to the driver from the job router. Review command serialization before adding concurrent controls or live status polling.
@@ -27,3 +27,4 @@ These points are recorded for safe follow-up; firmware-level behavior should be 
 
 - 2026-12-25: Fixed SVG parser integration in `studio/frontend/src/renderer/App.tsx`. The parser returns `{ paths, normOffsetX, normOffsetY }`; the UI had stored that object as if it were a path array. The UI now stores the path list and passes the normalization offset to the canvas. Raster imports reset the SVG-only offset.
 - 2026-12-25: Reworked the root README to describe the current desktop app, documented the local reference snapshots, and ignored the downloaded reference trees/archives so large upstream assets are not added to the Studio repository accidentally.
+- 2026-12-25: Compared the local CutCutGo firmware source with the Studio tool selection. Firmware `T0`/`T1` handling matches the app's pen/blade mapping. Fixed explicit job pressure values being ignored by `CricutMaker.setup()`; labeled the setting as Z-axis tool lowering in millimetres. A pen-only paper test is the next hardware check.

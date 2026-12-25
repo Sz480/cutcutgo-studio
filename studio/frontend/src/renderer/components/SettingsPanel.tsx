@@ -82,7 +82,7 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
       </label>
 
       <label className="flex flex-col gap-1">
-        <span>Pressure: {settings.pressure === 0 ? 'auto' : settings.pressure}</span>
+        <span>Tool lowering (Z mm): {settings.pressure === 0 ? 'media default' : settings.pressure}</span>
         <input
           type="range" min={0} max={18} step={0.5}
           value={settings.pressure}

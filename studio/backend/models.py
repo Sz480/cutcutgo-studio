@@ -36,7 +36,7 @@ class CutSettings(BaseModel):
     media: int = Field(default=1, ge=1, le=11, description="Media preset ID (1–11)")
     tool: str = Field(default="blade", description="'blade' or 'pen'")
     speed: int = Field(default=3, ge=0, le=10, description="Cut speed 1–10; 0 = media default")
-    pressure: float = Field(default=0.0, ge=0, le=18, description="Force 1–18; 0 = media default")
+    pressure: float = Field(default=0.0, ge=0, le=18, description="Tool lowering position on GRBL Z axis in mm; 0 = media default")
     depth: int = Field(default=-1, ge=-1, le=10, description="Autoblade depth; -1 = media default")
     blade_diameter: float = Field(default=0.9, ge=0, le=2.3, description="Physical blade diameter mm")
     multipass: int = Field(default=1, ge=1, le=8, description="Number of repeat cuts")
