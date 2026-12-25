@@ -29,6 +29,8 @@ npm run dev
 
 Electron starts the local Python backend. Make sure `python` is available on `PATH` and points to the environment where the backend requirements were installed.
 
+After setup, you can also start the app with `.\run.ps1` from the project root.
+
 ## Device
 
 The current target is the first-generation Cricut Maker with CutCutGo firmware. The project README previously recorded firmware version 1.0, build `972f570`; the local firmware source snapshot is the upstream `main` archive and may differ from that release. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
