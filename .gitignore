@@ -20,3 +20,7 @@ studio/frontend/*.tsbuildinfo
 # Test artifact locally
 silhouette.log
 testcut_square_triangle_o.cmd
+
+# Local upstream snapshots and their download archives
+/references/*
+!/references/README.md

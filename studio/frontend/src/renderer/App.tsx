@@ -74,13 +74,14 @@ export default function App() {
         }
 
         setSvgContent(text)
-        const paths = parseSvgToMmPaths(
+        const parsedSvg = parseSvgToMmPaths(
           text,
           0.05,
           (msg) => setSvgWarning(msg),
           appHandledTextWarning,
         )
-        setParsedPaths(paths)
+        setParsedPaths(parsedSvg.paths)
+        setSvgNormOffset({ x: parsedSvg.normOffsetX, y: parsedSvg.normOffsetY })
         setScale(1.0)
         reset()
       } else if (ext === 'png' || ext === 'jpg' || ext === 'jpeg') {
@@ -97,6 +98,7 @@ export default function App() {
     if (paths && paths.length > 0) {
       setParsedPaths(paths)
       setSvgContent(null)
+      setSvgNormOffset({ x: 0, y: 0 })
       setScale(1.0)
       reset()
     }
