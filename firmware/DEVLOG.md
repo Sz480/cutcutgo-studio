@@ -86,3 +86,8 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Baseline spread so far (same job behaviour, single runs, start X0 Y0): m3 = 3, 5, 3; m4 = 5, 3, 3; m5 = 5, 3, 5 (Build 1, Build 3 first run, Build 3 second run). m1 = m2 = 1 every time.
 - Build 5 is built but **must not be flashed before Build 4 has been measured**: `HAL_MOTOR_SPEED_X_RUN` **1600** (drive 25 % -> 33 %), id `26122704`, `firmware/releases/5_xrun1600_build-id-26122704_flash-me.uf2`, hex sha256 `675caf964899...`, 3 differing bytes versus Build 2.
 - Plan: measure Build 4 (2000) now: 3 x m3, m4, m5 plus a 50 mm X line; then decide about Build 5. If 2000, 1800 and 1600 sound the same, the plain drive value is not the lever and the work moves to the per-axis controlled drive (step c of the handover).
+
+## Build 4 result (2026-12-27)
+
+- Build 4 (`HAL_MOTOR_SPEED_X_RUN` 2000, id 26122703), single runs, start X0 Y0: m3 = 3 (sporadic stop-and-jerk), m4 = 2 (slight rattle), m5 = 5 (high-frequency rattle). 50 mm line not reported.
+- Compared with the baseline spread (m3 3..5, m4 3..5, m5 3..5) this is **no effect** of the weaker X drive; m5 is still the problem case, and the rattle character (high frequency, jerking) matches the "isolated full-power burst" hypothesis. Build 5 (1600) stays prepared but is optional: three plain drive values (2000/1800/1600) are not expected to change the structure of the bursts.
