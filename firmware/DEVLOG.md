@@ -304,3 +304,9 @@ Data `firmware/analysis/build16_log.txt` (two `$VT` logs: A = pulsed, B = `$VQ=0
 Run-time tests with `$VP`/`$VS` (X alone, 32 mm): X kp 0.12 judders much more than 0.30; kp 0.6 better than 0.30; kp 1.0 clearly worse than 0.6 (so the judder is stick-slip, not loop oscillation: a stiffer loop helps up to about 0.6). With X and Y at kp 0.6, `$VQ=0`: sounds fine, circle round and touching all four sides of the square, closes (photo `Build16_C.jpg`), but feels slower than the original firmware.
 
 - Build 17 (id `26122716`): defaults X and Y kp 0.60, pulsed drive off by default, job speed factor `$VF` (default 1.4: the app's F10 = 25 mm/s becomes 35 mm/s; range 0.5-2, path speed cap raised to 50 mm/s). File `firmware/releases/17_servo-kp06-fast_build-id-26122716_flash-me.uf2`.
+
+## Build 17 measured; Build 18 speed damping (2026-12-27)
+
+Build 17 (kp 0.6, factor 1.4): faster; user: still feels "forced", `$VS` X alone smooth with minimal visible judder, Y smooth-looking but constrained, coupled move harmonious. `$VS` drive logs (35 mm/s): in both axes the drive swings regularly by about +-3 % around 12-13 % at about 16 Hz (period about 60 ms), no sign flips: a small stick-slip limit cycle of the position loop.
+
+- Build 18 (id `26122717`): speed damping `kd * (vref - vmeas)` (vmeas = position change over 4 ms, counts/ms) added in the moving branch; `$VD=kdx,kdy` sets it at run time, default 0 (= Build 17). File `firmware/releases/18_servo-damping_build-id-26122717_flash-me.uf2`.
