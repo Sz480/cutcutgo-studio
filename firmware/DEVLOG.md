@@ -62,3 +62,12 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Versus Build 1 (unmodified): 6 differing bytes in 2 ranges, only the version string. Behaviour must be identical (m1..m5).
 - Studio: the raw terminal (Teach panel) now logs the device's reply lines (`<  ...`) up to ok/error, so `$I` shows the version there. Test `test_send_raw_logs_device_replies`.
 - To check after flashing: `$I` shows `26122701`; app, Home, jog, tool still work. Then m1..m5 only if you want to see that nothing changed.
+
+## Build 2 confirmed, Build 3: experiment A, X drive value 2200 (2026-12-27, built, not flashed yet)
+
+- Build 2: flashed, `$I` shows `26122701` (user).
+- **Correction of the earlier motor note:** the PWM polarity is inverted. `OCM = 0b110` sets the pin high until `TMR2 == OCxRS` (high time = RS / PR2, PR2 = 2400); in `hal_motor_set_direction()` the forward case is `in1 = Vcc, in2 = PWM` (slow decay), so the bridge **drives while the PWM pin is low** and brakes while it is high. Effective drive = `1 - RS/2400`: X 2000 = **17 %**, Y 1500 = **37.5 %**; `HAL_MOTOR_SPEED_MAX 800` (67 %, strongest) and `_MIN 2300` (4 %, weakest) fit this. So **a larger value means a weaker drive**. (Inferred from the code, not measured; the experiment also tests this.)
+- Burst size: the 8 counts are not one constant; `hal_motor_step()` uses `8 + offset` (catch-up of up to 8 counts) and `rel_pos_th += 8 * direction`, and the stepper loop assumes 8 counts per GRBL step. Changing the burst size is therefore a coordinated change in `motor.c` and `stepper.c`, not a cheap one-liner: moved behind the simple value experiments.
+- Experiment A: `HAL_MOTOR_SPEED_X` 2000 -> **2200** (effective drive 17 % -> 8 %: gentler kick and brake of the X carriage). Build id `26122702`. File `firmware/releases/3_x2200_build-id-26122702_flash-me.uf2`, hex sha256 `222475c936a4ab5e...`, 3 differing bytes versus Build 2.
+- Risk: X may not start or stall; `hal_motor_stall_detection()` then reports a hard limit (alarm / red LED style error, needs a power cycle, no damage expected). If X does not move properly: flash `2_...` again.
+- To test (start X0 Y0 each time, tool up, no material): `$I` shows 26122702; m1 (X alone), then m5 and m4, m3; also note whether X alone still moves at the right pace and a pen rectangle looks right (distortion of lines, missing steps: compare the X length of a drawn 50 mm line).

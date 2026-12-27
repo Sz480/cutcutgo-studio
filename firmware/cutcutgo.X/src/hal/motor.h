@@ -8,7 +8,7 @@
 
 #define HAL_MOTOR_SPEED_KICK        100
 
-#define HAL_MOTOR_SPEED_X       2000
+#define HAL_MOTOR_SPEED_X       2200
 #define HAL_MOTOR_SPEED_Y       1500
 #define HAL_MOTOR_SPEED_TOOL1   2100
 #define HAL_MOTOR_SPEED_TOOL2   2000
