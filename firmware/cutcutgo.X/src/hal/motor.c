@@ -1131,12 +1131,12 @@ void hal_servo_tick(void)
         sv.jsx += ex; sv.jsy += ey;
         if (ax > sv.jmx) sv.jmx = ax;
         if (ay > sv.jmy) sv.jmy = ay;
-        if (++sv.jt >= 200)
+        if (++sv.jt >= 50)
         {
             if (sv.log_n < HAL_SERVO_LOG_MAX)
             {
-                sv_log[0][sv.log_n] = (int16_t)(sv.jsx / 200.0f);
-                sv_log[1][sv.log_n] = (int16_t)(sv.jsy / 200.0f);
+                sv_log[0][sv.log_n] = (int16_t)(sv.jsx / 50.0f);
+                sv_log[1][sv.log_n] = (int16_t)(sv.jsy / 50.0f);
                 sv_log[2][sv.log_n] = (int16_t)sv.jmx;
                 sv_log[3][sv.log_n] = (int16_t)sv.jmy;
                 sv.log_n++;
@@ -1283,7 +1283,7 @@ int hal_servo_take_fault(void)
     return n;
 }
 
-/* Job log: per 200 ms of driving, mean and maximum following error of X and Y (counts). */
+/* Job log: per 50 ms of driving, mean and maximum following error of X and Y (counts). */
 void hal_servo_joblog(int on)
 {
     sv.jlog = false;

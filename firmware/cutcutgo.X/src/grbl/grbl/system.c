@@ -256,7 +256,7 @@ uint8_t system_execute_line(char *line)
                 int n = hal_servo_log_count(), w;
                 const int16_t *lg;
                 hal_servo_joblog(0);
-                printPgmString("[VT:n="); printInteger((long)n); printPgmString(" window=200ms]\r\n");
+                printPgmString("[VT:n="); printInteger((long)n); printPgmString(" window=50ms]\r\n");
                 for (w = 0; w < 4; w++) {
                   lg = hal_servo_log(w);
                   for (k = 0; k < n; k++) {

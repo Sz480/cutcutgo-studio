@@ -318,3 +318,7 @@ Build 17 (kp 0.6, factor 1.4): faster; user: still feels "forced", `$VS` X alone
 ## Cleanup, Build 19 (2026-12-27)
 
 Build 19 (id `26122718`) = Build 18 behaviour with the experiments removed: gentle sub-burst stepping (scheduler, `x_gentle`, wait in the stepper), `$MID`, `$PUL` and their HAL functions; `$POS`, `$VS`, `$VP`, `$VD`, `$VQ`, `$VF`, `$VM`, `$VT` stay (tuning panel). `HAL_MOTOR_SPEED_X_RUN` stays. Old experiment releases 3-17 and `tools/make-uf2.ps1` removed (they stay in git history); kept: `0_official-1.0_ROLLBACK`, `1_unmodified-build`, `2_build-id-26122701`, `18_servo-damping` (last tested servo build, with the removed code), `19_clean`. Not yet tested on the machine: expected identical behaviour to Build 18.
+
+## Build 19 measured; Build 20 finer log (2026-12-27)
+
+Build 19 (clean) runs, sounds fine. Remaining defect: at one point of the big circle the line leaves the square by about 0.4 mm and start/end do not coincide (double line). The seam is at the right extreme of the circle (x = 45, y = 25) where X reverses and the reference speed of X is near zero: suspicion X stick-slip / reversal at slow reference speed (X stays outside, then catches up). Build 20 (id `26122719`): `$VT` window 50 ms (was 200), to align the following error with the circle position. Test with `examples/circle-only.svg`.
