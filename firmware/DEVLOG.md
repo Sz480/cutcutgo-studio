@@ -290,3 +290,11 @@ Photo `firmware/analysis/Build15.jpg`. Build 15 (pulsed drive): clearly quieter 
 
 - Conclusion: the pulses (1 kHz, braking between them) are a mixed bag; the circle offset is not a stick-slip effect (same in Build 14 and 15), so it must be a systematic following error. Need data instead of guesses.
 - Build 16 (id `26122715`): `$VQ=0` / `$VQ=1` switches the pulsed drive off / on at run time (0 = Build 14 behaviour), `$VT=1` starts a job log, `$VT=0` stops it and prints per 200 ms of driving: mean and maximum following error of X and Y (`[EXMEAN:] [EYMEAN:] [EXMAX:] [EYMAX:]`, counts). Default: pulsed drive on. File `firmware/releases/16_servo-ab-log_build-id-26122715_flash-me.uf2`.
+
+## Build 16 measured (2026-12-27)
+
+Data `firmware/analysis/build16_log.txt` (two `$VT` logs: A = pulsed, B = `$VQ=0`), photos `Build16_A.jpg`, `Build16_B.jpg`. Both runs: X alone judders (high frequency, silent), A: Y strained, B: Y better but still a bit heavy. Burst Build 10 circle was better closed/centred (`circle-test_build10.jpg`).
+
+- Following error during the circle test: X max 13-20 counts (0.14-0.21 mm), mean within +-8; Y max mostly 5-30, with repeated spikes of 52-69 counts (0.22-0.30 mm), mean within +-20. So tracking is decent, but Y has stick-slip jumps and the circle does not close exactly (double line at the end, about 0.3-0.5 mm).
+- Pulsing does not help X (identical judder with and without) and makes Y worse: keep `$VQ=0` as the better setting.
+- Hypothesis for the X judder: loop too stiff for the motor lag: kp 0.30 %/count * 0.593 count/ms per % = 0.18 /ms (about 28 Hz) against a motor time constant of 14 ms: under-damped oscillation at some tens of Hz. Test without reflashing: `$VP=10,1.69,0.12,0,9,1.58,0.12,0` (X kp 0.12).
