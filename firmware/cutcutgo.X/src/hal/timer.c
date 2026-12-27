@@ -1,6 +1,7 @@
 #include "hal/timer.h"
 #include "hal/led.h"
 #include "hal/watchdog.h"
+#include "hal/motor.h"
 #include "definitions.h"
 #include "interrupts.h"
 #include "config.h"
@@ -73,6 +74,9 @@ void __ISR(_TIMER_1_VECTOR, ipl1SOFT) Timer1Handler (void) {
     /* Increment our counter. */
     g_ticks_count++;
     
+    /* Gentle X stepping: start pending sub-bursts. */
+    hal_motor_gentle_tick();
+
     /* Check our timer slots. */
     timer_trigger();
     

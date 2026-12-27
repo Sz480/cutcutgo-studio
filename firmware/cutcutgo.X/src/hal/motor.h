@@ -121,6 +121,7 @@ int hal_motor_set_mode(hal_motor_driver_t *motor, hal_motor_mode_t mode);
 int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed);
 int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
 int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
+void hal_motor_gentle_tick(void);   /* call every 1 ms (timer interrupt) */
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
 void hal_motor_stop(hal_motor_driver_t *motor);

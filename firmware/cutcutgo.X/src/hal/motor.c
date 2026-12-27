@@ -1057,11 +1057,16 @@ void hal_motor_driver_deinit(void)
     hal_motor_pwm_deinit();
 }
 
-/** Called every 1ms. */
-
-void hal_motor_stall_detection(hal_motor_driver_t *motor)
+/**
+ * Gentle stepping scheduler, called from the 1 ms timer interrupt (hal/timer.c).
+ * Note: the stall detection tick (watchdog_callback) is disabled in timer.c, so this must not
+ * depend on it.
+ */
+void hal_motor_gentle_tick(void)
 {
-    /* Gentle stepping: start the next sub-burst when the pause is over. */
+    hal_motor_driver_t *motor = &HAL_MOTOR_X;
+
+    /* Start the next sub-burst when the pause is over. */
     if ((motor->sub_remaining > 0) && (motor->state == HAL_MOTOR_IDLE))
     {
         if (motor->sub_wait > 0)
@@ -1082,9 +1087,13 @@ void hal_motor_stall_detection(hal_motor_driver_t *motor)
             motor->state = HAL_MOTOR_DRIVEN;
             hal_motor_set_direction(motor, motor->sub_dir);
         }
-        return;
     }
+}
 
+/** Called every 1ms. */
+
+void hal_motor_stall_detection(hal_motor_driver_t *motor)
+{
     if (motor->state == HAL_MOTOR_DRIVEN)
     {
 #if 0

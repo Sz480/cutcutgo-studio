@@ -167,6 +167,7 @@ typedef struct {
 } stepper_t;
 
 static stepper_t stepper_info;
+static int gentle_wait_ticks = 0;
 static uint8_t selected_tool = 0;
 
 
@@ -599,10 +600,17 @@ void st_execute_next_step(void)
      * without this the next X step would overwrite the sub-bursts that are still pending. */
     if (HAL_MOTOR_X.sub_active && (hal_motor_get_state(&HAL_MOTOR_X) == HAL_MOTOR_DRIVEN))
     {
-        timer_set_interval(stepper_info.timer_slot, 1);
-        timer_start_timer(stepper_info.timer_slot);
-        return;
+        /* Safety: never wait longer than 100 ms (a normal gentle step takes about 20 ms). */
+        if (++gentle_wait_ticks <= 100)
+        {
+            timer_set_interval(stepper_info.timer_slot, 1);
+            timer_start_timer(stepper_info.timer_slot);
+            return;
+        }
+        HAL_MOTOR_X.sub_remaining = 0;
+        hal_motor_stop(&HAL_MOTOR_X);
     }
+    gentle_wait_ticks = 0;
 
 #if 0
     /* If at least one motor is still moving, exit. */
