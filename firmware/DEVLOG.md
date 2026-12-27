@@ -322,3 +322,12 @@ Build 19 (id `26122718`) = Build 18 behaviour with the experiments removed: gent
 ## Build 19 measured; Build 20 finer log (2026-12-27)
 
 Build 19 (clean) runs, sounds fine. Remaining defect: at one point of the big circle the line leaves the square by about 0.4 mm and start/end do not coincide (double line). The seam is at the right extreme of the circle (x = 45, y = 25) where X reverses and the reference speed of X is near zero: suspicion X stick-slip / reversal at slow reference speed (X stays outside, then catches up). Build 20 (id `26122719`): `$VT` window 50 ms (was 200), to align the following error with the circle position. Test with `examples/circle-only.svg`.
+
+## Build 20 measured: circle-to-square offset still open (2026-12-27, end of day)
+
+Data `firmware/analysis/build20_log.txt` (circle-test, `$VT` 50 ms, only the first 15 s fit into the log: the square and the travel), photo `Build20_servo.jpg`.
+
+- Finding: the big circle alone is perfect, the square is 40x40, but in `circle-test.svg` the big circle sits about 0.3-0.4 mm too far towards one side of the square (leaves the square at the bottom of the photo, slightly inside at the top, perfect left/right); the double line is at the circle's start/end point. Build 10 (burst drive) had the circle centred in the square.
+- Servo-level data shows no lost position at the figure boundaries: at the holds (pen up/down) the following error is X about 1 count, Y at most 14 counts (0.06 mm). So the offset is not visible to the servo itself.
+- Open hypotheses: (a) servo-specific effect not visible in the encoder (for example the pen-down Z move shifts the carriage, or the travel/start of a figure), (b) mechanics/app (the square itself looks slightly skewed in the photos), (c) X reversal at the circle seam.
+- Decisive next experiment (not done yet): run `circle-test.svg` with the old burst drive (`$VM=0`, then `$H`) and compare the photo (`Build20_burst.jpg`) with the servo one. If the burst run also shows the offset: not a firmware problem. If the circle sits correctly: look at what the servo does between figures (extend `$VT` to log the whole job, e.g. only log while the pen is down, or log hold errors per figure).
