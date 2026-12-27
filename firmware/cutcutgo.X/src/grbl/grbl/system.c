@@ -283,7 +283,32 @@ uint8_t system_execute_line(char *line)
           {
             float v[8];
             int k;
-            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'Q' && line[2] != 'T') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (line[2] == 'Q') { /* $VQ=0|1: pulsed drive below the dead band off/on */
+              hal_servo_pulse = (line[4] == '0') ? 0 : 1;
+              printPgmString("[VQ:"); printInteger((long)hal_servo_pulse); printPgmString("]\r\n");
+              break;
+            }
+            if (line[2] == 'T') { /* $VT=1 start job log, $VT=0 stop and print it */
+              if (line[4] == '0') {
+                int n = hal_servo_log_count(), w;
+                const int16_t *lg;
+                hal_servo_joblog(0);
+                printPgmString("[VT:n="); printInteger((long)n); printPgmString(" window=200ms]\r\n");
+                for (w = 0; w < 4; w++) {
+                  lg = hal_servo_log(w);
+                  for (k = 0; k < n; k++) {
+                    if ((k % 25) == 0) { printPgmString((w == 0) ? "[EXMEAN:" : (w == 1) ? "[EYMEAN:" : (w == 2) ? "[EXMAX:" : "[EYMAX:"); }
+                    printInteger((long)lg[k]);
+                    if ((k % 25) == 24 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
+                  }
+                }
+              } else {
+                hal_servo_joblog(1);
+                printPgmString("[VT:on]\r\n");
+              }
+              break;
+            }
             if (line[2] == 'M') { /* $VM=0|1: jobs use the servo drive (1) or the old burst drive (0) */
               hal_servo_job_enabled = (line[4] == '0') ? 0 : 1;
               printPgmString("[VM:"); printInteger((long)hal_servo_job_enabled); printPgmString("]\r\n");

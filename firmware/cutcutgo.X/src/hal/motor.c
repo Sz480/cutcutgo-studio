@@ -1064,12 +1064,16 @@ typedef struct {
     int sp_x, sp_y;
     float ux, uy;
     float accx, accy;
+    bool jlog;
+    int jt;
+    float jsx, jsy, jmx, jmy;
 } servo_t;
 
 static servo_t sv = { .a = SERVO_ACC };
 static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
 volatile int hal_servo_job_enabled = 1;
+volatile int hal_servo_pulse = 1;   /* 1 = time-proportional drive below the dead band */
 
 const int16_t *hal_servo_log(int which)
 {
@@ -1084,7 +1088,7 @@ static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u, float d0,
     /* Below the friction dead band a continuous drive would either stand still or run too fast
      * (stick-slip, hum). Time-proportional drive instead: pulses of d0 at a 1 kHz rate whose
      * density gives the wanted mean drive. */
-    if (duty >= 1.0f && duty < d0)
+    if (hal_servo_pulse && duty >= 1.0f && duty < d0)
     {
         *acc += duty / d0;
         if (*acc >= 1.0f) { *acc -= 1.0f; duty = d0; }
@@ -1261,6 +1265,25 @@ void hal_servo_tick(void)
         sv_log[3][sv.log_n] = (int16_t)(sv.uy * 10.0f);
         sv.log_n++;
     }
+    if (sv.jlog && !sv.logging)
+    {
+        float ax = (ex < 0.0f) ? -ex : ex, ay = (ey < 0.0f) ? -ey : ey;
+        sv.jsx += ex; sv.jsy += ey;
+        if (ax > sv.jmx) sv.jmx = ax;
+        if (ay > sv.jmy) sv.jmy = ay;
+        if (++sv.jt >= 200)
+        {
+            if (sv.log_n < HAL_SERVO_LOG_MAX)
+            {
+                sv_log[0][sv.log_n] = (int16_t)(sv.jsx / 200.0f);
+                sv_log[1][sv.log_n] = (int16_t)(sv.jsy / 200.0f);
+                sv_log[2][sv.log_n] = (int16_t)sv.jmx;
+                sv_log[3][sv.log_n] = (int16_t)sv.jmy;
+                sv.log_n++;
+            }
+            sv.jt = 0; sv.jsx = 0.0f; sv.jsy = 0.0f; sv.jmx = 0.0f; sv.jmy = 0.0f;
+        }
+    }
     sv.t++;
 
     /* Supervision: following error (also catches a stalled axis). */
@@ -1395,6 +1418,19 @@ int hal_servo_take_fault(void)
     int n = sv.fault;
     sv.fault = 0;
     return n;
+}
+
+/* Job log: per 200 ms of driving, mean and maximum following error of X and Y (counts). */
+void hal_servo_joblog(int on)
+{
+    sv.jlog = false;
+    sv.log_n = 0; sv.jt = 0; sv.jsx = 0.0f; sv.jsy = 0.0f; sv.jmx = 0.0f; sv.jmy = 0.0f;
+    sv.jlog = (on != 0);
+}
+
+int hal_servo_log_count(void)
+{
+    return sv.log_n;
 }
 
 bool hal_servo_active(void)

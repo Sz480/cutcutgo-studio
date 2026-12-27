@@ -283,3 +283,10 @@ Photo `firmware/analysis/Build14.jpg`. Build 14 (servo in jobs): note **2+** on 
 
 - Hypothesis: when the wanted drive drops below the dead band d0 (reference slower than the slowest continuous speed, or negative error correction) the drive either stops or runs too fast: stick-slip of the minor axis (X judder, Y hum), and it lets following errors grow to some tenths of a mm (bottom offset).
 - Build 15 (id `26122714`): below d0 (but >= 1 %) the drive is time-proportional: 1 kHz pulses of d0 with a pulse density that gives the wanted mean drive (accumulator per axis). Everything else as Build 14. File `firmware/releases/15_servo-pulsed_build-id-26122714_flash-me.uf2`. `$VM=0` is still the fallback to the burst drive.
+
+## Build 15 measured; Build 16 with A/B switch and job log (2026-12-27)
+
+Photo `firmware/analysis/Build15.jpg`. Build 15 (pulsed drive): clearly quieter (good), but X moving alone is visibly not smooth (high-frequency jitter, no sound), Y sounds strained ("needs a lot of force"), the big circle is not better than Build 14 (offset towards one side of the square, circle line leaves the square at one side by about 0.5 mm; small hook at the start of the square).
+
+- Conclusion: the pulses (1 kHz, braking between them) are a mixed bag; the circle offset is not a stick-slip effect (same in Build 14 and 15), so it must be a systematic following error. Need data instead of guesses.
+- Build 16 (id `26122715`): `$VQ=0` / `$VQ=1` switches the pulsed drive off / on at run time (0 = Build 14 behaviour), `$VT=1` starts a job log, `$VT=0` stops it and prints per 200 ms of driving: mean and maximum following error of X and Y (`[EXMEAN:] [EYMEAN:] [EXMAX:] [EYMAX:]`, counts). Default: pulsed drive on. File `firmware/releases/16_servo-ab-log_build-id-26122715_flash-me.uf2`.

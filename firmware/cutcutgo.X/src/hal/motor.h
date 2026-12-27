@@ -156,6 +156,9 @@ void hal_servo_push(float dx_counts, float dy_counts, float v_mm_s);
 int hal_servo_take_done(void);      /* segments finished since the last call */
 int hal_servo_take_fault(void);     /* fault code since the last call, 0 = none */
 bool hal_servo_active(void);
+extern volatile int hal_servo_pulse;
+void hal_servo_joblog(int on);
+int hal_servo_log_count(void);
 void hal_servo_abort(void);
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
