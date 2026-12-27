@@ -147,3 +147,20 @@ Single normal 8-count bursts (data `firmware/analysis/mid_runs_bursts.json`):
 
 - Build 7 (`$PUL`) is a listening aid: a train of identical bursts of X without the planner, so pulse shapes can be compared cleanly. `$PUL=value,counts,period_ms,n,dir`: n bursts (1..300) started every period_ms (8..200, n*period <= 3000 ms), each braking after `counts` (2..24) encoder counts at PWM `value` (800..2300), dir +1/-1. Prints `[PUL:... moved=<counts incl. coast> incomplete=<bursts that had not finished before the next one>]`. Clears the limit flag and re-syncs `rel_pos_th` at the end; Home afterwards. Jobs unchanged (`HAL_MOTOR_SPEED_X_RUN` 1800).
 - Build id `26122706`, file `firmware/releases/7_diag-pul_build-id-26122706_flash-me.uf2`, hex sha256 `4bf7f289f5f2...`.
+
+## Build 7 measured: pulse trains (2026-12-27)
+
+Six `$PUL` trains of 2 s (rating 1 quiet .. 5 rattling, character, `moved` counts per pulse; `incomplete=0` everywhere):
+
+| # | command | drive | pulse | rate | rating | moved per pulse | mean speed |
+|---|---|---|---|---|---|---|---|
+| 1 | `1800,8,20,100,+` | 25 % | 8 | 50 Hz | **5**, high | 16.6 | 0.83 cnt/ms |
+| 2 | `2050,8,20,100,-` | 15 % | 8 | 50 Hz | 4, high | 11.6 | 0.58 |
+| 3 | `2050,4,10,200,+` | 15 % | 4 | 100 Hz | **2**, high | 6.1 | 0.61 |
+| 4 | `2050,16,40,50,-` | 15 % | 16 | 25 Hz | 4, dull | 23.1 | 0.58 |
+| 5 | `2050,8,80,25,+` | 15 % | 8 | 12.5 Hz | 4, dull | 11.4 | 0.14 |
+| 6 | `1800,8,80,25,-` | 25 % | 8 | 12.5 Hz | 5, high | 17.1 | 0.21 |
+
+- Trains 2, 3 and 4 move at the same mean speed (about 0.6 cnt/ms, comparable to X as a minor axis); only **small, frequent pulses (3) are much quieter (2)** than larger and rarer ones (4). The softer drive helps a little (1 -> 2: 5 -> 4). Today's job pulse (train 1) is the loudest, together with the strong sparse one (6).
+- Direction for the firmware: split each 8-count X step into smaller, more frequent sub-bursts at about 15 % drive (4 counts, about 10 ms spacing) instead of one 8-count burst at 25 %. It keeps the GRBL step structure (8 counts per step) and only changes how the HAL delivers them.
+- To pin down before coding: how far smaller/more frequent keeps getting quieter (3 counts / 8 ms, 2 counts / 8 ms), whether the drive still matters at small pulses (1800 / 2000 / 2100 with 4 counts / 10 ms), and the direction dependence (the trains alternate +/-; train 3 repeated with -).
