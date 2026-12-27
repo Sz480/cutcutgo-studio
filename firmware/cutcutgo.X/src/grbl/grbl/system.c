@@ -245,6 +245,14 @@ uint8_t system_execute_line(char *line)
           {
             float v[5];
             int k, total, bad = 0;
+            if ((line[2] == 'O') && (line[3] == 'S') && (line[4] == 0)) { // $POS: encoder position versus commanded position
+              printPgmString("[POS:X rel="); printInteger((long)HAL_MOTOR_X.rel_pos);
+              printPgmString(" th="); printInteger((long)HAL_MOTOR_X.rel_pos_th);
+              printPgmString(" Y rel="); printInteger((long)HAL_MOTOR_Y.rel_pos);
+              printPgmString(" th="); printInteger((long)HAL_MOTOR_Y.rel_pos_th);
+              printPgmString("]\r\n");
+              break;
+            }
             if ((line[2] != 'U') || (line[3] != 'L') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
             if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
             char_counter = 5;

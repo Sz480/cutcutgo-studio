@@ -594,6 +594,16 @@ void st_execute_next_step(void)
         }
     }
 
+    /* Gentle X stepping delivers one X step in several sub-bursts and takes about 20 ms. X and Y
+     * steps can start in the same call and only the last started motor is waited for above, so
+     * without this the next X step would overwrite the sub-bursts that are still pending. */
+    if (HAL_MOTOR_X.sub_active && (hal_motor_get_state(&HAL_MOTOR_X) == HAL_MOTOR_DRIVEN))
+    {
+        timer_set_interval(stepper_info.timer_slot, 1);
+        timer_start_timer(stepper_info.timer_slot);
+        return;
+    }
+
 #if 0
     /* If at least one motor is still moving, exit. */
     if (
