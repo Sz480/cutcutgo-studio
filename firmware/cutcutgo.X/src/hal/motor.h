@@ -10,7 +10,7 @@
 
 #define HAL_MOTOR_SPEED_X       2000
 /* X value used for jobs after the power-on warm-up (protocol.c sets it after homing X); original 1800. */
-#define HAL_MOTOR_SPEED_X_RUN   2000
+#define HAL_MOTOR_SPEED_X_RUN   1600
 #define HAL_MOTOR_SPEED_Y       1500
 #define HAL_MOTOR_SPEED_TOOL1   2100
 #define HAL_MOTOR_SPEED_TOOL2   2000

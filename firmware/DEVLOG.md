@@ -79,3 +79,9 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Consequence: Builds 1, 2 and 3 drive jobs identically, so the swings 3/5/5 -> 5/3/3 are the **spread of the listening ratings (about +-2)**. Single ratings cannot resolve small effects: repeat each measurement 3 times and compare the median; the rattle character (low or high frequency) is worth noting too.
 - Build 4: new macro `HAL_MOTOR_SPEED_X_RUN` (motor.h) replaces the literal 1800 in `protocol.c`; value **2000** (drive 25 % -> 17 %, weaker), `HAL_MOTOR_SPEED_X` back to 2000, build id `26122703`. File `firmware/releases/4_xrun2000_build-id-26122703_flash-me.uf2`, hex sha256 `e0d96e0cd9742...`, 2 differing bytes versus Build 2. Next one-line experiments: change only `HAL_MOTOR_SPEED_X_RUN` (e.g. 1600 stronger, 2100 weaker).
 - To test: first, with the current firmware, 3 x m3, m4, m5 (baseline spread); then flash Build 4 and repeat the same 3 x m3, m4, m5, plus a 50 mm X line. Risk: weaker X drive may stall (hard limit / red LED, power cycle, flash `2_...`).
+
+## Build 4 result, Build 5: X run speed 1600 (2026-12-27)
+
+- Build 4 (`HAL_MOTOR_SPEED_X_RUN` 2000, id 26122703) flashed, `$I` ok. Single runs: m3 = 3 (slight rattle), m4 = 3 (slight), m5 = 5 (a lot of jerking/rattling). Same as the spread of Builds 1/3 (m3 3..5, m4 3..5, m5 3..5): **no visible effect of the weaker drive**; m5 still the problem case. (Not repeated 3x; 50 mm line not reported.)
+- Build 5 brackets the value from the other side: `HAL_MOTOR_SPEED_X_RUN` **1600** (drive 25 % -> 33 %), id `26122704`, file `firmware/releases/5_xrun1600_build-id-26122704_flash-me.uf2`, hex sha256 `675caf964899...`, 3 differing bytes versus Build 2.
+- Decision rule: if 2000, 1800 and 1600 sound the same, the plain drive value is not the lever and the work moves to the per-axis controlled drive (step c of the handover).
