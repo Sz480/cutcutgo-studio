@@ -1025,8 +1025,8 @@ int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
  * Servo drive (experimental)
  * ------------------------------------------------------------------------------------------ */
 
-hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.30f, 0.0f };
-hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.12f, 0.0f };
+hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.30f, 0.0f, 4.0f };
+hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.12f, 0.0f, 8.0f };
 
 #define SERVO_UMAX          45.0f   /* % drive limit */
 #define SERVO_PWM_PERIOD    2400.0f
@@ -1043,6 +1043,7 @@ typedef struct {
     int t, ok_ticks, hold_ticks;
     int log_n, dec;
     int dir_x, dir_y;
+    int hold_x, hold_y;
     float ux, uy;
 } servo_t;
 
@@ -1078,12 +1079,31 @@ static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u)
     }
 }
 
-static float servo_axis(const hal_servo_params_t *p, float vref, float err, float *integ)
+static float servo_axis(const hal_servo_params_t *p, float vref, float err, float *integ, int *hold)
 {
-    float u = 0.0f;
+    float u;
     float ci;
     float avref = (vref < 0.0f) ? -vref : vref;
     float aerr = (err < 0.0f) ? -err : err;
+
+    if (avref > 0.02f)
+    {
+        *hold = 0;
+        u = ((vref > 0.0f) ? 1.0f : -1.0f) * (p->d0 + p->kff * avref);
+    }
+    else
+    {
+        /* Reference at rest (or creeping): dead zone with hysteresis, no drive inside it.
+         * Without it the friction compensation hunts around the target and hums. */
+        if ((aerr <= p->dz) || ((*hold != 0) && (aerr <= 2.5f * p->dz)))
+        {
+            *hold = 1;
+            *integ = 0.0f;
+            return 0.0f;
+        }
+        *hold = 0;
+        u = ((err > 0.0f) ? 1.0f : -1.0f) * p->d0;
+    }
 
     *integ += err * 0.001f;
     if (p->ki > 0.0f)
@@ -1091,15 +1111,6 @@ static float servo_axis(const hal_servo_params_t *p, float vref, float err, floa
         ci = 15.0f / p->ki;
         if (*integ > ci) *integ = ci;
         if (*integ < -ci) *integ = -ci;
-    }
-
-    if (avref > 0.02f)
-    {
-        u = ((vref > 0.0f) ? 1.0f : -1.0f) * (p->d0 + p->kff * avref);
-    }
-    else if (aerr > 1.5f)
-    {
-        u = ((err > 0.0f) ? 1.0f : -1.0f) * p->d0;
     }
     return u + p->kp * err + p->ki * (*integ);
 }
@@ -1155,8 +1166,8 @@ void hal_servo_tick(void)
     ex = prx - px;
     ey = pry - py;
 
-    sv.ux = (sv.dx != 0.0f) ? servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix) : 0.0f;
-    sv.uy = (sv.dy != 0.0f) ? servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy) : 0.0f;
+    sv.ux = (sv.dx != 0.0f) ? servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x) : 0.0f;
+    sv.uy = (sv.dy != 0.0f) ? servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y) : 0.0f;
     if (sv.dx != 0.0f) servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
     if (sv.dy != 0.0f) servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
 
@@ -1187,7 +1198,7 @@ void hal_servo_tick(void)
     if (sv.s >= sv.L)
     {
         sv.hold_ticks++;
-        if (((ex < 0.0f) ? -ex : ex) <= 3.0f && ((ey < 0.0f) ? -ey : ey) <= 3.0f) sv.ok_ticks++; else sv.ok_ticks = 0;
+        if (((sv.dx == 0.0f) || sv.hold_x) && ((sv.dy == 0.0f) || sv.hold_y)) sv.ok_ticks++; else sv.ok_ticks = 0;
         if (sv.ok_ticks >= 30 || sv.hold_ticks >= 500)
         {
             servo_finish(1);
@@ -1214,7 +1225,7 @@ int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, i
     sv.dx = dx; sv.dy = dy; sv.L = L; sv.v = v_mm_s; sv.a = a_mm_s2;
     sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
     sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0; sv.log_n = 0;
-    sv.dir_x = 0; sv.dir_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
+    sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
     sv.result = 0;
     hal_motor_enable_encoder(&HAL_MOTOR_X, true);
     hal_motor_enable_encoder(&HAL_MOTOR_Y, true);

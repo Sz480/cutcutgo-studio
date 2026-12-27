@@ -249,3 +249,21 @@ Data: `firmware/analysis/build11_session.json` (all commands and replies), `mid_
 - **Y motor** (continuous drive, same 8 runs as X): steady speed 0.73 / 3.58 / 9.91 / 15.07 / 21.22 / 25.76 cnt/ms at 8.3 / 16.7 / 25 / 33.3 / 41.7 / 50 % drive (233 counts/mm: 3 / 15 / 43 / 65 / 91 / 110 mm/s); slope above 16 % about 0.63-0.69 cnt/ms per %, dead band about 8-9 %; 90 % speed after 14 / 24 / 31 / 36 ms at 25 / 33 / 42 / 50 %, i.e. faster than X at low drive. Y moves at 8 % already, X does not.
 - **Measurement artifact, Y coast:** `current_steps` counts with the sign of `motor->direction`; after the brake (`STOP`) every count takes the else branch, so for the non-inverted Y encoder the coast counts come out negative (coast -87 counts at 25 %) although the carriage keeps moving forward (X has `inv_encoder`, its coast counts come out positive, correct). Y coast is therefore +87 counts (0.37 mm at 25 %), +273 (1.17 mm) at 50 %. `rel_pos`, which the servo uses, is not affected.
 - Build 12 (id `26122711`): Y defaults `d0 9.0, kff 1.58, kp 0.12, ki 0` (kp in the same % per mm as X: 0.30 * 94.08 / 233.12), `$VS` limits raised to X +-9000 counts (95.7 mm), Y +-6000 counts (25.7 mm), timeout 30 s. File `firmware/releases/12_servo-xy_build-id-26122711_flash-me.uf2`, hex sha256 `a506dbabe641...`.
+
+## Build 12 measured: coupled moves sound healthy, hum at the end; Build 13 (2026-12-27)
+
+Data: `firmware/analysis/build12_session.json`. Notes by the user (how healthy the axis sounds, 1 best):
+
+| move | during the move | at the end |
+|---|---|---|
+| X 6000 counts fwd / back (64 mm, 25 mm/s) | 2-3 / 2-3 | - |
+| Y 4000 counts fwd / back (17 mm) | 1-2 / 2 | - |
+| C1/C2 `200,3000` m5-like, fwd / back | 2 / 2 | **5** loud hum / 4 hum |
+| C3/C4 `3000,2231` m4-like, fwd / back | 2+ / 1-2 | 4 hum / 3 quiet hum |
+| C5/C6 `3000,373` m3-like, fwd / back | 2-3 / 2 | - |
+| C7/C8 `1200,2972` 45 degrees, fwd / back | 2-3 / (2-3) | **5** loud beep / 4 beep |
+
+- The coupled moves m5, m4, m3 and the 45 degree line, the worst cases of the burst drive (4-5), now sound **2 (1-2 to 2-3)** while moving: the servo drive solves the original problem.
+- Hum/beep at the end: in the hold phase the drive flips between about +10.6 % and -10.6 % within a few ms (for example `10.6 10.6 -10.6 -10.6 10.6 ...`) while the error hunts +-2..3 counts: the friction compensation `sign(err) * d0` with a threshold of only 1.5 counts, a limit cycle. Moves that end with an error already close to zero (for example `-3000,-2231`) have no hum.
+- Build 13 (id `26122712`): dead zone with hysteresis at rest: no drive (brake) while `|err| <= dz`, until `|err| > 2.5 * dz`; `dz` = 4 counts for X (0.04 mm), 8 counts for Y (0.034 mm), new field `dz` in `hal_servo_params_t` (compiled in, not in `$VP`); the integrator is cleared in the dead zone; the end of a move is detected by both axes being in hold for 30 ms (or the 500 ms hold timeout).
+- File `firmware/releases/13_servo-deadzone_build-id-26122712_flash-me.uf2`, hex sha256 `46db79c753f4...`.

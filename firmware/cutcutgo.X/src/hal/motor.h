@@ -136,6 +136,7 @@ typedef struct {
     float kff;   /* velocity feed-forward, % drive per (count/ms) */
     float kp;    /* % drive per count of position error */
     float ki;    /* % drive per (count * s) of integrated error */
+    float dz;    /* dead zone at rest: no drive while |error| <= dz counts (hysteresis 2.5 x dz) */
 } hal_servo_params_t;
 
 extern hal_servo_params_t HAL_SERVO_X;
