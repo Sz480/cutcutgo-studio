@@ -7,7 +7,7 @@ state can be reproduced or rolled back. General findings live in
 
 ## Measurement protocol (tool up, no material, mat out)
 
-Raw terminal after Home, noise rated 1 (quiet) .. 5 (rattling):
+Raw terminal after Home, noise rated 1 (quiet) .. 5 (rattling). The commands are absolute (G90): **before each of m3..m5 go back to X0 Y0 with single-axis moves** (`G01X0F5000`, then `G01Y0F1500`), otherwise the axis is already at its target and the move is not coupled (all 1, found 2026-12-27):
 
 | Id | Command | Meaning |
 |---|---|---|
@@ -46,3 +46,11 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - `uf2tool.py hex2uf2` on that hex: 534 blocks, 136 704 bytes at 0x1d010000..0x1d031600, family 0x4d414b52, byte-identical to `build/dfp1.5.259/build.uf2` from `build.py`.
 - Versus the official UF2 (537 blocks, 137 472 bytes): same start address and family, 768 bytes shorter, many small differences (compiler 4.45 vs 4.35). Expected, see Build 1b.
 - Status: not flashed yet; next is the flash of the unmodified build and m1..m5.
+
+## Build 1d: unmodified build flashed (2026-12-27)
+
+- Flashed `firmware/releases/1_unmodified-build_flash-me.uf2` (XC32 4.45, DFP 1.5.259, UF2 sha256 `f948463e86ffc99e...`) on the private notebook by drag and drop onto the CutcutGo drive. Windows reported an interrupted action when the drive disappeared (normal); power LED purple/arrows blinking while flashing, then white.
+- Checks (app on the work PC): app connects, pen test draws, Home, jog, tool up/down and mat load/eject work.
+- Noise (start at X0 Y0 each time): m1 = 1, m2 = 1, m3 = 3, m4 = 5, m5 = 5. Official 1.0 reference: 1, 1, 1, 4, 5. The first run with no return to X0 Y0 gave all 1 (no coupled move happened).
+- Assessment: m5 (the problem case) still rattles like the original, so the build behaves like the original. m3/m4 are 1-2 points louder, within the spread of a listening test (start conditions of the reference run not recorded), not repeated. Source is identical, only the compiler differs (4.45 vs 4.35).
+- Status: step 2 of the handover done. Next: step 3a (build id in the `$I` line).
