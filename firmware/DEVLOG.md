@@ -97,3 +97,24 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Purpose: step 1 of the controlled-drive plan, measure the X motor instead of listening. Jobs behave like Builds 1-3 (`HAL_MOTOR_SPEED_X_RUN` back to the original **1800**); only a new command is added. Build id `26122705`, file `firmware/releases/6_diag-mid_build-id-26122705_flash-me.uf2` (541 blocks, 138 496 bytes, hex sha256 `1158689ce60c...`). Release 4 (2000) and 5 (1600) stay prepared but are not the baseline.
 - Command (X motor only, only in Idle, parameters range-checked): `$MID=mode,value,dir,run_ms,total_ms`. `mode 0`: drive continuously at PWM `value` (800..2300, larger = weaker, effective drive `1 - value/2400`) for `run_ms`, then brake, keep sampling until `total_ms` (<= 300). `mode 1`: one normal 8-count burst as the job loop issues it (run_ms ignored but must be 1..200). `dir 1` = positive X, `-1` = negative X. The encoder count is sampled once per ms into a RAM table (no printing during the run), then printed as `[MID:mode,value,dir,run,n]` and `[S:c0,c1,...]` lines (20 per line), then `ok`. Counts are in the direction of travel (positive = moved as commanded). Position bookkeeping (`rel_pos_th`) is re-synced afterwards; GRBL's own X position is **not** updated, so Home afterwards.
 - Raw terminal: the Teach panel shows the lines (`<  ...`); the app backend log can also be read at `http://127.0.0.1:8765/api/device/log`.
+
+## Build 6 measured: X motor response (2026-12-27)
+
+Flashed (`$I` = 26122705), 8 runs of `$MID` from X about 100 mm, data in `firmware/analysis/mid_runs.json`, evaluation `firmware/analysis/analyze_mid.py`. 94 counts/mm; drive = 1 - value/2400.
+
+| value | drive | steady speed | 90 % speed after | coast after brake |
+|---|---|---|---|---|
+| 2200 | 8.3 % | 0 (stuck, 7 counts in total) | - | - |
+| 2000 | 16.7 % | 4.31 cnt/ms (46 mm/s) | 16 ms | 24 cnt (0.26 mm) |
+| 1800 | 25.0 % | 9.58 cnt/ms (102 mm/s) | 29 ms | 74 cnt (0.79 mm) |
+| 1600 | 33.3 % | 14.31 cnt/ms (152 mm/s) | 35 ms | 137 cnt (1.46 mm) |
+| 1400 | 41.7 % | 19.47 cnt/ms (207 mm/s) | 36 ms | 194 cnt (2.06 mm) |
+| 1200 | 50.0 % | 24.07 cnt/ms (256 mm/s) | 37 ms | 271 cnt (2.88 mm) |
+
+Single normal burst at 1800 (as the job loop issues it): 8 counts reached after 5 ms, but the carriage ends at **16 counts** after about 10 ms (both directions). The brake does not stop it, it coasts as far again as the burst itself; `hal_motor_step()`'s catch-up (`8 + offset`, offset = accumulated error) then shortens the following bursts.
+
+Findings:
+- Steady speed is linear in the drive above a dead band: about **0.59 cnt/ms per percent drive**, speed zero at about **9.4 % drive** (value about 2175). At 8.3 % the carriage does not move at all (stiction).
+- Speeds are far above the job speed: the feed rate of 1500 mm/min is 25 mm/s = **2.35 cnt/ms**, which a continuous drive reaches at about **13.4 % (value about 2080)**. A pulsed 25 % burst drive is therefore mostly braking and coasting; the motor never runs smoothly at job speed.
+- Dynamics: speed follows the drive with a time constant of about 13-15 ms (90 % after 30-37 ms); free coast after braking has a time constant of about 8 ms. A 1 kHz controller is fast enough (about 15x faster than the plant).
+- Open question: how smoothly the carriage moves at 10-15 % drive (stick-slip near the dead band) and what starting from rest needs.
