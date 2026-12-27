@@ -607,7 +607,7 @@ void protocol_exec_rt_system()
                   st_select_tool(0);
                   mc_homing_cycle(HOMING_CYCLE_X);
                   
-                  hal_motor_set_speed(&HAL_MOTOR_X, 1800);
+                  hal_motor_set_speed(&HAL_MOTOR_X, HAL_MOTOR_SPEED_X_RUN);
                   
                   /* Center tool head. */
                   mc_head_center();
