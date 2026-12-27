@@ -218,3 +218,16 @@ Flashed (`$I` = 26122707). Start X0 Y0, tool up, three runs each:
 - Flashed, `$I` = 26122709, no hang. `examples/circle-test.svg` (photo `firmware/analysis/circle-test_build10.jpg`, local): **both circles round and closed, the 40 x 40 mm square measures 40 x 40**, i.e. the geometry is as good as Build 2 again.
 - `$POS` after Home: `X rel=14 th=24` (lag of 10 counts left by Home); after the whole circle test: `X rel=-7779 th=-7776 Y rel=11 th=0`. X error `rel - th` went from -10 to -3 counts, i.e. the job added only +7 counts (0.07 mm) of net error over about 7800 counts of travel; Y ends 11 counts (0.05 mm) off. No lost counts.
 - Noise of the whole drawing: **4** (user). Not yet compared with Build 2 on the same drawing, and the m3/m4/m5 measurements with a *correct* gentle stepping are still to be made (the Build 8 values are void, see above).
+
+## Build 10: noise with correct gentle stepping (2026-12-27)
+
+The rating is the user's judgement of **how broken / unnatural the axes sound** (the user is a former PLC engineer who commissioned many axes; a healthy axis sounds smooth and natural). Three runs each, start X0 Y0:
+
+| | Build 10 note | duration | earlier (unmodified behaviour) |
+|---|---|---|---|
+| m5 `G01X5Y30F1500` (X minor, gentle active) | 2-3 in all runs | 3 s | 5, 3, 5, 5, 3, 5, (4 on Build 4) |
+| m4 `G01X100Y30F1500` (X major, normal) | **5** in all runs | 5 s | 5, 3, 3, 2 |
+| m3 `G01X100Y5F1500` (X major, normal) | **4** in all runs | 5 s | 3, 5, 3 |
+
+- Gentle stepping works as intended where it is active (m5 about 2.5 vs about 4.3), but it only covers X-minor moves. Coupled moves with X as the major axis (m3, m4, the 45 degree line, the circle) still sound 4-5 and are the larger part of real drawings. The whole `circle-test.svg` job was rated 4.
+- The consistent 4-5 in m3/m4 (all runs identical) suggests the real problem is the structure of the drive (alternating 8-count bursts of X and Y at 25 %/37 % drive with brake, no velocity or position servo), not a parameter. Candidate: a real servo drive (1 kHz position loop per axis with velocity feed-forward and friction compensation, synchronised trajectory from the planner block). Needs the Y motor measured like the X motor first.
