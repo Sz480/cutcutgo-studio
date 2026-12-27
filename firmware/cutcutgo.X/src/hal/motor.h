@@ -11,6 +11,12 @@
 #define HAL_MOTOR_SPEED_X       2000
 /* X value used for jobs after the power-on warm-up (protocol.c sets it after homing X); original 1800. */
 #define HAL_MOTOR_SPEED_X_RUN   1800
+
+/* Gentle stepping of X when X is the minor axis of a coupled move (measured with $PUL: small,
+ * frequent, soft pulses are much quieter than one 8-count burst at 25 % drive). */
+#define HAL_MOTOR_GENTLE_SPEED      2050    /* about 15 % drive */
+#define HAL_MOTOR_GENTLE_CHUNK      4       /* encoder counts per sub-burst */
+#define HAL_MOTOR_GENTLE_GAP_MS     3       /* pause between sub-bursts */
 #define HAL_MOTOR_SPEED_Y       1500
 #define HAL_MOTOR_SPEED_TOOL1   2100
 #define HAL_MOTOR_SPEED_TOOL2   2000
@@ -84,6 +90,13 @@ typedef struct {
     
     /* Free wheel. */
     bool free;
+
+    /* Gentle stepping: one step delivered as several small sub-bursts (see hal_motor_step_gentle). */
+    volatile int sub_remaining;         /* Counts still to deliver after the current sub-burst. */
+    volatile int sub_wait;              /* ms to wait before the next sub-burst. */
+    hal_motor_direction_t sub_dir;
+    bool sub_active;                    /* Speed has been switched to the gentle value. */
+    int sub_saved_speed;
 } hal_motor_driver_t;
 
 /* Hardware motors declaration (export). */
@@ -107,6 +120,7 @@ int hal_motor_set_mode(hal_motor_driver_t *motor, hal_motor_mode_t mode);
 /* Motor control. */
 int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed);
 int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
+int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
 void hal_motor_stop(hal_motor_driver_t *motor);

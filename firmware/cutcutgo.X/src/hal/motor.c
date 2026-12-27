@@ -600,7 +600,7 @@ int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed)
  * @return Always 0.
  */
 
-int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
+static int hal_motor_step_internal(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
 {
     //char dbg[256];
     int offset = 0;
@@ -661,6 +661,48 @@ int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t d
     //delay_ms(2);
         
     /* Success. */
+    return 0;
+}
+
+int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
+{
+    /* A normal step ends gentle mode: restore the speed that was in use before. */
+    motor->sub_remaining = 0;
+    if (motor->sub_active)
+    {
+        hal_motor_set_speed(motor, motor->sub_saved_speed);
+        motor->sub_active = false;
+    }
+    return hal_motor_step_internal(motor, steps, direction);
+}
+
+/**
+ * Same as hal_motor_step(), but the counts of the step (8 + catch-up) are delivered as
+ * sub-bursts of HAL_MOTOR_GENTLE_CHUNK counts at the soft HAL_MOTOR_GENTLE_SPEED with
+ * HAL_MOTOR_GENTLE_GAP_MS between them. The motor reports DRIVEN until the last sub-burst
+ * is done, so the stepper loop does not notice the difference. The following sub-bursts
+ * are started from the 1 ms tick (hal_motor_stall_detection).
+ */
+int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
+{
+    int total;
+
+    motor->sub_remaining = 0;
+    if (!motor->sub_active)
+    {
+        motor->sub_saved_speed = motor->speed;
+        motor->sub_active = true;
+    }
+    hal_motor_set_speed(motor, HAL_MOTOR_GENTLE_SPEED);
+    hal_motor_step_internal(motor, steps, direction);
+
+    total = motor->command_steps;
+    if (total > HAL_MOTOR_GENTLE_CHUNK)
+    {
+        motor->sub_dir = direction;
+        motor->command_steps = HAL_MOTOR_GENTLE_CHUNK;
+        motor->sub_remaining = total - HAL_MOTOR_GENTLE_CHUNK;
+    }
     return 0;
 }
 
@@ -781,6 +823,10 @@ void hal_motor_update_encoder_state(hal_motor_driver_t *motor, uint8_t enc_state
             {   
                 /* Stop motor. */
                 hal_motor_set_direction(motor, HAL_MOTOR_STOP);
+                if (motor->sub_remaining > 0)
+                {
+                    motor->sub_wait = HAL_MOTOR_GENTLE_GAP_MS;
+                }
                 motor->state = HAL_MOTOR_IDLE;
                 
                 /* Disarm watchdog. */
@@ -862,6 +908,11 @@ void hal_motor_update_callback(void)
 
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor)
 {
+    if (motor->sub_remaining > 0)
+    {
+        /* Gentle stepping: still delivering sub-bursts of this step. */
+        return HAL_MOTOR_DRIVEN;
+    }
     return motor->state;
 }
 
@@ -971,6 +1022,7 @@ int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
 
 void hal_motor_stop(hal_motor_driver_t *motor)
 {
+    motor->sub_remaining = 0;
     /* Stop motor. */
     hal_motor_set_direction(motor, HAL_MOTOR_STOP);
     motor->state = HAL_MOTOR_IDLE;
@@ -1009,6 +1061,30 @@ void hal_motor_driver_deinit(void)
 
 void hal_motor_stall_detection(hal_motor_driver_t *motor)
 {
+    /* Gentle stepping: start the next sub-burst when the pause is over. */
+    if ((motor->sub_remaining > 0) && (motor->state == HAL_MOTOR_IDLE))
+    {
+        if (motor->sub_wait > 0)
+        {
+            motor->sub_wait--;
+        }
+        if (motor->sub_wait <= 0)
+        {
+            int n = motor->sub_remaining;
+            if (n > HAL_MOTOR_GENTLE_CHUNK) n = HAL_MOTOR_GENTLE_CHUNK;
+            motor->sub_remaining -= n;
+            motor->command_steps = n;
+            motor->current_steps = 0;
+            motor->error_steps = 0;
+            motor->wd_prev_steps = 0;
+            motor->wd_armed = false;
+            motor->wd_stall_counter = 0;
+            motor->state = HAL_MOTOR_DRIVEN;
+            hal_motor_set_direction(motor, motor->sub_dir);
+        }
+        return;
+    }
+
     if (motor->state == HAL_MOTOR_DRIVEN)
     {
 #if 0

@@ -154,6 +154,7 @@ static uint8_t dir_port_invert_mask;
 typedef struct {
     /* Data for Bresenham algorithm tracer. */
     int x0, y0, x1, y1, z0, z1;
+    int x_gentle;                   /* X is the minor axis of this block: use gentle stepping. */
     int dx, dy, sx, sy, sz;
     int error;
     
@@ -635,12 +636,23 @@ void st_execute_next_step(void)
             /* We are moving the X axis. */
             stepper_info.motor_current = &HAL_MOTOR_X;
             
-            /* Move X by 1 step. */
-            hal_motor_step(
-              &HAL_MOTOR_X,
-              1,
-              (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
-            );
+            /* Move X by 1 step (gentle when X is the minor axis). */
+            if (stepper_info.x_gentle)
+            {
+                hal_motor_step_gentle(
+                  &HAL_MOTOR_X,
+                  1,
+                  (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
+                );
+            }
+            else
+            {
+                hal_motor_step(
+                  &HAL_MOTOR_X,
+                  1,
+                  (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
+                );
+            }
             
             /* Set timer. */
             timer_set_interval(stepper_info.timer_slot, stepper_info.step_dtx);
@@ -744,6 +756,7 @@ void st_prep_buffer()
         stepper_info.sy = 1;
         stepper_info.sz = 1;
         stepper_info.dx = stepper_info.x1;
+        stepper_info.x_gentle = (stepper_info.x1 > 0) && (stepper_info.x1 < stepper_info.y1);
         stepper_info.dy = -stepper_info.y1;
         
         /* Requested feedrate cannot be lower than STEPPER_FEEDRATE_MIN. */

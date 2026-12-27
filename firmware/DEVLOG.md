@@ -164,3 +164,13 @@ Six `$PUL` trains of 2 s (rating 1 quiet .. 5 rattling, character, `moved` count
 - Trains 2, 3 and 4 move at the same mean speed (about 0.6 cnt/ms, comparable to X as a minor axis); only **small, frequent pulses (3) are much quieter (2)** than larger and rarer ones (4). The softer drive helps a little (1 -> 2: 5 -> 4). Today's job pulse (train 1) is the loudest, together with the strong sparse one (6).
 - Direction for the firmware: split each 8-count X step into smaller, more frequent sub-bursts at about 15 % drive (4 counts, about 10 ms spacing) instead of one 8-count burst at 25 %. It keeps the GRBL step structure (8 counts per step) and only changes how the HAL delivers them.
 - To pin down before coding: how far smaller/more frequent keeps getting quieter (3 counts / 8 ms, 2 counts / 8 ms), whether the drive still matters at small pulses (1800 / 2000 / 2100 with 4 counts / 10 ms), and the direction dependence (the trains alternate +/-; train 3 repeated with -).
+
+## Build 7 measured: smaller pulses; Build 8: gentle X stepping (2026-12-27, built, not flashed yet)
+
+Second `$PUL` round (all `incomplete=0` except the last): 2050,4,10 (other direction) 2-3 hell (6.0 counts/pulse); 2050,3,8 = 2 dull (4.75); 2050,2,8 = 1-2 hell (3.3); 1800,4,10 = 3 (10.7); 2000,4,10 = 2-3 (7.6); 2100,4,10 = 2 dull but `incomplete=7` of 200 (weak drive loses pulses). Result: small pulses (2-4 counts) at about 15 % drive are quiet (1.5-2.5) in both directions, 25 % drive is louder (3), 12.5 % is quiet but unreliable.
+
+- Build 8 (id `26122707`): `hal_motor_step_gentle()` delivers one X step (8 counts + catch-up) as sub-bursts of `HAL_MOTOR_GENTLE_CHUNK` = 4 counts at `HAL_MOTOR_GENTLE_SPEED` = 2050 (about 15 % drive) with `HAL_MOTOR_GENTLE_GAP_MS` = 3 ms between them. The first sub-burst is started like a normal step, the following ones by the 1 ms tick (`hal_motor_stall_detection`); `hal_motor_get_state()` keeps reporting DRIVEN until the whole step is done, so the stepper loop is unchanged. A normal `hal_motor_step()` restores the previous speed.
+- Used when **X is the minor axis of the block** (`0 < x1 < y1` in `stepper.c`, new `x_gentle`): m5 (X5 Y30) yes; m3 (X100 Y5), m4 (X100 Y30), X alone, homing no. Everything else drives as before (X run speed 1800).
+- Cost: a gentle X step takes longer (two sub-bursts plus a pause, about 20 ms), i.e. slower X in those moves; the Y bursts are not affected.
+- File `firmware/releases/8_gentle-x-minor_build-id-26122707_flash-me.uf2`, hex sha256 `5e68724bb860...`.
+- To test: 3 x m5, then 3 x m3, 3 x m4 (to see nothing else changed), start X0 Y0, the same listening scale; note the duration of m5 and whether the 5 mm in X really arrive (the pen rectangle and an X5 Y30 line on paper).
