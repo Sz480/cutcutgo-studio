@@ -174,3 +174,18 @@ Second `$PUL` round (all `incomplete=0` except the last): 2050,4,10 (other direc
 - Cost: a gentle X step takes longer (two sub-bursts plus a pause, about 20 ms), i.e. slower X in those moves; the Y bursts are not affected.
 - File `firmware/releases/8_gentle-x-minor_build-id-26122707_flash-me.uf2`, hex sha256 `5e68724bb860...`.
 - To test: 3 x m5, then 3 x m3, 3 x m4 (to see nothing else changed), start X0 Y0, the same listening scale; note the duration of m5 and whether the 5 mm in X really arrive (the pen rectangle and an X5 Y30 line on paper).
+
+## Build 8 measured (2026-12-27)
+
+Flashed (`$I` = 26122707). Start X0 Y0, tool up, three runs each:
+
+| | run 1 | run 2 | run 3 | duration | earlier (unmodified behaviour) |
+|---|---|---|---|---|---|
+| m5 `G01X5Y30F1500` (X minor, gentle active) | 2 dull | 3 brighter | 3 duller | 2.2 s each | 5, 3, 5, 5, 3, 5 (six runs on Builds 1/3/4) |
+| m3 `G01X100Y5F1500` (X major, not gentle) | 3-4 bright | 3-4 | 3-4 | 5.1 s | 3, 5, 3 |
+| m4 `G01X100Y30F1500` (X major, not gentle) | 3-4 bright | 3-4 | 3-4 | 5.0 s | 5, 3, 3, 2 |
+
+- m5, the target case, improved from about 4.3 (mean of six single ratings) to about 2.7; the rattle is duller and the move still takes 2.2 s. m3/m4 unchanged as expected (not gentle), the scatter is just smaller.
+- Gentle stepping cannot simply be applied to X-major moves: an X step then takes about 17-20 ms (two sub-bursts plus pause) and X would run about 4x slower than today (m4 would take 20 s instead of 5 s).
+- Still open: the remaining noise of X-major coupled moves (3-4, "bright"), where isolated Y bursts interrupt otherwise continuous X motion (X alone, m1, rates 1); candidate: the same idea for Y, which needs a `$MID` style measurement of the Y motor first.
+- Not yet checked: pen rectangle / diagonal line quality with Build 8, and a real job.
