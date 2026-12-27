@@ -310,3 +310,7 @@ Run-time tests with `$VP`/`$VS` (X alone, 32 mm): X kp 0.12 judders much more th
 Build 17 (kp 0.6, factor 1.4): faster; user: still feels "forced", `$VS` X alone smooth with minimal visible judder, Y smooth-looking but constrained, coupled move harmonious. `$VS` drive logs (35 mm/s): in both axes the drive swings regularly by about +-3 % around 12-13 % at about 16 Hz (period about 60 ms), no sign flips: a small stick-slip limit cycle of the position loop.
 
 - Build 18 (id `26122717`): speed damping `kd * (vref - vmeas)` (vmeas = position change over 4 ms, counts/ms) added in the moving branch; `$VD=kdx,kdy` sets it at run time, default 0 (= Build 17). File `firmware/releases/18_servo-damping_build-id-26122717_flash-me.uf2`.
+
+## Build 18 measured (2026-12-27)
+
+`$VD=0.5,0.5` vs 0 on `$VS` moves (35 mm/s): drive ripple sd X 2.25 -> 1.98 %, Y unchanged (about 1.9); user: X at kd 0.5 feels worse than 0, Y the same. Decision: kd stays 0 (default), no further tuning of the ripple for now. Build 18 with defaults = Build 17 behaviour; it is the current state to keep.
