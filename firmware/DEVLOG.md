@@ -212,3 +212,9 @@ Flashed (`$I` = 26122707). Start X0 Y0, tool up, three runs each:
 - Also found: `st_execute_next_step()` runs inside the 1 ms timer interrupt (`timer_trigger()`), and `_delay_ms()` resets the tick counter.
 - Build 10 (id `26122709`): the scheduler is its own function `hal_motor_gentle_tick()`, called from `Timer1Handler` every ms (no dependency on the disabled watchdog); the wait in `st_execute_next_step()` got a safety limit of 100 ms (then the pending sub-bursts are dropped and X stopped) so it can never hang the machine again. `$POS` stays. Release 9 was removed from `firmware/releases/` (hung), 8 stays only as documentation.
 - File `firmware/releases/10_gentle-tick-fix_build-id-26122709_flash-me.uf2`, hex sha256 `a3fee114da76...`.
+
+## Build 10 flashed and measured (2026-12-27)
+
+- Flashed, `$I` = 26122709, no hang. `examples/circle-test.svg` (photo `firmware/analysis/circle-test_build10.jpg`, local): **both circles round and closed, the 40 x 40 mm square measures 40 x 40**, i.e. the geometry is as good as Build 2 again.
+- `$POS` after Home: `X rel=14 th=24` (lag of 10 counts left by Home); after the whole circle test: `X rel=-7779 th=-7776 Y rel=11 th=0`. X error `rel - th` went from -10 to -3 counts, i.e. the job added only +7 counts (0.07 mm) of net error over about 7800 counts of travel; Y ends 11 counts (0.05 mm) off. No lost counts.
+- Noise of the whole drawing: **4** (user). Not yet compared with Build 2 on the same drawing, and the m3/m4/m5 measurements with a *correct* gentle stepping are still to be made (the Build 8 values are void, see above).
