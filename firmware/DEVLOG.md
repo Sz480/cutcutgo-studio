@@ -189,3 +189,9 @@ Flashed (`$I` = 26122707). Start X0 Y0, tool up, three runs each:
 - Gentle stepping cannot simply be applied to X-major moves: an X step then takes about 17-20 ms (two sub-bursts plus pause) and X would run about 4x slower than today (m4 would take 20 s instead of 5 s).
 - Still open: the remaining noise of X-major coupled moves (3-4, "bright"), where isolated Y bursts interrupt otherwise continuous X motion (X alone, m1, rates 1); candidate: the same idea for Y, which needs a `$MID` style measurement of the Y motor first.
 - Not yet checked: pen rectangle / diagonal line quality with Build 8, and a real job.
+
+## Build 8 with a mixed test drawing (2026-12-27)
+
+`examples/pen-test-mixed.svg` (steep lines, zigzag, shallow lines, 45 degree line, circle r = 8) drawn with Build 8:
+- Noise: the **45 degree line was the loudest**; the more the lines have a share of X, the louder the axes become (loudest at equal X and Y). The steep lines are not the loudest, so gentle stepping (active for `x1 < y1` in *steps*, i.e. up to about 68 degrees from vertical, 45 degrees included) is not enough where both axes move at a similar rate.
+- **Geometry defect:** the circle is not round (like a square with rounded corners) and does not close at the right-hand start/end point. The SVG parser is not the cause (circle flattened to 32 segments, sag 0.04 mm). Needs an A/B with the unmodified behaviour (Build 2) to tell whether the firmware change or the machine/old firmware causes it: `examples/circle-test.svg` (r = 20 circle touching a 40 mm square, small r = 8 circle).
