@@ -457,11 +457,12 @@ class DeviceService:
                 raise RuntimeError("Device not connected")
             self._send_raw_with_replies(self._device, cmd.encode("ascii"))
 
-    def _send_raw_with_replies(self, d: "CricutMaker", cmd: bytes, timeout_s: float = 3.0) -> list[str]:
+    def _send_raw_with_replies(self, d: "CricutMaker", cmd: bytes, timeout_s: float = 15.0) -> list[str]:
         """Write one line and log the device's reply lines (up to 'ok' / 'error:N').
 
         Lets the raw terminal show answers such as the `$I` version line.
-        Stops at the first ok/error line, an empty read (timeout) or 30 lines.
+        Stops at the first ok/error line, an empty read (timeout) or 400 lines. The long
+        timeout is for diagnostic commands that block the firmware for seconds ($PUL, $VS).
         """
         self._log(cmd.decode("ascii", errors="replace"))
         d.dev.write(cmd + b"\n")
@@ -469,7 +470,7 @@ class DeviceService:
         prev = d.dev.timeout
         d.dev.timeout = timeout_s
         try:
-            for _ in range(30):
+            for _ in range(400):
                 line = d.dev.readline()
                 if not line:
                     break

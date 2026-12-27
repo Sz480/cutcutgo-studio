@@ -212,7 +212,7 @@ uint8_t system_execute_line(char *line)
         case 'M' : // Diagnostics: $MID=mode,speed,dir,run_ms,total_ms  (X motor only, IDLE)
           {
             float v[5];
-            int k, n;
+            int k, n, axis_sel = 0;
             const int16_t *smp;
             if ((line[2] != 'I') || (line[3] != 'D') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
             if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
@@ -226,7 +226,11 @@ uint8_t system_execute_line(char *line)
               return(STATUS_INVALID_STATEMENT);
             }
             // dir +1 = positive X (CCW as in the stepper loop), -1 = negative X (CW)
-            n = hal_motor_identify(&HAL_MOTOR_X, (int)v[0], (uint32_t)v[1],
+            if (line[char_counter] != 0) { // optional 6th parameter: axis (0 = X, 1 = Y)
+              float axisf;
+              if (read_float(line, &char_counter, &axisf)) { axis_sel = ((int)axisf == 1) ? 1 : 0; }
+            }
+            n = hal_motor_identify((axis_sel == 1) ? &HAL_MOTOR_Y : &HAL_MOTOR_X, (int)v[0], (uint32_t)v[1],
                                    ((int)v[2] > 0) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW, (int)v[3], (int)v[4]);
             if (n < 0) { return(STATUS_IDLE_ERROR); }
             smp = hal_motor_identify_samples();
@@ -273,6 +277,49 @@ uint8_t system_execute_line(char *line)
             printInteger((long)v[2]); printPgmString(","); printInteger((long)v[3]); printPgmString(",");
             printInteger((long)v[4]); printPgmString(" moved="); printInteger((long)total);
             printPgmString(" incomplete="); printInteger((long)bad); printPgmString("]\r\n");
+          }
+          break;
+        case 'V' : // Servo experiments: $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy   $VS=dx,dy,v_mm_s,acc_mm_s2
+          {
+            float v[8];
+            int k;
+            if ((line[2] != 'P' && line[2] != 'S') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+            helper_var = (line[2] == 'P') ? 8 : 4;
+            char_counter = 4;
+            for (k = 0; k < helper_var; k++) {
+              if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if (line[char_counter] == ',') { char_counter++; }
+            }
+            if (line[2] == 'P') {
+              HAL_SERVO_X.d0 = v[0]; HAL_SERVO_X.kff = v[1]; HAL_SERVO_X.kp = v[2]; HAL_SERVO_X.ki = v[3];
+              HAL_SERVO_Y.d0 = v[4]; HAL_SERVO_Y.kff = v[5]; HAL_SERVO_Y.kp = v[6]; HAL_SERVO_Y.ki = v[7];
+              printPgmString("[VP:");
+              for (k = 0; k < 8; k++) { printFloat(v[k], 3); printPgmString((k == 7) ? "]\r\n" : ","); }
+            } else {
+              int res, n = 0, dec = 1, tms = 0;
+              const int16_t *lg;
+              if (v[2] < 2.0f || v[2] > 60.0f || v[3] < 20.0f || v[3] > 2000.0f ||
+                  v[0] < -3000.0f || v[0] > 3000.0f || v[1] < -3000.0f || v[1] > 3000.0f) {
+                return(STATUS_INVALID_STATEMENT);
+              }
+              res = hal_servo_run(v[0], v[1], v[2], v[3], &n, &dec, &tms);
+              if (res < 0) { return(STATUS_IDLE_ERROR); }
+              printPgmString("[VS:result="); printInteger((long)res);
+              printPgmString(" n="); printInteger((long)n);
+              printPgmString(" dec="); printInteger((long)dec);
+              printPgmString(" ms="); printInteger((long)tms); printPgmString("]\r\n");
+              for (helper_var = 0; helper_var < 4; helper_var++) {
+                lg = hal_servo_log(helper_var);
+                for (k = 0; k < n; k++) {
+                  if ((k % 25) == 0) {
+                    printPgmString((helper_var == 0) ? "[XP:" : (helper_var == 1) ? "[YP:" : (helper_var == 2) ? "[XU:" : "[YU:");
+                  }
+                  printInteger((long)lg[k]);
+                  if ((k % 25) == 24 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
+                }
+              }
+            }
           }
           break;
         case 'I' : // Print or store build info. [IDLE/ALARM]

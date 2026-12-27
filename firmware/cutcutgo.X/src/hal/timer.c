@@ -77,6 +77,9 @@ void __ISR(_TIMER_1_VECTOR, ipl1SOFT) Timer1Handler (void) {
     /* Gentle X stepping: start pending sub-bursts. */
     hal_motor_gentle_tick();
 
+    /* Servo drive (only active while a $VS move runs). */
+    hal_servo_tick();
+
     /* Check our timer slots. */
     timer_trigger();
     

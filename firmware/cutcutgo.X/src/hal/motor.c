@@ -8,6 +8,7 @@
  */
 
 #include <string.h>
+#include <math.h>
 #include <stdbool.h>
 #include "hal/motor.h"
 #include "../grbl/grbl/stepper.h"
@@ -1018,6 +1019,226 @@ int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
     hal_motor_set_speed(motor, prev_speed);
     *incomplete = bad;
     return total;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Servo drive (experimental)
+ * ------------------------------------------------------------------------------------------ */
+
+hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.30f, 0.0f };
+hal_servo_params_t HAL_SERVO_Y = { 10.0f, 1.69f, 0.30f, 0.0f };
+
+#define SERVO_UMAX          45.0f   /* % drive limit */
+#define SERVO_PWM_PERIOD    2400.0f
+#define SERVO_ERR_ABORT     300.0f  /* counts */
+#define SERVO_MAX_MS        15000
+
+typedef struct {
+    volatile bool active;
+    volatile int result;
+    float dx, dy, L, v, a;
+    float s, vs;
+    int rx0, ry0;
+    float ix, iy;
+    int t, ok_ticks, hold_ticks;
+    int log_n, dec;
+    int dir_x, dir_y;
+    float ux, uy;
+} servo_t;
+
+static servo_t sv;
+static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
+
+const int16_t *hal_servo_log(int which)
+{
+    return sv_log[which];
+}
+
+static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u)
+{
+    float duty = (u < 0.0f) ? -u : u;
+    int dir;
+
+    if (duty < 1.0f)
+    {
+        if (*last_dir != 0)
+        {
+            hal_motor_set_direction(m, HAL_MOTOR_STOP);
+            *last_dir = 0;
+        }
+        return;
+    }
+    if (duty > SERVO_UMAX) duty = SERVO_UMAX;
+    dir = (u > 0.0f) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW;
+    hal_motor_set_speed(m, (uint32_t)(SERVO_PWM_PERIOD * (1.0f - duty / 100.0f)));
+    if (dir != *last_dir)
+    {
+        hal_motor_set_direction(m, (hal_motor_direction_t)dir);
+        *last_dir = dir;
+    }
+}
+
+static float servo_axis(const hal_servo_params_t *p, float vref, float err, float *integ)
+{
+    float u = 0.0f;
+    float ci;
+    float avref = (vref < 0.0f) ? -vref : vref;
+    float aerr = (err < 0.0f) ? -err : err;
+
+    *integ += err * 0.001f;
+    if (p->ki > 0.0f)
+    {
+        ci = 15.0f / p->ki;
+        if (*integ > ci) *integ = ci;
+        if (*integ < -ci) *integ = -ci;
+    }
+
+    if (avref > 0.02f)
+    {
+        u = ((vref > 0.0f) ? 1.0f : -1.0f) * (p->d0 + p->kff * avref);
+    }
+    else if (aerr > 1.5f)
+    {
+        u = ((err > 0.0f) ? 1.0f : -1.0f) * p->d0;
+    }
+    return u + p->kp * err + p->ki * (*integ);
+}
+
+static void servo_finish(int result)
+{
+    sv.result = result;
+    sv.active = false;
+}
+
+void hal_servo_tick(void)
+{
+    float rem, frac, vfrac, prx, pry, vrx, vry, px, py, ex, ey;
+
+    if (!sv.active) return;
+
+    /* Trapezoidal profile along the path (mm). */
+    rem = sv.L - sv.s;
+    if (rem > 0.0f)
+    {
+        if (rem <= (sv.vs * sv.vs) / (2.0f * sv.a))
+        {
+            sv.vs -= sv.a * 0.001f;
+            if (sv.vs < 2.0f) sv.vs = 2.0f;
+        }
+        else if (sv.vs < sv.v)
+        {
+            sv.vs += sv.a * 0.001f;
+            if (sv.vs > sv.v) sv.vs = sv.v;
+        }
+        sv.s += sv.vs * 0.001f;
+        if (sv.s >= sv.L)
+        {
+            sv.s = sv.L;
+            sv.vs = 0.0f;
+        }
+    }
+    else
+    {
+        sv.vs = 0.0f;
+    }
+
+    frac = sv.s / sv.L;
+    vfrac = sv.vs / sv.L;
+    prx = sv.dx * frac;
+    pry = sv.dy * frac;
+    vrx = sv.dx * vfrac * 0.001f;   /* counts per ms */
+    vry = sv.dy * vfrac * 0.001f;
+
+    /* Measured position, relative to the start, positive = CCW command direction. */
+    px = (float)(-(HAL_MOTOR_X.rel_pos - sv.rx0));
+    py = (float)(-(HAL_MOTOR_Y.rel_pos - sv.ry0));
+    ex = prx - px;
+    ey = pry - py;
+
+    sv.ux = (sv.dx != 0.0f) ? servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix) : 0.0f;
+    sv.uy = (sv.dy != 0.0f) ? servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy) : 0.0f;
+    if (sv.dx != 0.0f) servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
+    if (sv.dy != 0.0f) servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
+
+    /* Log (decimated). */
+    if (((sv.t % sv.dec) == 0) && (sv.log_n < HAL_SERVO_LOG_MAX))
+    {
+        sv_log[0][sv.log_n] = (int16_t)px;
+        sv_log[1][sv.log_n] = (int16_t)py;
+        sv_log[2][sv.log_n] = (int16_t)(sv.ux * 10.0f);
+        sv_log[3][sv.log_n] = (int16_t)(sv.uy * 10.0f);
+        sv.log_n++;
+    }
+    sv.t++;
+
+    /* Supervision. */
+    if (((ex < 0.0f) ? -ex : ex) > SERVO_ERR_ABORT || ((ey < 0.0f) ? -ey : ey) > SERVO_ERR_ABORT)
+    {
+        servo_finish(2);
+        return;
+    }
+    if ((sv.t > 300) &&
+        ((((prx < 0.0f) ? -prx : prx) > 30.0f && ((px < 0.0f) ? -px : px) < 2.0f) ||
+         (((pry < 0.0f) ? -pry : pry) > 30.0f && ((py < 0.0f) ? -py : py) < 2.0f)))
+    {
+        servo_finish(3);
+        return;
+    }
+    if (sv.s >= sv.L)
+    {
+        sv.hold_ticks++;
+        if (((ex < 0.0f) ? -ex : ex) <= 3.0f && ((ey < 0.0f) ? -ey : ey) <= 3.0f) sv.ok_ticks++; else sv.ok_ticks = 0;
+        if (sv.ok_ticks >= 30 || sv.hold_ticks >= 500)
+        {
+            servo_finish(1);
+        }
+    }
+}
+
+int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, int *dec_out, int *time_ms)
+{
+    float lx = dx / HAL_X_COUNTS_PER_MM;
+    float ly = dy / HAL_Y_COUNTS_PER_MM;
+    float L = sqrtf(lx * lx + ly * ly);
+    int total_est;
+    int prev_sx = HAL_MOTOR_X.speed;
+    int prev_sy = HAL_MOTOR_Y.speed;
+    uint32_t t0;
+
+    if (L < 0.01f) return -1;
+    if (HAL_MOTOR_X.state != HAL_MOTOR_IDLE || HAL_MOTOR_Y.state != HAL_MOTOR_IDLE) return -1;
+
+    total_est = (int)(1000.0f * (L / v_mm_s + v_mm_s / a_mm_s2)) + 300;
+    sv.dec = (total_est + HAL_SERVO_LOG_MAX - 1) / HAL_SERVO_LOG_MAX;
+    if (sv.dec < 1) sv.dec = 1;
+    sv.dx = dx; sv.dy = dy; sv.L = L; sv.v = v_mm_s; sv.a = a_mm_s2;
+    sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
+    sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0; sv.log_n = 0;
+    sv.dir_x = 0; sv.dir_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
+    sv.result = 0;
+    hal_motor_enable_encoder(&HAL_MOTOR_X, true);
+    hal_motor_enable_encoder(&HAL_MOTOR_Y, true);
+    sv.rx0 = HAL_MOTOR_X.rel_pos;
+    sv.ry0 = HAL_MOTOR_Y.rel_pos;
+    sv.active = true;
+
+    t0 = timer_get_ms();
+    while (sv.active && ((timer_get_ms() - t0) < SERVO_MAX_MS)) { }
+    if (sv.active)
+    {
+        servo_finish(4);
+    }
+    *time_ms = (int)(timer_get_ms() - t0);
+
+    hal_motor_set_direction(&HAL_MOTOR_X, HAL_MOTOR_STOP);
+    hal_motor_set_direction(&HAL_MOTOR_Y, HAL_MOTOR_STOP);
+    HAL_MOTOR_X.rel_pos_th = HAL_MOTOR_X.rel_pos;
+    HAL_MOTOR_Y.rel_pos_th = HAL_MOTOR_Y.rel_pos;
+    hal_motor_set_speed(&HAL_MOTOR_X, (uint32_t)prev_sx);
+    hal_motor_set_speed(&HAL_MOTOR_Y, (uint32_t)prev_sy);
+    *n_out = sv.log_n;
+    *dec_out = sv.dec;
+    return sv.result;
 }
 
 void hal_motor_stop(hal_motor_driver_t *motor)

@@ -122,6 +122,31 @@ int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed);
 int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
 int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
 void hal_motor_gentle_tick(void);   /* call every 1 ms (timer interrupt) */
+
+/* ---- Servo drive (experimental, $VS / $VP commands) ----
+ * Continuous drive of X and Y with a 1 kHz position loop per axis: synchronised reference from a
+ * trapezoidal profile along the path, velocity feed-forward, friction (dead band) compensation,
+ * PI correction. Positions are encoder counts, positive = CCW command direction. */
+#define HAL_X_COUNTS_PER_MM   94.08f
+#define HAL_Y_COUNTS_PER_MM   233.12f
+#define HAL_SERVO_LOG_MAX     300
+
+typedef struct {
+    float d0;    /* dead band / friction compensation, % drive */
+    float kff;   /* velocity feed-forward, % drive per (count/ms) */
+    float kp;    /* % drive per count of position error */
+    float ki;    /* % drive per (count * s) of integrated error */
+} hal_servo_params_t;
+
+extern hal_servo_params_t HAL_SERVO_X;
+extern hal_servo_params_t HAL_SERVO_Y;
+
+/* Run a move of dx, dy counts at v mm/s path speed with acc mm/s^2. Blocks until done.
+ * Returns the result code (1 done, 2 following error, 3 stuck, 4 timeout) or -1 (not started). */
+int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, int *dec_out, int *time_ms);
+/* Log: 0 = X position, 1 = Y position (counts), 2 = X drive, 3 = Y drive (0.1 %). */
+const int16_t *hal_servo_log(int which);
+void hal_servo_tick(void);          /* call every 1 ms (timer interrupt) */
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
 void hal_motor_stop(hal_motor_driver_t *motor);
