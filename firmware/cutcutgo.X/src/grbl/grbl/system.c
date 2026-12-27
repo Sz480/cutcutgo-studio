@@ -300,7 +300,7 @@ uint8_t system_execute_line(char *line)
               int res, n = 0, dec = 1, tms = 0;
               const int16_t *lg;
               if (v[2] < 2.0f || v[2] > 60.0f || v[3] < 20.0f || v[3] > 2000.0f ||
-                  v[0] < -3000.0f || v[0] > 3000.0f || v[1] < -3000.0f || v[1] > 3000.0f) {
+                  v[0] < -9000.0f || v[0] > 9000.0f || v[1] < -6000.0f || v[1] > 6000.0f) {
                 return(STATUS_INVALID_STATEMENT);
               }
               res = hal_servo_run(v[0], v[1], v[2], v[3], &n, &dec, &tms);

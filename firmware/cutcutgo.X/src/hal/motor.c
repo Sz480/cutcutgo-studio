@@ -1026,12 +1026,12 @@ int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
  * ------------------------------------------------------------------------------------------ */
 
 hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.30f, 0.0f };
-hal_servo_params_t HAL_SERVO_Y = { 10.0f, 1.69f, 0.30f, 0.0f };
+hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.12f, 0.0f };
 
 #define SERVO_UMAX          45.0f   /* % drive limit */
 #define SERVO_PWM_PERIOD    2400.0f
 #define SERVO_ERR_ABORT     300.0f  /* counts */
-#define SERVO_MAX_MS        15000
+#define SERVO_MAX_MS        30000
 
 typedef struct {
     volatile bool active;
