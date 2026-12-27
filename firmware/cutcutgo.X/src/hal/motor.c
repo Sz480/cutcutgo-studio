@@ -918,6 +918,57 @@ int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
     return total_ms;
 }
 
+int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
+                          hal_motor_direction_t dir, int period_ms, int n, int *incomplete)
+{
+    int i, total = 0, bad = 0;
+    uint32_t t0;
+    uint32_t prev_speed = motor->speed;
+
+    if (motor->state != HAL_MOTOR_IDLE) return -1;
+
+    hal_motor_set_speed(motor, speed);
+    hal_motor_enable_encoder(motor, true);
+    motor->current_steps = 0;
+
+    t0 = timer_get_ms() + 2;
+    for (i = 0; i < n; i++)
+    {
+        while (timer_get_ms() < t0 + (uint32_t)i * (uint32_t)period_ms) { }
+
+        /* Collect the previous burst (including its coast). */
+        total += motor->current_steps;
+        if (motor->state == HAL_MOTOR_DRIVEN)
+        {
+            bad++;
+        }
+
+        motor->command_steps = counts;
+        motor->current_steps = 0;
+        motor->error_steps = 0;
+        motor->wd_prev_steps = 0;
+        motor->wd_armed = false;
+        motor->wd_stall_counter = 0;
+        motor->state = HAL_MOTOR_DRIVEN;
+        hal_motor_set_direction(motor, dir);
+    }
+
+    /* Let the last burst finish and coast. */
+    t0 = timer_get_ms() + 40;
+    while (timer_get_ms() < t0) { }
+    total += motor->current_steps;
+    if (motor->state == HAL_MOTOR_DRIVEN) bad++;
+
+    hal_motor_set_direction(motor, HAL_MOTOR_STOP);
+    motor->state = HAL_MOTOR_IDLE;
+    motor->wd_armed = false;
+    motor->rel_pos_th = motor->rel_pos;
+    limits_set_state(motor->grbl_axis, false);
+    hal_motor_set_speed(motor, prev_speed);
+    *incomplete = bad;
+    return total;
+}
+
 void hal_motor_stop(hal_motor_driver_t *motor)
 {
     /* Stop motor. */

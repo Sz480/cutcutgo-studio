@@ -133,3 +133,17 @@ Four `$MID` runs of 200 ms from rest (data `firmware/analysis/mid_runs_deadband.
 - Lowest *reliable* continuous speed is about **3 cnt/ms (about 32 mm/s)** at about 14-15 % drive, i.e. **above** the job speed of 25 mm/s (2.35 cnt/ms) and far above a minor-axis speed (for example 0.4 cnt/ms in `G01X5Y30`). A plain continuous drive therefore cannot produce slow X motion; slow motion has to be made from short runs at a reliable drive (about 15 %) with brakes in between, with the stops placed by position feedback (the encoder), not a fixed 8-count burst. That is what a controller has to do: run at about 14-15 %, predict the coast (20-25 counts at that speed, 8 ms time constant) and brake early.
 - The current job drive (1800, 25 %) makes bursts with about 8 counts of overshoot, 2.5x the drive needed.
 - Next without flashing: `$MID=1,v,dir,1,60` bursts at 2100, 2050, 2000 to see how far and how reliably a normal 8-count burst moves at lower drive (overshoot and start from rest).
+
+## Build 6 measured: bursts at lower drive; Build 7 `$PUL` (2026-12-27)
+
+Single normal 8-count bursts (data `firmware/analysis/mid_runs_bursts.json`):
+
+| value | drive | 8 counts reached | final | note |
+|---|---|---|---|---|
+| 1800 (job) | 25 % | 5 ms | 16 | overshoot 8, settled after about 10 ms |
+| 2000 | 16.7 % | 6-7 ms | 12-13 | overshoot 4-5 |
+| 2050 | 14.6 % | 7 ms | 12-13 | overshoot 4-5 |
+| 2100 | 12.5 % | 8 ms or never | 5 and 10 | **one burst stopped at 5 counts**: the stall watchdog (`hal_motor_stall_detection`, no count in 1 ms) fired, it declares a hard limit: with a weak drive the watchdog is the next trap |
+
+- Build 7 (`$PUL`) is a listening aid: a train of identical bursts of X without the planner, so pulse shapes can be compared cleanly. `$PUL=value,counts,period_ms,n,dir`: n bursts (1..300) started every period_ms (8..200, n*period <= 3000 ms), each braking after `counts` (2..24) encoder counts at PWM `value` (800..2300), dir +1/-1. Prints `[PUL:... moved=<counts incl. coast> incomplete=<bursts that had not finished before the next one>]`. Clears the limit flag and re-syncs `rel_pos_th` at the end; Home afterwards. Jobs unchanged (`HAL_MOTOR_SPEED_X_RUN` 1800).
+- Build id `26122706`, file `firmware/releases/7_diag-pul_build-id-26122706_flash-me.uf2`, hex sha256 `4bf7f289f5f2...`.

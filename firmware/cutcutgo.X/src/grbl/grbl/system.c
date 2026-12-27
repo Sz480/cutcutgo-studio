@@ -241,6 +241,32 @@ uint8_t system_execute_line(char *line)
             }
           }
           break;
+        case 'P' : // Diagnostics: $PUL=value,counts,period_ms,n,dir  (X motor pulse train, IDLE)
+          {
+            float v[5];
+            int k, total, bad = 0;
+            if ((line[2] != 'U') || (line[3] != 'L') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+            char_counter = 5;
+            for (k = 0; k < 5; k++) {
+              if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if (line[char_counter] == ',') { char_counter++; }
+            }
+            if (v[0] < 800 || v[0] > 2300 || v[1] < 2 || v[1] > 24 || v[2] < 8 || v[2] > 200 ||
+                v[3] < 1 || v[3] > 300 || (v[2] * v[3]) > 3000 || ((int)v[4] != 1 && (int)v[4] != -1)) {
+              return(STATUS_INVALID_STATEMENT);
+            }
+            total = hal_motor_pulse_train(&HAL_MOTOR_X, (uint32_t)v[0], (int)v[1],
+                                          ((int)v[4] > 0) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW,
+                                          (int)v[2], (int)v[3], &bad);
+            if (total < 0) { return(STATUS_IDLE_ERROR); }
+            printPgmString("[PUL:");
+            printInteger((long)v[0]); printPgmString(","); printInteger((long)v[1]); printPgmString(",");
+            printInteger((long)v[2]); printPgmString(","); printInteger((long)v[3]); printPgmString(",");
+            printInteger((long)v[4]); printPgmString(" moved="); printInteger((long)total);
+            printPgmString(" incomplete="); printInteger((long)bad); printPgmString("]\r\n");
+          }
+          break;
         case 'I' : // Print or store build info. [IDLE/ALARM]
           if ( line[++char_counter] == 0 ) {
             settings_read_build_info(line);

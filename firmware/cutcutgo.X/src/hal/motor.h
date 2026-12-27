@@ -120,6 +120,12 @@ int hal_motor_get_current_steps(hal_motor_driver_t *motor);
 int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
                        hal_motor_direction_t dir, int run_ms, int total_ms);
 const int16_t *hal_motor_identify_samples(void);
+
+/* Diagnostics ($PUL command): a train of n bursts, each braking after 'counts' encoder counts,
+ * started every period_ms, to listen to pulse shapes without the planner. Returns the total of
+ * counts moved (including the coast), *incomplete = bursts that had not finished in time, or -1. */
+int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
+                          hal_motor_direction_t dir, int period_ms, int n, int *incomplete);
 int hal_motor_set_direction(hal_motor_driver_t *motor, hal_motor_direction_t direction);
 
 /* Interrupt-driven callback for motors (don't use it, it's required by our interrupt manager). */
