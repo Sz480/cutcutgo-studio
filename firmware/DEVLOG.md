@@ -54,3 +54,11 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Noise (start at X0 Y0 each time): m1 = 1, m2 = 1, m3 = 3, m4 = 5, m5 = 5. Official 1.0 reference: 1, 1, 1, 4, 5. The first run with no return to X0 Y0 gave all 1 (no coupled move happened).
 - Assessment: m5 (the problem case) still rattles like the original, so the build behaves like the original. m3/m4 are 1-2 points louder, within the spread of a listening test (start conditions of the reference run not recorded), not repeated. Source is identical, only the compiler differs (4.45 vs 4.35).
 - Status: step 2 of the handover done. Next: step 3a (build id in the `$I` line).
+
+## Build 2: build id in the version line (2026-12-27, built, not flashed yet)
+
+- Change: `GRBL_VERSION_BUILD` in `src/grbl/grbl/grbl.h` from `20190830` to `26122701` (format yymmddNN, **same length on purpose** so nothing else shifts). `$I` now answers `[VER:1.1h.26122701:...`. Next builds: bump NN / date.
+- Built headless (XC32 4.45, DFP 1.5.259): hex sha256 `8c2d0bcca12597ffdc604279d2e2f562956fa75b3047dc47ec01adb3c21833f7`. File: `firmware/releases/2_build-id-26122701_flash-me.uf2` (UF2 sha256 `e1a1aaef013e3263...`).
+- Versus Build 1 (unmodified): 6 differing bytes in 2 ranges, only the version string. Behaviour must be identical (m1..m5).
+- Studio: the raw terminal (Teach panel) now logs the device's reply lines (`<  ...`) up to ok/error, so `$I` shows the version there. Test `test_send_raw_logs_device_replies`.
+- To check after flashing: `$I` shows `26122701`; app, Home, jog, tool still work. Then m1..m5 only if you want to see that nothing changed.

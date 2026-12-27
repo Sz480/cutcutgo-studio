@@ -683,3 +683,16 @@ def test_motion_test_endpoint_validation_and_guard():
     svc.is_connected.return_value = False
     with patch("studio.backend.routers.job.get_device_service", return_value=svc):
         assert client.post("/api/job/motion-test", json={}).status_code == 409
+
+
+def test_send_raw_logs_device_replies():
+    svc = _service_with_mock_device()
+    svc._device.dev.readline.side_effect = [
+        b"[VER:1.1h.26122701:]\r\n", b"[OPT:V,15,128]\r\n", b"ok\r\n", b"never read\r\n",
+    ]
+    svc.send_raw("$I")
+    log = svc.get_log()
+    assert any(line.endswith("$I") for line in log)
+    assert any(line.endswith("<  [VER:1.1h.26122701:]") for line in log)
+    assert any(line.endswith("<  ok") for line in log)
+    assert not any("never read" in line for line in log)
