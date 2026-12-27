@@ -116,6 +116,9 @@ plan_block_t *plan_get_system_motion_block(void);
 // Gets the current block. Returns NULL if buffer empty
 plan_block_t *plan_get_current_block(void);
 
+// Returns the n-th queued block (0 = current), or NULL if there is none.
+plan_block_t *plan_peek_block(uint8_t n);
+
 // Called periodically by step segment buffer. Mostly used internally by planner.
 uint8_t plan_next_block_index(uint8_t block_index);
 

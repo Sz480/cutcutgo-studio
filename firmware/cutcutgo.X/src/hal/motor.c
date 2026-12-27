@@ -1032,23 +1032,43 @@ hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.12f, 0.0f, 8.0f };
 #define SERVO_PWM_PERIOD    2400.0f
 #define SERVO_ERR_ABORT     300.0f  /* counts */
 #define SERVO_MAX_MS        30000
+#define SERVO_Q             16      /* queued path segments */
+#define SERVO_VMAX          40.0f   /* mm/s */
+#define SERVO_ACC           300.0f  /* mm/s^2 */
+#define SERVO_CREEP         2.0f    /* mm/s, minimum speed while a segment is not finished */
+#define SERVO_RESYNC        40.0f   /* counts: re-base the reference when something else moved the axes */
+
+/* One straight path segment (counts, mm). ve2 = squared speed allowed at its end. */
+typedef struct {
+    float dx, dy, len, v, ux, uy, vj2, ve2;
+} sv_seg_t;
 
 typedef struct {
     volatile bool active;
     volatile int result;
-    float dx, dy, L, v, a;
+    volatile uint8_t qh, qt;
+    volatile int done;      /* finished segments, to be acknowledged by the planner side */
+    volatile int fault;
+    int unrep;
+    bool synced;
+    bool logging;
+    float a;
     float s, vs;
-    int rx0, ry0;
+    float ox, oy;           /* reference at the start of the current segment (counts, CCW positive, absolute) */
+    float lx0, ly0;
     float ix, iy;
     int t, ok_ticks, hold_ticks;
     int log_n, dec;
     int dir_x, dir_y;
     int hold_x, hold_y;
+    int sp_x, sp_y;
     float ux, uy;
 } servo_t;
 
-static servo_t sv;
+static servo_t sv = { .a = SERVO_ACC };
+static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
+volatile int hal_servo_job_enabled = 1;
 
 const int16_t *hal_servo_log(int which)
 {
@@ -1115,37 +1135,74 @@ static float servo_axis(const hal_servo_params_t *p, float vref, float err, floa
     return u + p->kp * err + p->ki * (*integ);
 }
 
+/* Brake both axes and give the old burst drive its speed and position bookkeeping back. */
+static void servo_release(void)
+{
+    hal_motor_set_direction(&HAL_MOTOR_X, HAL_MOTOR_STOP);
+    hal_motor_set_direction(&HAL_MOTOR_Y, HAL_MOTOR_STOP);
+    HAL_MOTOR_X.rel_pos_th = HAL_MOTOR_X.rel_pos;
+    HAL_MOTOR_Y.rel_pos_th = HAL_MOTOR_Y.rel_pos;
+    hal_motor_set_speed(&HAL_MOTOR_X, (uint32_t)sv.sp_x);
+    hal_motor_set_speed(&HAL_MOTOR_Y, (uint32_t)sv.sp_y);
+}
+
 static void servo_finish(int result)
 {
     sv.result = result;
+    if (result != 1)
+    {
+        /* Fault: drop the queue, the planner side discards the blocks it handed over. */
+        sv.qt = sv.qh;
+        sv.fault = result;
+        sv.synced = false;
+    }
+    sv.done += sv.unrep;
+    sv.unrep = 0;
+    servo_release();
     sv.active = false;
 }
 
 void hal_servo_tick(void)
 {
-    float rem, frac, vfrac, prx, pry, vrx, vry, px, py, ex, ey;
+    float px, py, ex, ey, rx, ry, vrx, vry, rem, decel, fl, f;
+    sv_seg_t *g;
 
     if (!sv.active) return;
 
-    /* Trapezoidal profile along the path (mm). */
-    rem = sv.L - sv.s;
-    if (rem > 0.0f)
+    if (sv.qt != sv.qh)
     {
-        if (rem <= (sv.vs * sv.vs) / (2.0f * sv.a))
+        g = &sv_q[sv.qt];
+        rem = g->len - sv.s;
+        decel = (sv.vs * sv.vs - g->ve2) / (2.0f * sv.a);
+        if ((sv.vs * sv.vs > g->ve2) && (rem <= decel))
         {
             sv.vs -= sv.a * 0.001f;
-            if (sv.vs < 2.0f) sv.vs = 2.0f;
+            fl = (g->ve2 > SERVO_CREEP * SERVO_CREEP) ? sqrtf(g->ve2) : SERVO_CREEP;
+            if (sv.vs < fl) sv.vs = fl;
         }
-        else if (sv.vs < sv.v)
+        else if (sv.vs < g->v)
         {
             sv.vs += sv.a * 0.001f;
-            if (sv.vs > sv.v) sv.vs = sv.v;
+            if (sv.vs > g->v) sv.vs = g->v;
         }
         sv.s += sv.vs * 0.001f;
-        if (sv.s >= sv.L)
+        while (sv.s >= g->len)
         {
-            sv.s = sv.L;
-            sv.vs = 0.0f;
+            sv.s -= g->len;
+            sv.ox += g->dx;
+            sv.oy += g->dy;
+            sv.unrep++;
+            sv.qt = (uint8_t)((sv.qt + 1) % SERVO_Q);
+            if (sv.qt == sv.qh)
+            {
+                sv.s = 0.0f;
+                sv.vs = 0.0f;
+                break;
+            }
+            g = &sv_q[sv.qt];
+            sv.done += sv.unrep;     /* the next segment is already running: report these */
+            sv.unrep = 0;
+            if (sv.vs > g->v) sv.vs = g->v;
         }
     }
     else
@@ -1153,57 +1210,194 @@ void hal_servo_tick(void)
         sv.vs = 0.0f;
     }
 
-    frac = sv.s / sv.L;
-    vfrac = sv.vs / sv.L;
-    prx = sv.dx * frac;
-    pry = sv.dy * frac;
-    vrx = sv.dx * vfrac * 0.001f;   /* counts per ms */
-    vry = sv.dy * vfrac * 0.001f;
-
-    /* Measured position, relative to the start, positive = CCW command direction. */
-    px = (float)(-(HAL_MOTOR_X.rel_pos - sv.rx0));
-    py = (float)(-(HAL_MOTOR_Y.rel_pos - sv.ry0));
-    ex = prx - px;
-    ey = pry - py;
-
-    sv.ux = (sv.dx != 0.0f) ? servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x) : 0.0f;
-    sv.uy = (sv.dy != 0.0f) ? servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y) : 0.0f;
-    if (sv.dx != 0.0f) servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
-    if (sv.dy != 0.0f) servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
-
-    /* Log (decimated). */
-    if (((sv.t % sv.dec) == 0) && (sv.log_n < HAL_SERVO_LOG_MAX))
+    if (sv.qt != sv.qh)
     {
-        sv_log[0][sv.log_n] = (int16_t)px;
-        sv_log[1][sv.log_n] = (int16_t)py;
+        g = &sv_q[sv.qt];
+        f = sv.s / g->len;
+        rx = sv.ox + g->dx * f;
+        ry = sv.oy + g->dy * f;
+        vrx = g->ux * sv.vs * (0.001f * HAL_X_COUNTS_PER_MM);   /* counts per ms */
+        vry = g->uy * sv.vs * (0.001f * HAL_Y_COUNTS_PER_MM);
+    }
+    else
+    {
+        rx = sv.ox;
+        ry = sv.oy;
+        vrx = 0.0f;
+        vry = 0.0f;
+    }
+
+    /* Measured position, CCW command direction positive. */
+    px = (float)(-HAL_MOTOR_X.rel_pos);
+    py = (float)(-HAL_MOTOR_Y.rel_pos);
+    ex = rx - px;
+    ey = ry - py;
+
+    sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x);
+    sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y);
+    servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
+    servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
+
+    if (sv.logging && ((sv.t % sv.dec) == 0) && (sv.log_n < HAL_SERVO_LOG_MAX))
+    {
+        sv_log[0][sv.log_n] = (int16_t)(px - sv.lx0);
+        sv_log[1][sv.log_n] = (int16_t)(py - sv.ly0);
         sv_log[2][sv.log_n] = (int16_t)(sv.ux * 10.0f);
         sv_log[3][sv.log_n] = (int16_t)(sv.uy * 10.0f);
         sv.log_n++;
     }
     sv.t++;
 
-    /* Supervision. */
+    /* Supervision: following error (also catches a stalled axis). */
     if (((ex < 0.0f) ? -ex : ex) > SERVO_ERR_ABORT || ((ey < 0.0f) ? -ey : ey) > SERVO_ERR_ABORT)
     {
         servo_finish(2);
         return;
     }
-    if ((sv.t > 300) &&
-        ((((prx < 0.0f) ? -prx : prx) > 30.0f && ((px < 0.0f) ? -px : px) < 2.0f) ||
-         (((pry < 0.0f) ? -pry : pry) > 30.0f && ((py < 0.0f) ? -py : py) < 2.0f)))
-    {
-        servo_finish(3);
-        return;
-    }
-    if (sv.s >= sv.L)
+
+    /* Queue empty: finished once both axes rest inside their dead zones. */
+    if (sv.qt == sv.qh)
     {
         sv.hold_ticks++;
-        if (((sv.dx == 0.0f) || sv.hold_x) && ((sv.dy == 0.0f) || sv.hold_y)) sv.ok_ticks++; else sv.ok_ticks = 0;
+        if (sv.hold_x && sv.hold_y) sv.ok_ticks++; else sv.ok_ticks = 0;
         if (sv.ok_ticks >= 30 || sv.hold_ticks >= 500)
         {
             servo_finish(1);
         }
     }
+    else
+    {
+        sv.ok_ticks = 0;
+        sv.hold_ticks = 0;
+    }
+}
+
+bool hal_servo_can_push(void)
+{
+    if (((sv.qh + 1) % SERVO_Q) == sv.qt) return false;
+    if (!sv.active)
+    {
+        if (HAL_MOTOR_X.state != HAL_MOTOR_IDLE || HAL_MOTOR_Y.state != HAL_MOTOR_IDLE) return false;
+    }
+    return true;
+}
+
+/* Queue a straight segment (counts, CCW positive) at v mm/s. Start the drive if it rests. */
+void hal_servo_push(float dx, float dy, float v_mm_s)
+{
+    float lx = dx / HAL_X_COUNTS_PER_MM;
+    float ly = dy / HAL_Y_COUNTS_PER_MM;
+    float len = sqrtf(lx * lx + ly * ly);
+    float c, c2, c4, vm, cand;
+    uint8_t i, nx, h;
+    sv_seg_t *g;
+    sv_seg_t *p;
+    uint32_t irq;
+
+    if (len < 0.001f) return;
+    if (v_mm_s > SERVO_VMAX) v_mm_s = SERVO_VMAX;
+    if (v_mm_s < SERVO_CREEP) v_mm_s = SERVO_CREEP;
+    if (!sv.active)
+    {
+        hal_motor_enable_encoder(&HAL_MOTOR_X, true);
+        hal_motor_enable_encoder(&HAL_MOTOR_Y, true);
+    }
+
+    irq = (uint32_t)__builtin_disable_interrupts();
+    h = sv.qh;
+    g = &sv_q[h];
+    g->dx = dx; g->dy = dy; g->len = len; g->v = v_mm_s;
+    g->ux = lx / len; g->uy = ly / len;
+    g->vj2 = 0.0f; g->ve2 = 0.0f;
+    if (sv.qt != h)
+    {
+        /* Junction speed with the previous segment: falls quickly with the corner angle. */
+        i = (uint8_t)((h + SERVO_Q - 1) % SERVO_Q);
+        p = &sv_q[i];
+        c = p->ux * g->ux + p->uy * g->uy;
+        vm = (p->v < g->v) ? p->v : g->v;
+        if (c > 0.0f)
+        {
+            c2 = c * c; c4 = c2 * c2;
+            p->vj2 = vm * vm * c4 * c4;
+        }
+        else
+        {
+            p->vj2 = 0.0f;
+        }
+        /* Backward pass: every segment must be able to brake down to the limit of its successor. */
+        nx = h;
+        for (;;)
+        {
+            cand = sv_q[nx].ve2 + 2.0f * sv.a * sv_q[nx].len;
+            sv_q[i].ve2 = (sv_q[i].vj2 < cand) ? sv_q[i].vj2 : cand;
+            if (i == sv.qt) break;
+            nx = i;
+            i = (uint8_t)((i + SERVO_Q - 1) % SERVO_Q);
+        }
+    }
+    sv.qh = (uint8_t)((h + 1) % SERVO_Q);
+
+    if (!sv.active)
+    {
+        float mx = (float)(-HAL_MOTOR_X.rel_pos);
+        float my = (float)(-HAL_MOTOR_Y.rel_pos);
+        float ddx = mx - sv.ox, ddy = my - sv.oy;
+        if (!sv.synced || ddx > SERVO_RESYNC || ddx < -SERVO_RESYNC || ddy > SERVO_RESYNC || ddy < -SERVO_RESYNC)
+        {
+            sv.ox = mx;
+            sv.oy = my;
+            sv.synced = true;
+        }
+        sv.lx0 = sv.ox; sv.ly0 = sv.oy;
+        sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
+        sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0;
+        sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
+        sv.unrep = 0;
+        sv.sp_x = HAL_MOTOR_X.speed;
+        sv.sp_y = HAL_MOTOR_Y.speed;
+        sv.result = 0;
+        sv.active = true;
+    }
+    if (irq & 1u) __builtin_enable_interrupts();
+}
+
+/* Number of finished segments since the last call. */
+int hal_servo_take_done(void)
+{
+    int n;
+    uint32_t irq = (uint32_t)__builtin_disable_interrupts();
+    n = sv.done;
+    sv.done = 0;
+    if (irq & 1u) __builtin_enable_interrupts();
+    return n;
+}
+
+/* Fault code (2 = following error) since the last call, else 0. */
+int hal_servo_take_fault(void)
+{
+    int n = sv.fault;
+    sv.fault = 0;
+    return n;
+}
+
+bool hal_servo_active(void)
+{
+    return sv.active;
+}
+
+/* Stop at once and forget the queue (reset, abort). */
+void hal_servo_abort(void)
+{
+    uint32_t irq = (uint32_t)__builtin_disable_interrupts();
+    bool was = sv.active;
+    sv.active = false;
+    sv.qt = sv.qh;
+    sv.done = 0;
+    sv.unrep = 0;
+    sv.synced = false;
+    if (was) servo_release();
+    if (irq & 1u) __builtin_enable_interrupts();
 }
 
 int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, int *dec_out, int *time_ms)
@@ -1211,45 +1405,39 @@ int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, i
     float lx = dx / HAL_X_COUNTS_PER_MM;
     float ly = dy / HAL_Y_COUNTS_PER_MM;
     float L = sqrtf(lx * lx + ly * ly);
-    int total_est;
-    int prev_sx = HAL_MOTOR_X.speed;
-    int prev_sy = HAL_MOTOR_Y.speed;
+    int total_est, res;
     uint32_t t0;
 
     if (L < 0.01f) return -1;
-    if (HAL_MOTOR_X.state != HAL_MOTOR_IDLE || HAL_MOTOR_Y.state != HAL_MOTOR_IDLE) return -1;
+    if (sv.active || !hal_servo_can_push()) return -1;
 
     total_est = (int)(1000.0f * (L / v_mm_s + v_mm_s / a_mm_s2)) + 300;
     sv.dec = (total_est + HAL_SERVO_LOG_MAX - 1) / HAL_SERVO_LOG_MAX;
     if (sv.dec < 1) sv.dec = 1;
-    sv.dx = dx; sv.dy = dy; sv.L = L; sv.v = v_mm_s; sv.a = a_mm_s2;
-    sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
-    sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0; sv.log_n = 0;
-    sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
-    sv.result = 0;
-    hal_motor_enable_encoder(&HAL_MOTOR_X, true);
-    hal_motor_enable_encoder(&HAL_MOTOR_Y, true);
-    sv.rx0 = HAL_MOTOR_X.rel_pos;
-    sv.ry0 = HAL_MOTOR_Y.rel_pos;
-    sv.active = true;
+    sv.log_n = 0;
+    sv.a = a_mm_s2;
+    sv.logging = true;
+    sv.done = 0;
+    sv.fault = 0;
 
     t0 = timer_get_ms();
+    hal_servo_push(dx, dy, v_mm_s);
     while (sv.active && ((timer_get_ms() - t0) < SERVO_MAX_MS)) { }
     if (sv.active)
     {
-        servo_finish(4);
+        hal_servo_abort();
+        sv.result = 4;
     }
+    res = sv.result;
     *time_ms = (int)(timer_get_ms() - t0);
 
-    hal_motor_set_direction(&HAL_MOTOR_X, HAL_MOTOR_STOP);
-    hal_motor_set_direction(&HAL_MOTOR_Y, HAL_MOTOR_STOP);
-    HAL_MOTOR_X.rel_pos_th = HAL_MOTOR_X.rel_pos;
-    HAL_MOTOR_Y.rel_pos_th = HAL_MOTOR_Y.rel_pos;
-    hal_motor_set_speed(&HAL_MOTOR_X, (uint32_t)prev_sx);
-    hal_motor_set_speed(&HAL_MOTOR_Y, (uint32_t)prev_sy);
+    sv.logging = false;
+    sv.a = SERVO_ACC;
+    sv.done = 0;
+    sv.fault = 0;
     *n_out = sv.log_n;
     *dec_out = sv.dec;
-    return sv.result;
+    return res;
 }
 
 void hal_motor_stop(hal_motor_driver_t *motor)

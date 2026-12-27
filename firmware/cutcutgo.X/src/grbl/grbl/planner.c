@@ -238,6 +238,20 @@ plan_block_t *plan_get_current_block()
 }
 
 
+// Returns the n-th queued block counted from the current one (0 = current), or NULL.
+plan_block_t *plan_peek_block(uint8_t n)
+{
+  uint8_t i = block_buffer_tail;
+  while (n > 0) {
+    if (i == block_buffer_head) { return(NULL); }
+    i = plan_next_block_index(i);
+    n--;
+  }
+  if (i == block_buffer_head) { return(NULL); }
+  return(&block_buffer[i]);
+}
+
+
 float plan_get_exec_block_exit_speed_sqr()
 {
   uint8_t block_index = plan_next_block_index(block_buffer_tail);

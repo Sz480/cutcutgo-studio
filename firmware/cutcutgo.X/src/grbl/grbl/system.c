@@ -283,7 +283,12 @@ uint8_t system_execute_line(char *line)
           {
             float v[8];
             int k;
-            if ((line[2] != 'P' && line[2] != 'S') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (line[2] == 'M') { /* $VM=0|1: jobs use the servo drive (1) or the old burst drive (0) */
+              hal_servo_job_enabled = (line[4] == '0') ? 0 : 1;
+              printPgmString("[VM:"); printInteger((long)hal_servo_job_enabled); printPgmString("]\r\n");
+              break;
+            }
             if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
             helper_var = (line[2] == 'P') ? 8 : 4;
             char_counter = 4;

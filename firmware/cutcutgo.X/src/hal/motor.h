@@ -148,6 +148,15 @@ int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, i
 /* Log: 0 = X position, 1 = Y position (counts), 2 = X drive, 3 = Y drive (0.1 %). */
 const int16_t *hal_servo_log(int which);
 void hal_servo_tick(void);          /* call every 1 ms (timer interrupt) */
+/* Streaming use by the stepper (X/Y blocks of a job): queue segments, the reference runs on
+ * continuously across them. */
+extern volatile int hal_servo_job_enabled;   /* 1 = jobs use the servo drive, 0 = old burst drive ($VM) */
+bool hal_servo_can_push(void);
+void hal_servo_push(float dx_counts, float dy_counts, float v_mm_s);
+int hal_servo_take_done(void);      /* segments finished since the last call */
+int hal_servo_take_fault(void);     /* fault code since the last call, 0 = none */
+bool hal_servo_active(void);
+void hal_servo_abort(void);
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
 void hal_motor_stop(hal_motor_driver_t *motor);

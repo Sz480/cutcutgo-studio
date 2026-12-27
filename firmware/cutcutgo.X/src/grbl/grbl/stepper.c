@@ -168,6 +168,7 @@ typedef struct {
 
 static stepper_t stepper_info;
 static int gentle_wait_ticks = 0;
+static int servo_fed = 0;   /* planner blocks handed to the servo drive and not yet discarded */
 static uint8_t selected_tool = 0;
 
 
@@ -446,6 +447,8 @@ void st_reset()
   
   pl_block = NULL;
   busy = false;
+  hal_servo_abort();
+  servo_fed = 0;
 
   // Initialize stepper algorithm variables.
   pl_block = NULL;  // Planner block pointer used by segment buffer
@@ -750,6 +753,52 @@ void st_prep_buffer()
     
     // Block step prep buffer, while in a suspend state and there is no suspend motion to execute.
     if (bit_istrue(sys.step_control,STEP_CONTROL_END_MOTION)) { return; }
+
+    /* Servo drive for X/Y-only blocks of a normal job: blocks are queued as path segments and the
+     * reference runs on continuously across them. Z (tool) blocks, homing and jogging keep the
+     * burst drive and wait until the servo has finished. */
+    if (pl_block == NULL)
+    {
+        int n, f;
+
+        f = hal_servo_take_fault();
+        if (f != 0)
+        {
+            hal_servo_abort();
+            while (servo_fed > 0) { servo_fed--; st_plan_next_move(); }
+            printPgmString("[SERVO:fault=");
+            printInteger((long)f);
+            printPgmString("]\r\n");
+        }
+        n = hal_servo_take_done();
+        while (n > 0 && servo_fed > 0) { n--; servo_fed--; st_plan_next_move(); }
+
+        if (hal_servo_job_enabled && (sys.state == STATE_CYCLE) && !(sys.step_control & STEP_CONTROL_EXECUTE_SYS_MOTION))
+        {
+            plan_block_t *b;
+            while ((b = plan_peek_block((uint8_t)servo_fed)) != NULL)
+            {
+                float rate, dxc, dyc;
+                if ((b->steps[Z_AXIS] != 0) || ((b->steps[X_AXIS] == 0) && (b->steps[Y_AXIS] == 0))) { break; }
+                if (!hal_servo_can_push()) { break; }
+                rate = b->programmed_rate;
+                if (rate < STEPPER_FEEDRATE_MIN) { rate = STEPPER_FEEDRATE_MIN; }
+                else if (rate > STEPPER_FEEDRATE_MAX) { rate = STEPPER_FEEDRATE_MAX; }
+                /* 8 encoder counts per step; positive = CCW command direction (as the burst drive). */
+                dxc = 8.0f * (float)b->steps[X_AXIS];
+                dyc = 8.0f * (float)b->steps[Y_AXIS];
+                if (b->direction_bits & (1 << X_DIRECTION_BIT)) { dxc = -dxc; }
+                if (b->direction_bits & (1 << Y_DIRECTION_BIT)) { dyc = -dyc; }
+                hal_servo_push(dxc, dyc, rate / 60.0f);
+                servo_fed++;
+            }
+            if (servo_fed > 0) { return; }
+        }
+        else if (servo_fed > 0)
+        {
+            return;
+        }
+    }
 
     // Determine if we need to load a new planner block or if the block needs to be recomputed.
     if (pl_block == NULL) {
