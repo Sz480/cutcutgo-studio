@@ -80,8 +80,9 @@ Also note: LED state after boot, whether Home, jog, tool up/down and a pen recta
 - Build 4: new macro `HAL_MOTOR_SPEED_X_RUN` (motor.h) replaces the literal 1800 in `protocol.c`; value **2000** (drive 25 % -> 17 %, weaker), `HAL_MOTOR_SPEED_X` back to 2000, build id `26122703`. File `firmware/releases/4_xrun2000_build-id-26122703_flash-me.uf2`, hex sha256 `e0d96e0cd9742...`, 2 differing bytes versus Build 2. Next one-line experiments: change only `HAL_MOTOR_SPEED_X_RUN` (e.g. 1600 stronger, 2100 weaker).
 - To test: first, with the current firmware, 3 x m3, m4, m5 (baseline spread); then flash Build 4 and repeat the same 3 x m3, m4, m5, plus a 50 mm X line. Risk: weaker X drive may stall (hard limit / red LED, power cycle, flash `2_...`).
 
-## Build 4 result, Build 5: X run speed 1600 (2026-12-27)
+## Build 4 flashed (not yet measured), Build 5 prepared (2026-12-27)
 
-- Build 4 (`HAL_MOTOR_SPEED_X_RUN` 2000, id 26122703) flashed, `$I` ok. Single runs: m3 = 3 (slight rattle), m4 = 3 (slight), m5 = 5 (a lot of jerking/rattling). Same as the spread of Builds 1/3 (m3 3..5, m4 3..5, m5 3..5): **no visible effect of the weaker drive**; m5 still the problem case. (Not repeated 3x; 50 mm line not reported.)
-- Build 5 brackets the value from the other side: `HAL_MOTOR_SPEED_X_RUN` **1600** (drive 25 % -> 33 %), id `26122704`, file `firmware/releases/5_xrun1600_build-id-26122704_flash-me.uf2`, hex sha256 `675caf964899...`, 3 differing bytes versus Build 2.
-- Decision rule: if 2000, 1800 and 1600 sound the same, the plain drive value is not the lever and the work moves to the per-axis controlled drive (step c of the handover).
+- **Correction:** an earlier version of this entry listed m3 = 3, m4 = 3, m5 = 5 as the result of Build 4. That was wrong: the user measured those on **Build 3**, which drives jobs exactly like Builds 1 and 2 (null experiment, see above). They are a third baseline run. Build 4 is flashed (`$I` = 26122703) but **no measurement has been made on it yet**.
+- Baseline spread so far (same job behaviour, single runs, start X0 Y0): m3 = 3, 5, 3; m4 = 5, 3, 3; m5 = 5, 3, 5 (Build 1, Build 3 first run, Build 3 second run). m1 = m2 = 1 every time.
+- Build 5 is built but **must not be flashed before Build 4 has been measured**: `HAL_MOTOR_SPEED_X_RUN` **1600** (drive 25 % -> 33 %), id `26122704`, `firmware/releases/5_xrun1600_build-id-26122704_flash-me.uf2`, hex sha256 `675caf964899...`, 3 differing bytes versus Build 2.
+- Plan: measure Build 4 (2000) now: 3 x m3, m4, m5 plus a 50 mm X line; then decide about Build 5. If 2000, 1800 and 1600 sound the same, the plain drive value is not the lever and the work moves to the per-axis controlled drive (step c of the handover).
