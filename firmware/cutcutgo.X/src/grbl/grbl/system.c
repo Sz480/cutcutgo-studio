@@ -283,7 +283,16 @@ uint8_t system_execute_line(char *line)
           {
             float v[8];
             int k;
-            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'Q' && line[2] != 'T') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'Q' && line[2] != 'T' && line[2] != 'F') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (line[2] == 'F') { /* $VF=factor: job speed factor (0.5..2) on the programmed feed rate */
+              float fv;
+              char_counter = 4;
+              if (!read_float(line, &char_counter, &fv)) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if (fv < 0.5f || fv > 2.0f) { return(STATUS_INVALID_STATEMENT); }
+              hal_servo_vscale = fv;
+              printPgmString("[VF:"); printFloat(fv, 2); printPgmString("]\r\n");
+              break;
+            }
             if (line[2] == 'Q') { /* $VQ=0|1: pulsed drive below the dead band off/on */
               hal_servo_pulse = (line[4] == '0') ? 0 : 1;
               printPgmString("[VQ:"); printInteger((long)hal_servo_pulse); printPgmString("]\r\n");

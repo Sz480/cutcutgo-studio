@@ -298,3 +298,9 @@ Data `firmware/analysis/build16_log.txt` (two `$VT` logs: A = pulsed, B = `$VQ=0
 - Following error during the circle test: X max 13-20 counts (0.14-0.21 mm), mean within +-8; Y max mostly 5-30, with repeated spikes of 52-69 counts (0.22-0.30 mm), mean within +-20. So tracking is decent, but Y has stick-slip jumps and the circle does not close exactly (double line at the end, about 0.3-0.5 mm).
 - Pulsing does not help X (identical judder with and without) and makes Y worse: keep `$VQ=0` as the better setting.
 - Hypothesis for the X judder: loop too stiff for the motor lag: kp 0.30 %/count * 0.593 count/ms per % = 0.18 /ms (about 28 Hz) against a motor time constant of 14 ms: under-damped oscillation at some tens of Hz. Test without reflashing: `$VP=10,1.69,0.12,0,9,1.58,0.12,0` (X kp 0.12).
+
+## Build 16 with kp tuning; Build 17 (2026-12-27)
+
+Run-time tests with `$VP`/`$VS` (X alone, 32 mm): X kp 0.12 judders much more than 0.30; kp 0.6 better than 0.30; kp 1.0 clearly worse than 0.6 (so the judder is stick-slip, not loop oscillation: a stiffer loop helps up to about 0.6). With X and Y at kp 0.6, `$VQ=0`: sounds fine, circle round and touching all four sides of the square, closes (photo `Build16_C.jpg`), but feels slower than the original firmware.
+
+- Build 17 (id `26122716`): defaults X and Y kp 0.60, pulsed drive off by default, job speed factor `$VF` (default 1.4: the app's F10 = 25 mm/s becomes 35 mm/s; range 0.5-2, path speed cap raised to 50 mm/s). File `firmware/releases/17_servo-kp06-fast_build-id-26122716_flash-me.uf2`.

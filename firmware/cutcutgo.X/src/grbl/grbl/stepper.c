@@ -789,7 +789,7 @@ void st_prep_buffer()
                 dyc = 8.0f * (float)b->steps[Y_AXIS];
                 if (b->direction_bits & (1 << X_DIRECTION_BIT)) { dxc = -dxc; }
                 if (b->direction_bits & (1 << Y_DIRECTION_BIT)) { dyc = -dyc; }
-                hal_servo_push(dxc, dyc, rate / 60.0f);
+                hal_servo_push(dxc, dyc, rate / 60.0f * hal_servo_vscale);
                 servo_fed++;
             }
             if (servo_fed > 0) { return; }

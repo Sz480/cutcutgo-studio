@@ -1025,15 +1025,15 @@ int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
  * Servo drive (experimental)
  * ------------------------------------------------------------------------------------------ */
 
-hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.30f, 0.0f, 4.0f };
-hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.12f, 0.0f, 8.0f };
+hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.60f, 0.0f, 4.0f };
+hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f };
 
 #define SERVO_UMAX          45.0f   /* % drive limit */
 #define SERVO_PWM_PERIOD    2400.0f
 #define SERVO_ERR_ABORT     300.0f  /* counts */
 #define SERVO_MAX_MS        30000
 #define SERVO_Q             16      /* queued path segments */
-#define SERVO_VMAX          40.0f   /* mm/s */
+#define SERVO_VMAX          50.0f   /* mm/s */
 #define SERVO_ACC           300.0f  /* mm/s^2 */
 #define SERVO_CREEP         2.0f    /* mm/s, minimum speed while a segment is not finished */
 #define SERVO_RESYNC        40.0f   /* counts: re-base the reference when something else moved the axes */
@@ -1073,7 +1073,8 @@ static servo_t sv = { .a = SERVO_ACC };
 static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
 volatile int hal_servo_job_enabled = 1;
-volatile int hal_servo_pulse = 1;   /* 1 = time-proportional drive below the dead band */
+volatile float hal_servo_vscale = 1.4f;   /* job speed factor on the programmed feed rate ($VF) */
+volatile int hal_servo_pulse = 0;   /* 1 = time-proportional drive below the dead band */
 
 const int16_t *hal_servo_log(int which)
 {
