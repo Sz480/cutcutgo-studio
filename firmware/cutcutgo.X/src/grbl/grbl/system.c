@@ -209,6 +209,38 @@ uint8_t system_execute_line(char *line)
           if ((line[2] != 'L') || (line[3] != 'P') || (line[4] != 0)) { return(STATUS_INVALID_STATEMENT); }
           system_set_exec_state_flag(EXEC_SLEEP); // Set to execute sleep mode immediately
           break;
+        case 'M' : // Diagnostics: $MID=mode,speed,dir,run_ms,total_ms  (X motor only, IDLE)
+          {
+            float v[5];
+            int k, n;
+            const int16_t *smp;
+            if ((line[2] != 'I') || (line[3] != 'D') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+            char_counter = 5;
+            for (k = 0; k < 5; k++) {
+              if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if (line[char_counter] == ',') { char_counter++; }
+            }
+            if (((int)v[0] != 0 && (int)v[0] != 1) || v[1] < 800 || v[1] > 2300 ||
+                ((int)v[2] != 1 && (int)v[2] != -1) || v[3] < 1 || v[3] > 200 || v[4] < 20 || v[4] > HAL_MOTOR_ID_MAX) {
+              return(STATUS_INVALID_STATEMENT);
+            }
+            // dir +1 = positive X (CCW as in the stepper loop), -1 = negative X (CW)
+            n = hal_motor_identify(&HAL_MOTOR_X, (int)v[0], (uint32_t)v[1],
+                                   ((int)v[2] > 0) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW, (int)v[3], (int)v[4]);
+            if (n < 0) { return(STATUS_IDLE_ERROR); }
+            smp = hal_motor_identify_samples();
+            printPgmString("[MID:");
+            printInteger((long)v[0]); printPgmString(","); printInteger((long)v[1]); printPgmString(",");
+            printInteger((long)v[2]); printPgmString(","); printInteger((long)v[3]); printPgmString(",");
+            printInteger((long)n); printPgmString("]\r\n");
+            for (k = 0; k < n; k++) {
+              if ((k % 20) == 0) { printPgmString("[S:"); }
+              printInteger((long)smp[k]);
+              if ((k % 20) == 19 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
+            }
+          }
+          break;
         case 'I' : // Print or store build info. [IDLE/ALARM]
           if ( line[++char_counter] == 0 ) {
             settings_read_build_info(line);

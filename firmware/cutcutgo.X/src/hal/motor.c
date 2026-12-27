@@ -870,6 +870,54 @@ int hal_motor_get_current_steps(hal_motor_driver_t *motor)
     return motor->current_steps;
 }
 
+static int16_t id_samples[HAL_MOTOR_ID_MAX];
+
+const int16_t *hal_motor_identify_samples(void)
+{
+    return id_samples;
+}
+
+int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
+                       hal_motor_direction_t dir, int run_ms, int total_ms)
+{
+    int i;
+    uint32_t t0;
+    uint32_t prev_speed = motor->speed;
+
+    if (motor->state != HAL_MOTOR_IDLE) return -1;
+    if (total_ms > HAL_MOTOR_ID_MAX) total_ms = HAL_MOTOR_ID_MAX;
+
+    hal_motor_set_speed(motor, speed);
+    hal_motor_enable_encoder(motor, true);
+    motor->current_steps = 0;
+    motor->wd_armed = false;
+
+    t0 = timer_get_ms() + 2;
+    for (i = 0; i < total_ms; i++)
+    {
+        while (timer_get_ms() < t0 + (uint32_t)i) { }
+
+        if (i == 0)
+        {
+            if (mode == 1) hal_motor_step(motor, 1, dir);
+            else hal_motor_set_direction(motor, dir);
+        }
+        else if ((mode == 0) && (i == run_ms))
+        {
+            hal_motor_set_direction(motor, HAL_MOTOR_STOP);
+        }
+        id_samples[i] = (int16_t)motor->current_steps;
+    }
+
+    /* Always end braked and idle, restore speed and keep the position bookkeeping consistent. */
+    hal_motor_set_direction(motor, HAL_MOTOR_STOP);
+    motor->state = HAL_MOTOR_IDLE;
+    motor->wd_armed = false;
+    motor->rel_pos_th = motor->rel_pos;
+    hal_motor_set_speed(motor, prev_speed);
+    return total_ms;
+}
+
 void hal_motor_stop(hal_motor_driver_t *motor)
 {
     /* Stop motor. */

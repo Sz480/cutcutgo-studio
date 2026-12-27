@@ -10,7 +10,7 @@
 
 #define HAL_MOTOR_SPEED_X       2000
 /* X value used for jobs after the power-on warm-up (protocol.c sets it after homing X); original 1800. */
-#define HAL_MOTOR_SPEED_X_RUN   1600
+#define HAL_MOTOR_SPEED_X_RUN   1800
 #define HAL_MOTOR_SPEED_Y       1500
 #define HAL_MOTOR_SPEED_TOOL1   2100
 #define HAL_MOTOR_SPEED_TOOL2   2000
@@ -112,6 +112,14 @@ hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);
 void hal_motor_stop(hal_motor_driver_t *motor);
 int hal_motor_set_free(hal_motor_driver_t *motor);
 int hal_motor_get_current_steps(hal_motor_driver_t *motor);
+
+/* Diagnostics ($MID command): record the encoder count of a motor once per ms.
+ * mode 0: drive at 'speed' for run_ms, then brake; mode 1: one normal 8-count burst.
+ * Returns the number of samples (cumulative counts in the direction of travel) or -1. */
+#define HAL_MOTOR_ID_MAX 300
+int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
+                       hal_motor_direction_t dir, int run_ms, int total_ms);
+const int16_t *hal_motor_identify_samples(void);
 int hal_motor_set_direction(hal_motor_driver_t *motor, hal_motor_direction_t direction);
 
 /* Interrupt-driven callback for motors (don't use it, it's required by our interrupt manager). */
