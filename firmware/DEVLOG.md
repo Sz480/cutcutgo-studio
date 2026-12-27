@@ -118,3 +118,18 @@ Findings:
 - Speeds are far above the job speed: the feed rate of 1500 mm/min is 25 mm/s = **2.35 cnt/ms**, which a continuous drive reaches at about **13.4 % (value about 2080)**. A pulsed 25 % burst drive is therefore mostly braking and coasting; the motor never runs smoothly at job speed.
 - Dynamics: speed follows the drive with a time constant of about 13-15 ms (90 % after 30-37 ms); free coast after braking has a time constant of about 8 ms. A 1 kHz controller is fast enough (about 15x faster than the plant).
 - Open question: how smoothly the carriage moves at 10-15 % drive (stick-slip near the dead band) and what starting from rest needs.
+
+## Build 6 measured: dead band (2026-12-27)
+
+Four `$MID` runs of 200 ms from rest (data `firmware/analysis/mid_runs_deadband.json`):
+
+| value | drive | speed over time (cnt/ms) | character |
+|---|---|---|---|
+| 2150 | 10.4 % | 0.9, 1.1, 0.7, 0.3, 0.1 | starts, then dies out; 78 of 100 ms without any count at the end: **unusable** |
+| 2100 | 12.5 % | 1.4 .. 2.7 (windows of 10 ms) | moves but fluctuates by about +-40 % |
+| 2050 | 14.6 % | 3.0 .. 3.8 | steady (+-10 %), coast after brake 20 counts |
+| 2000 | 16.7 % | 4.3 .. 5.0 | steady, coast 25 counts |
+
+- Lowest *reliable* continuous speed is about **3 cnt/ms (about 32 mm/s)** at about 14-15 % drive, i.e. **above** the job speed of 25 mm/s (2.35 cnt/ms) and far above a minor-axis speed (for example 0.4 cnt/ms in `G01X5Y30`). A plain continuous drive therefore cannot produce slow X motion; slow motion has to be made from short runs at a reliable drive (about 15 %) with brakes in between, with the stops placed by position feedback (the encoder), not a fixed 8-count burst. That is what a controller has to do: run at about 14-15 %, predict the coast (20-25 counts at that speed, 8 ms time constant) and brake early.
+- The current job drive (1800, 25 %) makes bursts with about 8 counts of overshoot, 2.5x the drive needed.
+- Next without flashing: `$MID=1,v,dir,1,60` bursts at 2100, 2050, 2000 to see how far and how reliably a normal 8-count burst moves at lower drive (overshoot and start from rest).
