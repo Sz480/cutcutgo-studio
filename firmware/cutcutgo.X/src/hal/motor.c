@@ -1063,6 +1063,7 @@ typedef struct {
     int hold_x, hold_y;
     int sp_x, sp_y;
     float ux, uy;
+    float accx, accy;
 } servo_t;
 
 static servo_t sv = { .a = SERVO_ACC };
@@ -1075,10 +1076,24 @@ const int16_t *hal_servo_log(int which)
     return sv_log[which];
 }
 
-static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u)
+static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u, float d0, float *acc)
 {
     float duty = (u < 0.0f) ? -u : u;
     int dir;
+
+    /* Below the friction dead band a continuous drive would either stand still or run too fast
+     * (stick-slip, hum). Time-proportional drive instead: pulses of d0 at a 1 kHz rate whose
+     * density gives the wanted mean drive. */
+    if (duty >= 1.0f && duty < d0)
+    {
+        *acc += duty / d0;
+        if (*acc >= 1.0f) { *acc -= 1.0f; duty = d0; }
+        else { duty = 0.0f; }
+    }
+    else
+    {
+        *acc = 0.0f;
+    }
 
     if (duty < 1.0f)
     {
@@ -1235,8 +1250,8 @@ void hal_servo_tick(void)
 
     sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x);
     sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y);
-    servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
-    servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
+    servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux, HAL_SERVO_X.d0, &sv.accx);
+    servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy, HAL_SERVO_Y.d0, &sv.accy);
 
     if (sv.logging && ((sv.t % sv.dec) == 0) && (sv.log_n < HAL_SERVO_LOG_MAX))
     {
@@ -1353,6 +1368,7 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
         sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0;
         sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
+        sv.accx = 0.0f; sv.accy = 0.0f;
         sv.unrep = 0;
         sv.sp_x = HAL_MOTOR_X.speed;
         sv.sp_y = HAL_MOTOR_Y.speed;

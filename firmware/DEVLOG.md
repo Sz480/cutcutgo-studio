@@ -276,3 +276,10 @@ Data: `firmware/analysis/build13_session.json`. Eight `$VS` moves (B1-B8, differ
 - Z (tool) blocks, homing, jogging, mat commands keep the burst drive and wait until the servo queue is empty. Following error above 300 counts: servo stops, queued blocks are dropped, `[SERVO:fault=2]` is printed.
 - `$VM=0` switches jobs back to the old burst drive without reflashing, `$VM=1` to the servo (default 1). `$VS`/`$VP` still work (same code, one segment).
 - File `firmware/releases/14_servo-jobs_build-id-26122713_flash-me.uf2`, hex sha256 `f9502cb7817e...`. Not yet tested on the machine.
+
+## Build 14 measured; Build 15 (2026-12-27)
+
+Photo `firmware/analysis/Build14.jpg`. Build 14 (servo in jobs): note **2+** on both drawings, much quieter than the burst drive; X judders a bit, Y has a light hum for the first time. 40x40 square correct; circle round, touches left and right edges perfectly, slightly shifted at the bottom.
+
+- Hypothesis: when the wanted drive drops below the dead band d0 (reference slower than the slowest continuous speed, or negative error correction) the drive either stops or runs too fast: stick-slip of the minor axis (X judder, Y hum), and it lets following errors grow to some tenths of a mm (bottom offset).
+- Build 15 (id `26122714`): below d0 (but >= 1 %) the drive is time-proportional: 1 kHz pulses of d0 with a pulse density that gives the wanted mean drive (accumulator per axis). Everything else as Build 14. File `firmware/releases/15_servo-pulsed_build-id-26122714_flash-me.uf2`. `$VM=0` is still the fallback to the burst drive.
