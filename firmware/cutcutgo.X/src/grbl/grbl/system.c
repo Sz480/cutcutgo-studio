@@ -209,46 +209,8 @@ uint8_t system_execute_line(char *line)
           if ((line[2] != 'L') || (line[3] != 'P') || (line[4] != 0)) { return(STATUS_INVALID_STATEMENT); }
           system_set_exec_state_flag(EXEC_SLEEP); // Set to execute sleep mode immediately
           break;
-        case 'M' : // Diagnostics: $MID=mode,speed,dir,run_ms,total_ms  (X motor only, IDLE)
+        case 'P' : // Diagnostics: $POS (encoder position versus commanded position)
           {
-            float v[5];
-            int k, n, axis_sel = 0;
-            const int16_t *smp;
-            if ((line[2] != 'I') || (line[3] != 'D') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
-            if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
-            char_counter = 5;
-            for (k = 0; k < 5; k++) {
-              if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
-              if (line[char_counter] == ',') { char_counter++; }
-            }
-            if (((int)v[0] != 0 && (int)v[0] != 1) || v[1] < 800 || v[1] > 2300 ||
-                ((int)v[2] != 1 && (int)v[2] != -1) || v[3] < 1 || v[3] > 200 || v[4] < 20 || v[4] > HAL_MOTOR_ID_MAX) {
-              return(STATUS_INVALID_STATEMENT);
-            }
-            // dir +1 = positive X (CCW as in the stepper loop), -1 = negative X (CW)
-            if (line[char_counter] != 0) { // optional 6th parameter: axis (0 = X, 1 = Y)
-              float axisf;
-              if (read_float(line, &char_counter, &axisf)) { axis_sel = ((int)axisf == 1) ? 1 : 0; }
-            }
-            n = hal_motor_identify((axis_sel == 1) ? &HAL_MOTOR_Y : &HAL_MOTOR_X, (int)v[0], (uint32_t)v[1],
-                                   ((int)v[2] > 0) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW, (int)v[3], (int)v[4]);
-            if (n < 0) { return(STATUS_IDLE_ERROR); }
-            smp = hal_motor_identify_samples();
-            printPgmString("[MID:");
-            printInteger((long)v[0]); printPgmString(","); printInteger((long)v[1]); printPgmString(",");
-            printInteger((long)v[2]); printPgmString(","); printInteger((long)v[3]); printPgmString(",");
-            printInteger((long)n); printPgmString("]\r\n");
-            for (k = 0; k < n; k++) {
-              if ((k % 20) == 0) { printPgmString("[S:"); }
-              printInteger((long)smp[k]);
-              if ((k % 20) == 19 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
-            }
-          }
-          break;
-        case 'P' : // Diagnostics: $PUL=value,counts,period_ms,n,dir  (X motor pulse train, IDLE)
-          {
-            float v[5];
-            int k, total, bad = 0;
             if ((line[2] == 'O') && (line[3] == 'S') && (line[4] == 0)) { // $POS: encoder position versus commanded position
               printPgmString("[POS:X rel="); printInteger((long)HAL_MOTOR_X.rel_pos);
               printPgmString(" th="); printInteger((long)HAL_MOTOR_X.rel_pos_th);
@@ -257,26 +219,7 @@ uint8_t system_execute_line(char *line)
               printPgmString("]\r\n");
               break;
             }
-            if ((line[2] != 'U') || (line[3] != 'L') || (line[4] != '=')) { return(STATUS_INVALID_STATEMENT); }
-            if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
-            char_counter = 5;
-            for (k = 0; k < 5; k++) {
-              if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
-              if (line[char_counter] == ',') { char_counter++; }
-            }
-            if (v[0] < 800 || v[0] > 2300 || v[1] < 2 || v[1] > 24 || v[2] < 8 || v[2] > 200 ||
-                v[3] < 1 || v[3] > 300 || (v[2] * v[3]) > 3000 || ((int)v[4] != 1 && (int)v[4] != -1)) {
-              return(STATUS_INVALID_STATEMENT);
-            }
-            total = hal_motor_pulse_train(&HAL_MOTOR_X, (uint32_t)v[0], (int)v[1],
-                                          ((int)v[4] > 0) ? HAL_MOTOR_DIR_CCW : HAL_MOTOR_DIR_CW,
-                                          (int)v[2], (int)v[3], &bad);
-            if (total < 0) { return(STATUS_IDLE_ERROR); }
-            printPgmString("[PUL:");
-            printInteger((long)v[0]); printPgmString(","); printInteger((long)v[1]); printPgmString(",");
-            printInteger((long)v[2]); printPgmString(","); printInteger((long)v[3]); printPgmString(",");
-            printInteger((long)v[4]); printPgmString(" moved="); printInteger((long)total);
-            printPgmString(" incomplete="); printInteger((long)bad); printPgmString("]\r\n");
+            return(STATUS_INVALID_STATEMENT);
           }
           break;
         case 'V' : // Servo experiments: $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy   $VS=dx,dy,v_mm_s,acc_mm_s2

@@ -154,7 +154,6 @@ static uint8_t dir_port_invert_mask;
 typedef struct {
     /* Data for Bresenham algorithm tracer. */
     int x0, y0, x1, y1, z0, z1;
-    int x_gentle;                   /* X is the minor axis of this block: use gentle stepping. */
     int dx, dy, sx, sy, sz;
     int error;
     
@@ -167,7 +166,6 @@ typedef struct {
 } stepper_t;
 
 static stepper_t stepper_info;
-static int gentle_wait_ticks = 0;
 static int servo_fed = 0;   /* planner blocks handed to the servo drive and not yet discarded */
 static uint8_t selected_tool = 0;
 
@@ -598,23 +596,6 @@ void st_execute_next_step(void)
         }
     }
 
-    /* Gentle X stepping delivers one X step in several sub-bursts and takes about 20 ms. X and Y
-     * steps can start in the same call and only the last started motor is waited for above, so
-     * without this the next X step would overwrite the sub-bursts that are still pending. */
-    if (HAL_MOTOR_X.sub_active && (hal_motor_get_state(&HAL_MOTOR_X) == HAL_MOTOR_DRIVEN))
-    {
-        /* Safety: never wait longer than 100 ms (a normal gentle step takes about 20 ms). */
-        if (++gentle_wait_ticks <= 100)
-        {
-            timer_set_interval(stepper_info.timer_slot, 1);
-            timer_start_timer(stepper_info.timer_slot);
-            return;
-        }
-        HAL_MOTOR_X.sub_remaining = 0;
-        hal_motor_stop(&HAL_MOTOR_X);
-    }
-    gentle_wait_ticks = 0;
-
 #if 0
     /* If at least one motor is still moving, exit. */
     if (
@@ -657,23 +638,12 @@ void st_execute_next_step(void)
             /* We are moving the X axis. */
             stepper_info.motor_current = &HAL_MOTOR_X;
             
-            /* Move X by 1 step (gentle when X is the minor axis). */
-            if (stepper_info.x_gentle)
-            {
-                hal_motor_step_gentle(
-                  &HAL_MOTOR_X,
-                  1,
-                  (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
-                );
-            }
-            else
-            {
-                hal_motor_step(
-                  &HAL_MOTOR_X,
-                  1,
-                  (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
-                );
-            }
+            /* Move X by 1 step. */
+            hal_motor_step(
+              &HAL_MOTOR_X,
+              1,
+              (stepper_info.sx < 0)?HAL_MOTOR_DIR_CW:HAL_MOTOR_DIR_CCW
+            );
             
             /* Set timer. */
             timer_set_interval(stepper_info.timer_slot, stepper_info.step_dtx);
@@ -823,7 +793,6 @@ void st_prep_buffer()
         stepper_info.sy = 1;
         stepper_info.sz = 1;
         stepper_info.dx = stepper_info.x1;
-        stepper_info.x_gentle = (stepper_info.x1 > 0) && (stepper_info.x1 < stepper_info.y1);
         stepper_info.dy = -stepper_info.y1;
         
         /* Requested feedrate cannot be lower than STEPPER_FEEDRATE_MIN. */

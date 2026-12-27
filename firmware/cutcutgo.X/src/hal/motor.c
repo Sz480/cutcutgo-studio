@@ -601,7 +601,7 @@ int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed)
  * @return Always 0.
  */
 
-static int hal_motor_step_internal(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
+int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
 {
     //char dbg[256];
     int offset = 0;
@@ -664,49 +664,6 @@ static int hal_motor_step_internal(hal_motor_driver_t *motor, int steps, hal_mot
     /* Success. */
     return 0;
 }
-
-int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
-{
-    /* A normal step ends gentle mode: restore the speed that was in use before. */
-    motor->sub_remaining = 0;
-    if (motor->sub_active)
-    {
-        hal_motor_set_speed(motor, motor->sub_saved_speed);
-        motor->sub_active = false;
-    }
-    return hal_motor_step_internal(motor, steps, direction);
-}
-
-/**
- * Same as hal_motor_step(), but the counts of the step (8 + catch-up) are delivered as
- * sub-bursts of HAL_MOTOR_GENTLE_CHUNK counts at the soft HAL_MOTOR_GENTLE_SPEED with
- * HAL_MOTOR_GENTLE_GAP_MS between them. The motor reports DRIVEN until the last sub-burst
- * is done, so the stepper loop does not notice the difference. The following sub-bursts
- * are started from the 1 ms tick (hal_motor_stall_detection).
- */
-int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction)
-{
-    int total;
-
-    motor->sub_remaining = 0;
-    if (!motor->sub_active)
-    {
-        motor->sub_saved_speed = motor->speed;
-        motor->sub_active = true;
-    }
-    hal_motor_set_speed(motor, HAL_MOTOR_GENTLE_SPEED);
-    hal_motor_step_internal(motor, steps, direction);
-
-    total = motor->command_steps;
-    if (total > HAL_MOTOR_GENTLE_CHUNK)
-    {
-        motor->sub_dir = direction;
-        motor->command_steps = HAL_MOTOR_GENTLE_CHUNK;
-        motor->sub_remaining = total - HAL_MOTOR_GENTLE_CHUNK;
-    }
-    return 0;
-}
-
 
 /**
  * Wait until a given motor finished its action.
@@ -824,10 +781,6 @@ void hal_motor_update_encoder_state(hal_motor_driver_t *motor, uint8_t enc_state
             {   
                 /* Stop motor. */
                 hal_motor_set_direction(motor, HAL_MOTOR_STOP);
-                if (motor->sub_remaining > 0)
-                {
-                    motor->sub_wait = HAL_MOTOR_GENTLE_GAP_MS;
-                }
                 motor->state = HAL_MOTOR_IDLE;
                 
                 /* Disarm watchdog. */
@@ -909,116 +862,12 @@ void hal_motor_update_callback(void)
 
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor)
 {
-    if (motor->sub_remaining > 0)
-    {
-        /* Gentle stepping: still delivering sub-bursts of this step. */
-        return HAL_MOTOR_DRIVEN;
-    }
     return motor->state;
 }
 
 int hal_motor_get_current_steps(hal_motor_driver_t *motor)
 {
     return motor->current_steps;
-}
-
-static int16_t id_samples[HAL_MOTOR_ID_MAX];
-
-const int16_t *hal_motor_identify_samples(void)
-{
-    return id_samples;
-}
-
-int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
-                       hal_motor_direction_t dir, int run_ms, int total_ms)
-{
-    int i;
-    uint32_t t0;
-    uint32_t prev_speed = motor->speed;
-
-    if (motor->state != HAL_MOTOR_IDLE) return -1;
-    if (total_ms > HAL_MOTOR_ID_MAX) total_ms = HAL_MOTOR_ID_MAX;
-
-    hal_motor_set_speed(motor, speed);
-    hal_motor_enable_encoder(motor, true);
-    motor->current_steps = 0;
-    motor->wd_armed = false;
-
-    t0 = timer_get_ms() + 2;
-    for (i = 0; i < total_ms; i++)
-    {
-        while (timer_get_ms() < t0 + (uint32_t)i) { }
-
-        if (i == 0)
-        {
-            if (mode == 1) hal_motor_step(motor, 1, dir);
-            else hal_motor_set_direction(motor, dir);
-        }
-        else if ((mode == 0) && (i == run_ms))
-        {
-            hal_motor_set_direction(motor, HAL_MOTOR_STOP);
-        }
-        id_samples[i] = (int16_t)motor->current_steps;
-    }
-
-    /* Always end braked and idle, restore speed and keep the position bookkeeping consistent. */
-    hal_motor_set_direction(motor, HAL_MOTOR_STOP);
-    motor->state = HAL_MOTOR_IDLE;
-    motor->wd_armed = false;
-    motor->rel_pos_th = motor->rel_pos;
-    hal_motor_set_speed(motor, prev_speed);
-    return total_ms;
-}
-
-int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
-                          hal_motor_direction_t dir, int period_ms, int n, int *incomplete)
-{
-    int i, total = 0, bad = 0;
-    uint32_t t0;
-    uint32_t prev_speed = motor->speed;
-
-    if (motor->state != HAL_MOTOR_IDLE) return -1;
-
-    hal_motor_set_speed(motor, speed);
-    hal_motor_enable_encoder(motor, true);
-    motor->current_steps = 0;
-
-    t0 = timer_get_ms() + 2;
-    for (i = 0; i < n; i++)
-    {
-        while (timer_get_ms() < t0 + (uint32_t)i * (uint32_t)period_ms) { }
-
-        /* Collect the previous burst (including its coast). */
-        total += motor->current_steps;
-        if (motor->state == HAL_MOTOR_DRIVEN)
-        {
-            bad++;
-        }
-
-        motor->command_steps = counts;
-        motor->current_steps = 0;
-        motor->error_steps = 0;
-        motor->wd_prev_steps = 0;
-        motor->wd_armed = false;
-        motor->wd_stall_counter = 0;
-        motor->state = HAL_MOTOR_DRIVEN;
-        hal_motor_set_direction(motor, dir);
-    }
-
-    /* Let the last burst finish and coast. */
-    t0 = timer_get_ms() + 40;
-    while (timer_get_ms() < t0) { }
-    total += motor->current_steps;
-    if (motor->state == HAL_MOTOR_DRIVEN) bad++;
-
-    hal_motor_set_direction(motor, HAL_MOTOR_STOP);
-    motor->state = HAL_MOTOR_IDLE;
-    motor->wd_armed = false;
-    motor->rel_pos_th = motor->rel_pos;
-    limits_set_state(motor->grbl_axis, false);
-    hal_motor_set_speed(motor, prev_speed);
-    *incomplete = bad;
-    return total;
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -1508,7 +1357,6 @@ int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, i
 
 void hal_motor_stop(hal_motor_driver_t *motor)
 {
-    motor->sub_remaining = 0;
     /* Stop motor. */
     hal_motor_set_direction(motor, HAL_MOTOR_STOP);
     motor->state = HAL_MOTOR_IDLE;
@@ -1541,39 +1389,6 @@ void hal_motor_driver_deinit(void)
 {
     /* Stop PWM timer. */
     hal_motor_pwm_deinit();
-}
-
-/**
- * Gentle stepping scheduler, called from the 1 ms timer interrupt (hal/timer.c).
- * Note: the stall detection tick (watchdog_callback) is disabled in timer.c, so this must not
- * depend on it.
- */
-void hal_motor_gentle_tick(void)
-{
-    hal_motor_driver_t *motor = &HAL_MOTOR_X;
-
-    /* Start the next sub-burst when the pause is over. */
-    if ((motor->sub_remaining > 0) && (motor->state == HAL_MOTOR_IDLE))
-    {
-        if (motor->sub_wait > 0)
-        {
-            motor->sub_wait--;
-        }
-        if (motor->sub_wait <= 0)
-        {
-            int n = motor->sub_remaining;
-            if (n > HAL_MOTOR_GENTLE_CHUNK) n = HAL_MOTOR_GENTLE_CHUNK;
-            motor->sub_remaining -= n;
-            motor->command_steps = n;
-            motor->current_steps = 0;
-            motor->error_steps = 0;
-            motor->wd_prev_steps = 0;
-            motor->wd_armed = false;
-            motor->wd_stall_counter = 0;
-            motor->state = HAL_MOTOR_DRIVEN;
-            hal_motor_set_direction(motor, motor->sub_dir);
-        }
-    }
 }
 
 /** Called every 1ms. */

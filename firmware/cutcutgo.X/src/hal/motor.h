@@ -12,11 +12,6 @@
 /* X value used for jobs after the power-on warm-up (protocol.c sets it after homing X); original 1800. */
 #define HAL_MOTOR_SPEED_X_RUN   1800
 
-/* Gentle stepping of X when X is the minor axis of a coupled move (measured with $PUL: small,
- * frequent, soft pulses are much quieter than one 8-count burst at 25 % drive). */
-#define HAL_MOTOR_GENTLE_SPEED      2050    /* about 15 % drive */
-#define HAL_MOTOR_GENTLE_CHUNK      4       /* encoder counts per sub-burst */
-#define HAL_MOTOR_GENTLE_GAP_MS     3       /* pause between sub-bursts */
 #define HAL_MOTOR_SPEED_Y       1500
 #define HAL_MOTOR_SPEED_TOOL1   2100
 #define HAL_MOTOR_SPEED_TOOL2   2000
@@ -91,12 +86,6 @@ typedef struct {
     /* Free wheel. */
     bool free;
 
-    /* Gentle stepping: one step delivered as several small sub-bursts (see hal_motor_step_gentle). */
-    volatile int sub_remaining;         /* Counts still to deliver after the current sub-burst. */
-    volatile int sub_wait;              /* ms to wait before the next sub-burst. */
-    hal_motor_direction_t sub_dir;
-    bool sub_active;                    /* Speed has been switched to the gentle value. */
-    int sub_saved_speed;
 } hal_motor_driver_t;
 
 /* Hardware motors declaration (export). */
@@ -120,8 +109,6 @@ int hal_motor_set_mode(hal_motor_driver_t *motor, hal_motor_mode_t mode);
 /* Motor control. */
 int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed);
 int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
-int hal_motor_step_gentle(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
-void hal_motor_gentle_tick(void);   /* call every 1 ms (timer interrupt) */
 
 /* ---- Servo drive (experimental, $VS / $VP commands) ----
  * Continuous drive of X and Y with a 1 kHz position loop per axis: synchronised reference from a
@@ -168,19 +155,6 @@ void hal_motor_stop(hal_motor_driver_t *motor);
 int hal_motor_set_free(hal_motor_driver_t *motor);
 int hal_motor_get_current_steps(hal_motor_driver_t *motor);
 
-/* Diagnostics ($MID command): record the encoder count of a motor once per ms.
- * mode 0: drive at 'speed' for run_ms, then brake; mode 1: one normal 8-count burst.
- * Returns the number of samples (cumulative counts in the direction of travel) or -1. */
-#define HAL_MOTOR_ID_MAX 300
-int hal_motor_identify(hal_motor_driver_t *motor, int mode, uint32_t speed,
-                       hal_motor_direction_t dir, int run_ms, int total_ms);
-const int16_t *hal_motor_identify_samples(void);
-
-/* Diagnostics ($PUL command): a train of n bursts, each braking after 'counts' encoder counts,
- * started every period_ms, to listen to pulse shapes without the planner. Returns the total of
- * counts moved (including the coast), *incomplete = bursts that had not finished in time, or -1. */
-int hal_motor_pulse_train(hal_motor_driver_t *motor, uint32_t speed, int counts,
-                          hal_motor_direction_t dir, int period_ms, int n, int *incomplete);
 int hal_motor_set_direction(hal_motor_driver_t *motor, hal_motor_direction_t direction);
 
 /* Interrupt-driven callback for motors (don't use it, it's required by our interrupt manager). */

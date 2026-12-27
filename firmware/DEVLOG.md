@@ -314,3 +314,7 @@ Build 17 (kp 0.6, factor 1.4): faster; user: still feels "forced", `$VS` X alone
 ## Build 18 measured (2026-12-27)
 
 `$VD=0.5,0.5` vs 0 on `$VS` moves (35 mm/s): drive ripple sd X 2.25 -> 1.98 %, Y unchanged (about 1.9); user: X at kd 0.5 feels worse than 0, Y the same. Decision: kd stays 0 (default), no further tuning of the ripple for now. Build 18 with defaults = Build 17 behaviour; it is the current state to keep.
+
+## Cleanup, Build 19 (2026-12-27)
+
+Build 19 (id `26122718`) = Build 18 behaviour with the experiments removed: gentle sub-burst stepping (scheduler, `x_gentle`, wait in the stepper), `$MID`, `$PUL` and their HAL functions; `$POS`, `$VS`, `$VP`, `$VD`, `$VQ`, `$VF`, `$VM`, `$VT` stay (tuning panel). `HAL_MOTOR_SPEED_X_RUN` stays. Old experiment releases 3-17 and `tools/make-uf2.ps1` removed (they stay in git history); kept: `0_official-1.0_ROLLBACK`, `1_unmodified-build`, `2_build-id-26122701`, `18_servo-damping` (last tested servo build, with the removed code), `19_clean`. Not yet tested on the machine: expected identical behaviour to Build 18.
