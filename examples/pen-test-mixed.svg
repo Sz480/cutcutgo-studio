@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Pen test with mixed X/Y directions (80 x 60 mm), for judging motor noise and line quality.
+  X is the horizontal axis (tool carriage), Y the mat axis.
+  Groups: border (X or Y alone), steep lines (X is the minor axis, the problem case),
+  zigzag (steep, alternating), shallow lines (X is the major axis), 45 degree line, circle (all ratios).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="60mm" viewBox="0 0 80 60">
+  <g fill="none" stroke="black" stroke-width="0.2">
+    <!-- Border: single-axis moves -->
+    <rect x="2" y="2" width="76" height="56" />
+
+    <!-- Steep lines, X minor: dX:dY = 2:44, 5:44, 10:44 -->
+    <polyline points="6,8 8,52" />
+    <polyline points="12,8 17,52" />
+    <polyline points="22,8 32,52" />
+
+    <!-- Steep zigzag, X minor, alternating direction: dX 3, dY 10 -->
+    <polyline points="38,8 41,18 38,28 41,38 38,48 41,52" />
+
+    <!-- Shallow lines, X major: dX:dY = 28:2, 28:6, 28:4 -->
+    <polyline points="46,8 74,10" />
+    <polyline points="46,13 74,19" />
+    <polyline points="46,23 74,27" />
+
+    <!-- 45 degree line: dX = dY -->
+    <polyline points="46,30 54,38" />
+
+    <!-- Circle: every ratio of X and Y -->
+    <circle cx="64" cy="44" r="8" />
+  </g>
+</svg>

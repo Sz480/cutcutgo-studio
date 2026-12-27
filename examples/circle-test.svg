@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Geometry test (50 x 50 mm): circle r = 20 mm that touches a 40 x 40 mm square on four points,
+  plus a small circle r = 8 mm in the middle. Judge: roundness (the circle must touch the square
+  only at the four middle points, not bulge towards the corners), closing at the right
+  start/end point (x = 45, y = 25), and the same for the small circle.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">
+  <g fill="none" stroke="black" stroke-width="0.2">
+    <rect x="5" y="5" width="40" height="40" />
+    <circle cx="25" cy="25" r="20" />
+    <circle cx="25" cy="25" r="8" />
+  </g>
+</svg>
