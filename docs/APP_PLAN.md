@@ -69,6 +69,15 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 - Image trace improvements (preview, threshold, smoothing), offset/contour.
 - Path order optimisation (less travel), duplicate-line removal; drag-knife compensation for cutting.
 
+**Status 3a (2026-12-28): shapes and text done.**
+- Objects can carry a `source` (shape or text parameters); the paths are made again when it changes, and project files store it (old files still open). Imported files have no source.
+- Shapes (`design/shapes.ts`): rectangle with corner radius, circle/ellipse, polygon, star, heart, line. Panel fields show the real size on the mat (spec × scale).
+- Text (`design/text.ts`, `design/fonts.ts`): size = height of the capitals in mm, letter spacing, line spacing, alignment, several lines.
+  - Single-line fonts for the pen: 18 Hershey/EMS SVG fonts bundled in `assets/fonts/single-line` (licences in the README there), each loaded on first use.
+  - Outline fonts for the blade: the installed Windows fonts (registry list, `.ttf`/`.otf`; `.ttc` collections not supported), read by the main process (`src/main/fonts.ts`, only files from that list) and parsed with opentype.js (loaded on first use).
+  - New text: pen → Hershey Sans 1, blade → Arial. A hint warns when a single-line font is used with the blade.
+- Still open in phase 3: weld/union of overlapping outline letters, text on a path, image trace improvements, path order optimisation, drag-knife compensation.
+
 ## Firmware wishes that may come up (v1.1, only if needed)
 
 - Longer job log (`$VT` window or buffer size), live position during jobs, a real cancel (the current one lets queued moves finish), Y tracking between jobs.

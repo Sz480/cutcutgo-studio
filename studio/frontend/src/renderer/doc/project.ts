@@ -1,6 +1,6 @@
 // Project files (*.ccgproj): the objects on the mat plus the job settings, as JSON.
 import type { CutSettings, PathList } from '../types'
-import { newId, type DocObject } from './document'
+import { newId, type DocObject, type ObjectSource } from './document'
 
 export const PROJECT_FORMAT = 'cutcutgo-studio-project'
 export const PROJECT_VERSION = 1
@@ -18,6 +18,7 @@ interface ProjectFile {
     scale: number
     rotation: number
     visible: boolean
+    source?: ObjectSource
   }[]
 }
 
@@ -32,6 +33,7 @@ export function serializeProject(objects: DocObject[], settings: CutSettings): s
       name: o.name,
       paths: o.paths.map(p => p.map(([x, y]) => [r3(x), r3(y)] as [number, number])),
       x: r3(o.x), y: r3(o.y), scale: o.scale, rotation: o.rotation, visible: o.visible,
+      ...(o.source ? { source: o.source } : {}),
     })),
   }
   return JSON.stringify(file)
@@ -71,8 +73,23 @@ export function parseProject(text: string): { objects: DocObject[]; settings: Pa
       scale: num(o?.scale, 1) > 0 ? num(o?.scale, 1) : 1,
       rotation: num(o?.rotation, 0),
       visible: o?.visible !== false,
+      ...(validSource(o?.source) ? { source: o.source as ObjectSource } : {}),
     }
   })
   const settings = data.settings && typeof data.settings === 'object' ? data.settings : {}
   return { objects, settings }
+}
+
+/** Keeps the parameters of shapes and text only when they look complete; the paths are stored anyway. */
+function validSource(s: any): boolean {
+  if (!s || typeof s !== 'object') return false
+  const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  if (s.type === 'shape') return !!s.shape && typeof s.shape.kind === 'string' && fin(s.shape.w) && fin(s.shape.h)
+  if (s.type === 'text') {
+    const t = s.text
+    return !!t && typeof t.text === 'string' && !!t.font && (t.font.kind === 'single' || t.font.kind === 'outline') &&
+      typeof t.font.id === 'string' && fin(t.size) && fin(t.spacing) && fin(t.lineHeight) &&
+      ['left', 'center', 'right'].includes(t.align)
+  }
+  return false
 }

@@ -244,6 +244,15 @@ function elementToPathData(el: SVGElement): string | null {
   return null
 }
 
+/**
+ * Polylines of an SVG path string (closed subpaths end on their start point).
+ * Curves deviate from the polyline by at most `tolerance`, in the units of `d`.
+ */
+export function pathDataToPolylines(d: string, tolerance: number): Array<Array<[number, number]>> {
+  const t = (4 / 3) * tolerance
+  return samplePathDataToSvgCoords(d, t * t)
+}
+
 function samplePathDataToSvgCoords(
   d: string,
   smoothness: number

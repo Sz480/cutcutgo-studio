@@ -5,6 +5,9 @@ import { writeFileSync, readFileSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { startPythonBackend, stopPythonBackend } from './python_manager'
+import { registerFontIpc } from './fonts'
+
+registerFontIpc()
 
 const INKSCAPE_CANDIDATES = [
   'inkscape',

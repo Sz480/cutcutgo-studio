@@ -1,8 +1,10 @@
 import { place, unionBox, type DocObject, type ObjectPatch } from '../doc/document'
 import { NumberField, Section, btnCls, inputCls } from './ui'
 import { CUT_WIDTH_MM, UNITS, type Unit } from '../view/units'
+import { SourceProps, type SourceHandlers } from './SourceProps'
+import type { FontInfo } from '../design/fonts'
 
-interface Props {
+interface Props extends SourceHandlers {
   objects: DocObject[]
   selected: string[]
   matWidthMm: number
@@ -13,6 +15,8 @@ interface Props {
   onDuplicate: () => void
   onDelete: () => void
   onReorder: (id: string, delta: number) => void
+  tool: 'pen' | 'blade'
+  outlineFonts: FontInfo[]
 }
 
 const smallBtn = `${btnCls} bg-neutral-700 hover:bg-neutral-600`
@@ -21,7 +25,7 @@ const smallBtn = `${btnCls} bg-neutral-700 hover:bg-neutral-600`
 export function DesignPanel(props: Props) {
   const { objects, selected } = props
   if (objects.length === 0) {
-    return <p className="text-sm text-neutral-400">Noch kein Design. Öffne eine SVG- oder Bilddatei – mehrere Dateien landen nebeneinander auf der Matte.</p>
+    return <p className="text-sm text-neutral-400">Noch kein Design. Füge links eine Form oder einen Text hinzu oder öffne eine SVG- oder Bilddatei – mehrere Objekte landen nebeneinander auf der Matte.</p>
   }
   const sel = objects.filter(o => selected.includes(o.id))
   return (
@@ -44,7 +48,8 @@ function useUnit(unit: Unit) {
   }
 }
 
-function SingleProps({ obj, matWidthMm, matHeightMm, unit, onUpdate, onDuplicate, onDelete }: Props & { obj: DocObject }) {
+function SingleProps(props: Props & { obj: DocObject }) {
+  const { obj, matWidthMm, matHeightMm, unit, onUpdate, onDuplicate, onDelete } = props
   const { f, mm, fieldProps, margin } = useUnit(unit)
   const box = place(obj).box
   const usableW = Math.min(matWidthMm, CUT_WIDTH_MM)
@@ -74,6 +79,9 @@ function SingleProps({ obj, matWidthMm, matHeightMm, unit, onUpdate, onDuplicate
           <button className={`${btnCls} flex-1 bg-red-900/60 hover:bg-red-800`} onClick={onDelete} title="Entf">Löschen</button>
         </div>
       </Section>
+
+      <SourceProps obj={obj} unit={unit} tool={props.tool} outlineFonts={props.outlineFonts}
+        onSource={props.onSource} onBeginEdit={props.onBeginEdit} />
 
       <Section title="Position">
         <div className="flex gap-2">

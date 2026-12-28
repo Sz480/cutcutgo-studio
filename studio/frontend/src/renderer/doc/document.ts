@@ -2,6 +2,13 @@
 // Pure functions only; App.tsx holds the state with useReducer.
 import type { Path, PathList, Point } from '../types'
 import { bbox, type Box } from '../view/viewport'
+import type { ShapeSpec } from '../design/shapes'
+import type { TextSpec } from '../design/text'
+
+/** What an editable object was made from; its paths are made again when this changes. */
+export type ObjectSource =
+  | { type: 'shape'; shape: ShapeSpec }
+  | { type: 'text'; text: TextSpec }
 
 export interface DocObject {
   id: string
@@ -15,6 +22,8 @@ export interface DocObject {
   /** Degrees, clockwise (SVG y axis points down). */
   rotation: number
   visible: boolean
+  /** Shapes and text keep their parameters; imported files have none. */
+  source?: ObjectSource
 }
 
 export interface DocState {
@@ -30,7 +39,7 @@ export const MAX_SCALE = 20
 
 export const emptyDoc: DocState = { objects: [], selected: [], past: [], future: [] }
 
-export type ObjectPatch = Partial<Pick<DocObject, 'name' | 'x' | 'y' | 'scale' | 'rotation' | 'visible'>>
+export type ObjectPatch = Partial<Pick<DocObject, 'name' | 'x' | 'y' | 'scale' | 'rotation' | 'visible' | 'paths' | 'source'>>
 
 export type DocAction =
   | { type: 'add'; objects: DocObject[] }
@@ -52,16 +61,22 @@ export function newId(): string {
   return `o${Date.now().toString(36)}${counter.toString(36)}`
 }
 
-/** A new object from paths in mm; the paths are moved so their bounds start at (0, 0). */
-export function makeObject(name: string, paths: PathList, x = 0, y = 0): DocObject {
+/** Moves paths so their bounds start at (0, 0). */
+export function normalizePaths(paths: PathList): PathList {
   const b = bbox(paths)
   const dx = b ? b.x : 0
   const dy = b ? b.y : 0
+  return paths.map(p => p.map(([px, py]) => [px - dx, py - dy] as Point))
+}
+
+/** A new object from paths in mm; the paths are moved so their bounds start at (0, 0). */
+export function makeObject(name: string, paths: PathList, x = 0, y = 0, source?: ObjectSource): DocObject {
   return {
     id: newId(),
     name,
-    paths: paths.map(p => p.map(([px, py]) => [px - dx, py - dy] as Point)),
+    paths: normalizePaths(paths),
     x, y, scale: 1, rotation: 0, visible: true,
+    ...(source ? { source } : {}),
   }
 }
 

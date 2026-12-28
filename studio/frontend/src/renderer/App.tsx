@@ -4,7 +4,10 @@ import { formatLength, type Unit } from './view/units'
 import type { CutSettings, PathList, MediaPreset } from './types'
 import { api } from './api/client'
 import { parseSvgToMmPaths } from './svg/parser'
-import { docReducer, emptyDoc, jobPaths, makeObject, place, unionBox, type ObjectPatch } from './doc/document'
+import { docReducer, emptyDoc, jobPaths, makeObject, normalizePaths, place, unionBox, type ObjectPatch, type ObjectSource } from './doc/document'
+import { SHAPE_LABEL, defaultShape, shapePaths, type ShapeKind } from './design/shapes'
+import { DEFAULT_SINGLE_FONT, listOutlineFonts, loadFont, type FontInfo, type FontRef } from './design/fonts'
+import { DEFAULT_TEXT, layoutText } from './design/text'
 import { CUT_WIDTH_MM } from './view/units'
 import { parseProject, serializeProject, ProjectError } from './doc/project'
 import { useDevice } from './hooks/useDevice'
@@ -27,6 +30,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'machine', label: 'Maschine' },
 ]
 const PX_PER_MM_100 = 96 / 25.4
+
+/** Name of a text object: its first line, shortened. */
+function textName(text: string): string {
+  const line = text.split('\n').find(l => l.trim())?.trim() ?? ''
+  return line ? (line.length > 24 ? `${line.slice(0, 23)}…` : line) : 'Text'
+}
 
 export default function App() {
   const [settings, setSettings] = useState<CutSettings>(() => loadSettings())
@@ -72,11 +81,11 @@ export default function App() {
   useEffect(() => { reset() }, [doc.objects, reset])
 
   /** Adds an object next to the existing ones (left to right, then the next row). */
-  const addObject = useCallback((name: string, paths: PathList) => {
+  const addObject = useCallback((name: string, paths: PathList, source?: ObjectSource) => {
     if (paths.length === 0) return
     const margin = unit === 'in' ? 6.35 : 10
     const gap = 5
-    const o = makeObject(name, paths)
+    const o = makeObject(name, paths, 0, 0, source)
     const size = place(o).box
     const all = unionBox(docRef.current.objects.map(x => place(x).box))
     let x = margin, y = margin
@@ -166,6 +175,58 @@ export default function App() {
   const update = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches }), [])
   const liveUpdate = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches, record: false }), [])
   const beginEdit = useCallback(() => dispatch({ type: 'checkpoint' }), [])
+
+  // ── shapes and text ──
+  const [outlineFonts, setOutlineFonts] = useState<FontInfo[]>([])
+  useEffect(() => { listOutlineFonts().then(setOutlineFonts) }, [])
+
+  /** Paths of an editable object; text needs its font loaded first. */
+  const sourcePaths = useCallback(async (source: ObjectSource): Promise<PathList> =>
+    source.type === 'shape'
+      ? shapePaths(source.shape)
+      : layoutText(source.text, await loadFont(source.text.font)), [])
+
+  const addShape = useCallback((kind: ShapeKind) => {
+    const shape = defaultShape(kind)
+    addObject(SHAPE_LABEL[kind], shapePaths(shape), { type: 'shape', shape })
+  }, [addObject])
+
+  const addText = useCallback(async () => {
+    // pen: single-line font; blade: an outline font (Arial if installed)
+    let font: FontRef = DEFAULT_SINGLE_FONT
+    if (settings.tool === 'blade') {
+      const f = outlineFonts.find(x => x.label === 'Arial') ?? outlineFonts[0]
+      if (f) font = { kind: f.kind, id: f.id }
+    }
+    const source: ObjectSource = { type: 'text', text: { ...DEFAULT_TEXT, font } }
+    try {
+      addObject(textName(source.text.text), await sourcePaths(source), source)
+    } catch (e) {
+      setSvgWarning(`Schrift konnte nicht geladen werden: ${e instanceof Error ? e.message : e}`)
+    }
+  }, [addObject, sourcePaths, settings.tool, outlineFonts])
+
+  // Newest request wins, so a slow font load cannot overwrite later typing.
+  const sourceSeq = useRef(new Map<string, number>())
+  const setSource = useCallback(async (id: string, source: ObjectSource, record = true) => {
+    const seq = (sourceSeq.current.get(id) ?? 0) + 1
+    sourceSeq.current.set(id, seq)
+    let paths: PathList
+    try {
+      paths = await sourcePaths(source)
+    } catch (e) {
+      setSvgWarning(`Schrift konnte nicht geladen werden: ${e instanceof Error ? e.message : e}`)
+      return
+    }
+    if (sourceSeq.current.get(id) !== seq) return
+    const patch: ObjectPatch = { source, paths: normalizePaths(paths) }
+    // a text keeps its content as name, unless the user renamed it
+    const old = docRef.current.objects.find(o => o.id === id)
+    if (source.type === 'text' && old?.source?.type === 'text' && old.name === textName(old.source.text.text)) {
+      patch.name = textName(source.text.text)
+    }
+    dispatch({ type: 'update', patches: { [id]: patch }, record })
+  }, [sourcePaths])
   const select = useCallback((ids: string[]) => dispatch({ type: 'select', ids }), [])
   const duplicate = useCallback(() => dispatch({ type: 'duplicate', ids: docRef.current.selected, offsetMm: 5 }), [])
   const remove = useCallback(() => dispatch({ type: 'remove', ids: docRef.current.selected }), [])
@@ -320,7 +381,8 @@ export default function App() {
       )}
 
       <div className={`flex flex-1 min-h-0 ${mode === 'design' ? '' : 'hidden'}`}>
-        <ToolRail onOpenFile={handleOpenFile} onFit={() => setFitToken(t => t + 1)} />
+        <ToolRail onOpenFile={handleOpenFile} onFit={() => setFitToken(t => t + 1)}
+          onAddShape={addShape} onAddText={addText} />
 
         <MatCanvas
           objects={doc.objects}
@@ -366,6 +428,10 @@ export default function App() {
                 onDuplicate={duplicate}
                 onDelete={remove}
                 onReorder={(id, delta) => dispatch({ type: 'reorder', id, delta })}
+                tool={settings.tool}
+                outlineFonts={outlineFonts}
+                onSource={setSource}
+                onBeginEdit={beginEdit}
               />
             )}
             {tab === 'material' && (
