@@ -7,9 +7,15 @@ const PX_PER_MM = 96 / 25.4  // ≈ 3.7795
  * Parse an SVG string and return all visible strokes as mm-coordinate polylines.
  * Works in both Electron renderer (real DOM) and jsdom (tests).
  */
+// Maximum deviation of the drawn polyline from a curve, in mm on the mat. The old fixed flatness
+// limit of 0.05 (SVG units squared) gave about 0.1 mm sag on an r = 20 mm circle: visible facets.
+// 0.03 mm gives about 130 pieces of 1 mm on an r = 20 mm circle (sag below 0.01 mm, since the
+// subdivision halves); much finer pieces would only load the serial stream and the planner.
+export const CURVE_TOLERANCE_MM = 0.03
+
 export function parseSvgToMmPaths(
   svgString: string,
-  smoothness = 0.05,
+  curveToleranceMm = CURVE_TOLERANCE_MM,
   onWarning?: (msg: string) => void,
   suppressTextWarning = false,
 ): ParsedSvgPaths {
@@ -18,6 +24,11 @@ export function parseSvgToMmPaths(
   const svgEl = doc.documentElement as unknown as SVGSVGElement
 
   const { mmPerUnit, offsetX, offsetY } = computeTransform(svgEl)
+
+  // subdivideCubic stops when the sum of the control point distances from the chord is at most
+  // sqrt(smoothness) SVG units; the curve deviates from the chord by at most 3/4 of that sum.
+  const tolUnits = (4 / 3) * curveToleranceMm / (mmPerUnit > 0 ? mmPerUnit : 1)
+  const smoothness = tolUnits * tolUnits
 
   // Collect all shape elements
   const shapes = doc.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon')

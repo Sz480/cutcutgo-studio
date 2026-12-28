@@ -78,7 +78,7 @@ export default function App() {
         setSvgContent(text)
         const parsedSvg = parseSvgToMmPaths(
           text,
-          0.05,
+          undefined,
           (msg) => setSvgWarning(msg),
           appHandledTextWarning,
         )

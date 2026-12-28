@@ -247,3 +247,30 @@ describe('parseSvgToMmPaths — transform support', () => {
     expect(Math.max(...allY) - Math.min(...allY)).toBeCloseTo(10, 0)
   })
 })
+
+describe('curve resolution', () => {
+  const circle = (r: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">` +
+    `<circle cx="50" cy="50" r="${r}" /></svg>`
+
+  it('keeps every vertex of an r = 20 mm circle within the tolerance of the true circle', () => {
+    const { paths } = parseSvgToMmPaths(circle(20))
+    const pts = paths[0]
+    const cx = 20, cy = 20   // paths are normalised to the bounding box: centre at (r, r)
+    // sag between neighbouring vertices: r - distance of the chord midpoint from the centre
+    let maxSag = 0
+    for (let i = 1; i < pts.length; i++) {
+      const mx = (pts[i][0] + pts[i - 1][0]) / 2
+      const my = (pts[i][1] + pts[i - 1][1]) / 2
+      maxSag = Math.max(maxSag, 20 - Math.hypot(mx - cx, my - cy))
+    }
+    expect(maxSag).toBeLessThanOrEqual(0.01)
+    expect(pts.length).toBeGreaterThan(100)
+  })
+
+  it('uses a coarser polyline when a larger tolerance is asked for', () => {
+    const fine = parseSvgToMmPaths(circle(20)).paths[0].length
+    const coarse = parseSvgToMmPaths(circle(20), 0.2).paths[0].length
+    expect(coarse).toBeLessThan(fine)
+  })
+})

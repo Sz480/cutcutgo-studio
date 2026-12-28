@@ -399,3 +399,11 @@ Data `firmware/analysis/build24_log.txt`, photo `Build24.JPEG`. Buttons, homing 
 
 - Root cause of the 0.3-0.4 mm offset confirmed: the encoder ISR's per-motor `CNSTATG` test / `PORTG` read dropped Y edges when X and Y changed in the same interrupt. The remaining 4 invalid Y transitions per job are probably edges that arrive while the ISR is blocked by the servo tick (same priority); small enough to leave for now, watch `Yerr` in real jobs.
 - Build 24 is the current firmware. Next: real jobs from the app.
+
+## Build 24 with pen-test-mixed.svg; speed comparison; curve resolution (2026-12-28)
+
+Photo `firmware/analysis/Build24_pentest.JPEG`, data `build24_log.txt`. User: sound fine; X still jitters slightly in jobs (not during homing); the r = 8 circle shows small facets. `$POS` after the job: `Xerr=0 Yerr=41` (cumulative, 37 in this job; Build 22 had 722 in a shorter job).
+
+- **Facets:** the app flattened curves with a fixed limit of 0.05 SVG units^2, i.e. about 0.22 mm control point distance: a r = 20 mm circle became about 32 pieces with up to 0.1 mm sag, visible as corners. App fix (`studio/frontend/src/renderer/svg/parser.ts`): absolute tolerance `CURVE_TOLERANCE_MM = 0.03` (r = 20: about 130 pieces of 1 mm, sag below 0.01 mm). Tests added.
+- **Speed vs original:** from the Build 22 transcript (same `circle-test.svg`, servo `$VF=1.4` then burst): the time between the same commands is 1.7-2.4x shorter with the servo, i.e. the servo at 1.4 runs about twice as fast as the original burst drive. Equal speed would be about `$VF=0.6-0.8`.
+- **X jitter:** the X motor runs continuously only above about 32 mm/s (Build 6: dead band 9.4 % drive, stick-slip below); in jobs X often runs slower than that (any line steeper than about 45 degrees, circles), homing runs X fast. So it is stick-slip of the slow axis, the same mechanism as the original rattle, much smaller now.
