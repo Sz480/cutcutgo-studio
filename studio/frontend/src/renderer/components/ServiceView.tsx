@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
 import type { DeviceStatus, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
-import { MatPanel } from './MatPanel'
 import { Segmented, btnCls, inputCls } from './ui'
 
 interface Props {
   device: DeviceStatus
   jobBusy: boolean
-  jobState: string
   machine: TeachPanelState
 }
 
@@ -35,7 +33,7 @@ function Msg({ text, kind = 'error' }: { text: string | null; kind?: 'error' | '
 }
 
 /** Service screen: machine control, servo settings, terminal. */
-export function ServiceView({ device, jobBusy, jobState, machine }: Props) {
+export function ServiceView({ device, jobBusy, machine }: Props) {
   const ready = device.connected && !jobBusy
   if (!device.connected) {
     return (
@@ -48,9 +46,10 @@ export function ServiceView({ device, jobBusy, jobState, machine }: Props) {
     <div className="flex-1 overflow-y-auto bg-neutral-950 p-4">
       <div className="grid gap-4 grid-cols-1 xl:grid-cols-[22rem_minmax(0,1fr)] max-w-[110rem] mx-auto">
         <div className="flex flex-col gap-4">
-          <MachineCard machine={machine} disabled={!ready} jobBusy={jobBusy} jobState={jobState} connected={device.connected} />
+          <MachineCard machine={machine} disabled={!ready} />
         </div>
         <div className="flex flex-col gap-4 min-w-0">
+          <TerminalCard machine={machine} disabled={!ready} />
           {device.servo ? (
             <>
               <ServoCard disabled={!ready} />
@@ -62,7 +61,6 @@ export function ServiceView({ device, jobBusy, jobState, machine }: Props) {
               </p>
             </Card>
           )}
-          <TerminalCard machine={machine} disabled={!ready} />
         </div>
       </div>
     </div>
@@ -71,25 +69,23 @@ export function ServiceView({ device, jobBusy, jobState, machine }: Props) {
 
 // ── machine control ──────────────────────────────────────────────────────────
 
-function MachineCard({ machine, disabled, jobBusy, jobState, connected }: {
-  machine: TeachPanelState; disabled: boolean; jobBusy: boolean; jobState: string; connected: boolean
-}) {
+function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled: boolean }) {
   const { position, stepMm, busy, setStepMm, jog, home, setTool } = machine
   const off = disabled || busy
   const toolText = position.tool_state === 'up' ? 'oben' : position.tool_state === 'pen' ? 'Stift unten' : 'Messer unten'
   const pad = (label: string, dx: number, dy: number, title: string) => (
-    <button className={`${smallBtn} w-11 h-11 text-base`} disabled={off} title={title} aria-label={title}
+    <button className={`${smallBtn} w-11 h-11 text-xl leading-none`} disabled={off} title={title} aria-label={title}
       onClick={() => jog(dx * stepMm, dy * stepMm)}>{label}</button>
   )
   return (
     <Card title="Maschine" right={<span className="text-xs text-neutral-400 tabular-nums">X {position.x_mm.toFixed(1)} · Y {position.y_mm.toFixed(1)} mm</span>}>
       <div className="flex gap-4 items-start">
         <div className="grid grid-cols-3 gap-1">
-          <span />{pad('▲', 0, 1, 'Y vor')}<span />
-          {pad('◀', -1, 0, 'X nach links')}
-          <button className={`${smallBtn} w-11 h-11 text-xs`} disabled={off} onClick={home} title="Referenzfahrt ($H)">Home</button>
-          {pad('▶', 1, 0, 'X nach rechts')}
-          <span />{pad('▼', 0, -1, 'Y zurück')}<span />
+          <span />{pad('🔼', 0, 1, 'Y vor')}<span />
+          {pad('◀️', -1, 0, 'X nach links')}
+          <button className={`${smallBtn} w-11 h-11 text-xl leading-none`} disabled={off} onClick={home} title="Referenzfahrt ($H)" aria-label="Home">🏠</button>
+          {pad('▶️', 1, 0, 'X nach rechts')}
+          <span />{pad('🔽', 0, -1, 'Y zurück')}<span />
         </div>
         <div className="flex flex-col gap-2 flex-1">
           <span className="text-xs text-neutral-400">Schrittweite</span>
@@ -103,7 +99,6 @@ function MachineCard({ machine, disabled, jobBusy, jobState, connected }: {
           </div>
         </div>
       </div>
-      <MatPanel deviceConnected={connected} jobBusy={jobBusy} jobState={jobState} />
     </Card>
   )
 }
@@ -214,6 +209,7 @@ function ServoCard({ disabled }: { disabled: boolean }) {
 function TerminalCard({ machine, disabled }: { machine: TeachPanelState; disabled: boolean }) {
   const [cmd, setCmd] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
+  const hist = useRef<{ list: string[]; pos: number; draft: string }>({ list: [], pos: 0, draft: '' })
   const logRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
@@ -222,7 +218,23 @@ function TerminalCard({ machine, disabled }: { machine: TeachPanelState; disable
     const c = cmd.trim()
     if (!c) return
     setMsg(null)
+    const h = hist.current
+    if (h.list[h.list.length - 1] !== c) h.list.push(c)
+    if (h.list.length > 100) h.list.shift()
+    h.pos = h.list.length; h.draft = ''
     try { await api.sendRawCommand(c); setCmd('') } catch (e) { setMsg(errorText(e)) }
+  }
+  // Arrow up/down walks through the sent commands; below the newest is the unsent draft.
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const h = hist.current
+    if (e.key === 'Enter') { send(); return }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault()
+    if (h.pos === h.list.length) h.draft = cmd
+    const pos = Math.max(0, Math.min(h.list.length, h.pos + (e.key === 'ArrowUp' ? -1 : 1)))
+    if (pos === h.pos) return
+    h.pos = pos
+    setCmd(pos === h.list.length ? h.draft : h.list[pos])
   }
   return (
     <Card title="Terminal">
@@ -232,11 +244,11 @@ function TerminalCard({ machine, disabled }: { machine: TeachPanelState; disable
         ))}
       </div>
       <div className="flex gap-2">
-        <input value={cmd} onChange={e => setCmd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send() }}
+        <input value={cmd} onChange={e => setCmd(e.target.value)} onKeyDown={onKey}
           placeholder="z. B. $I, $VG, $POS" className={`${inputCls} flex-1 font-mono`} disabled={disabled} />
         <button className={smallBtn} disabled={disabled || !cmd.trim()} onClick={send}>Senden</button>
       </div>
-      <p className="text-[11px] text-neutral-500">Gesperrt: Ctrl-X, !, $X, $RST, T2.</p>
+      <p className="text-[11px] text-neutral-500">↑/↓: letzte Befehle. Gesperrt: Ctrl-X, !, $X, $RST, T2.</p>
       <Msg text={msg} />
     </Card>
   )

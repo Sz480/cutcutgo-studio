@@ -316,7 +316,7 @@ export default function App() {
       )}
 
       {mode === 'service' && (
-        <ServiceView device={deviceStatus} jobBusy={jobState === 'sending'} jobState={jobState} machine={machineState} />
+        <ServiceView device={deviceStatus} jobBusy={jobState === 'sending'} machine={machineState} />
       )}
 
       <div className={`flex flex-1 min-h-0 ${mode === 'design' ? '' : 'hidden'}`}>
