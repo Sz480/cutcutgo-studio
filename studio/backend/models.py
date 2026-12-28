@@ -38,6 +38,7 @@ class CutSettings(BaseModel):
     speed: int = Field(default=3, ge=0, le=10, description="Unused by the CutcutGo firmware; kept for old saved settings")
     speed_mode: Literal["slow", "normal", "fast"] = Field(default="normal", description="Job speed: $VF 0.8 / 1.0 / 1.2")
     pressure: float = Field(default=0.0, ge=0, le=18, description="Tool lowering position on GRBL Z axis in mm; 0 = media default")
+    lift: float = Field(default=4.0, ge=0.5, le=8, description="Tool lift above the lowered position while travelling, mm (driver 'clearance', was 2)")
     depth: int = Field(default=-1, ge=-1, le=10, description="Autoblade depth; -1 = media default")
     blade_diameter: float = Field(default=0.9, ge=0, le=2.3, description="Physical blade diameter mm")
     multipass: int = Field(default=1, ge=1, le=8, description="Number of repeat cuts")

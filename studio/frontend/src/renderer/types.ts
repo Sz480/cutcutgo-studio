@@ -23,6 +23,7 @@ export interface CutSettings {
   speed: number           // unused by the CutcutGo firmware (kept for old settings)
   speed_mode: SpeedMode   // job speed: $VF 0.8 / 1.0 / 1.2
   pressure: number        // 0–18; 0 = media default
+  lift: number            // mm the tool is raised while travelling (0.5–8)
   depth: number           // -1 = media default
   blade_diameter: number
   multipass: number       // 1–8
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: CutSettings = {
   speed: 3,
   speed_mode: 'normal',
   pressure: 0,
+  lift: 4,
   depth: -1,
   blade_diameter: 0.9,
   multipass: 1,

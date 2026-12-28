@@ -617,3 +617,28 @@ def test_driver_clips_pen_line_at_the_new_width_not_at_206():
     job_router._stream_to_device(drv, job, [[(150.0, 10.0), (250.0, 10.0)]], False, 0.0)
     xs = [float(c.split(b"X")[1].split(b"Y")[0]) for c in sent if c.startswith(b"G01X")]
     assert max(xs) == pytest.approx(288.0)            # 250 + 38 pen offset
+
+
+def _travel_z(settings):
+    from studio.backend.models import CutJob
+    drv = _bare_driver()
+    drv.hardware = {"name": "Cricut_Maker1", "width_mm": 206}
+    drv.leftaligned = True
+    drv.dev.readline.return_value = b"ok\r\n"
+    sent = []
+    drv.send_receive_command = lambda cmds, *a, **k: sent.extend(cmds)
+    paths = [[(10.0, 10.0), (20.0, 10.0)], [(30.0, 10.0), (40.0, 10.0)]]
+    job = CutJob(paths=[[list(p) for p in path] for path in paths], settings=settings)
+    job_router._stream_to_device(drv, job, paths, False, 0.0)
+    return sorted({float(c[5:].split(b"F")[0]) for c in sent if c.startswith(b"G01Z-")})
+
+
+def test_pen_travels_4_mm_above_the_paper_by_default():
+    # pen preset: lowered at Z-8.5; travel used to be Z-6.5 (2 mm)
+    assert _travel_z({"tool": "pen"}) == [4.5, 8.5]
+
+
+def test_travel_lift_is_adjustable_and_never_above_z0():
+    assert _travel_z({"tool": "pen", "lift": 6}) == [2.5, 8.5]
+    zs = _travel_z({"tool": "pen", "pressure": 3, "lift": 8})
+    assert zs == [0.0, 3.0]                 # travel at Z0 (fully up), lowered at Z-3

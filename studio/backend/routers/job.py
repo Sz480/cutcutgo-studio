@@ -71,6 +71,10 @@ def _stream_to_device(device, job: CutJob, path_tuples, dry_run: bool,
         sw_clipping=s.sw_clipping,
         sharpencorners=s.sharpen_corners,
     )
+    # Travel height: the media presets lift only 2 mm, which let the pen touch the
+    # paper on some travel moves. Never above Z0 (fully up).
+    lowered = float(getattr(device, "pressure", s.lift))
+    device.clearance = max(0.0, min(s.lift, lowered))
 
     home_x, home_y = _TOOL_HOME_OFFSET_MM.get(s.tool, (0.0, 0.0))
     clip_w, clip_h = _clip_box(s.tool, s.media_width_mm, s.media_height_mm, mat_feed_mm)

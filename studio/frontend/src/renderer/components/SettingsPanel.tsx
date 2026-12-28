@@ -62,6 +62,15 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
             className="accent-blue-500"
           />
         </Field>
+        <Field label={`Abheben beim Verfahren: ${settings.lift} mm`}>
+          <input
+            type="range" min={1} max={8} step={0.5}
+            value={settings.lift}
+            onChange={e => set('lift', Number(e.target.value))}
+            className="accent-blue-500"
+            title="So weit wird das Werkzeug zwischen zwei Linien angehoben. Zeichnet der Stift beim Verfahren Striche, höher stellen."
+          />
+        </Field>
       </Section>
 
       <Section title="Geschwindigkeit">
