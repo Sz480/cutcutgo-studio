@@ -1,0 +1,54 @@
+# App plan: from prototype to a clean desktop app (2026-12-28)
+
+Starting point: the firmware is done for now (v1.0, `firmware/RELEASE_NOTES.md`). The Studio app (Electron + React/Tailwind frontend, FastAPI backend, `cutcutgo/` driver) works but is a prototype: one SVG or traced image, one screen with a sidebar of panels, settings partly ignored (speed), a raw terminal for diagnostics. Goal (user, 2026-12-28): a clean user interface for everyday drawing/cutting, and a manual (service) mode that shows the servo drive at work.
+
+## What exists today
+
+| Area | State |
+|---|---|
+| Import | SVG (paths, shapes, arcs; curves to 0.03 mm), PNG/JPG trace (backend tracer) |
+| Canvas | mat outline, drag to place, scale; one design at a time |
+| Job | preview, send, cancel (stops sending, queued moves run out), pen/blade, pressure |
+| Machine | connect, live status, home, jog, tool up/down, mat load/eject, motion test, raw terminal (`TeachPanel`) |
+| Logs | every serial line in `studio/logs/serial_*.log` |
+| Gaps | speed setting ignored (firmware clamps F; `$VF` not used); state kept in `App.tsx`; replies read line by line without parsing; 12 stale tests; no projects, layers, text, undo |
+
+## Phase 0: foundation (before any new screen)
+
+1. **Device protocol layer** in the backend: send a line, read until `ok`/`error:N`, return the `[...]` lines parsed (`$VG`, `$POS`, `$VS`, `$VT`, `$I`). Check the firmware build id after connect (`26122724` or newer) and refuse servo features on other firmware.
+2. **Speed that works:** job setting Slow / Normal / Fast -> `$VF=0.8 / 1.0 / 1.2` before each job (and back to the user's default after).
+3. **Settings persistence:** app settings file (speed default, servo gains if changed, last mat, last tool); re-send `$VF`/`$VP` after every connect (they are lost at power-off).
+4. **Frontend state:** move app state out of `App.tsx` into a small store (e.g. Zustand) with typed slices: project, selection, machine, job.
+5. **Tests:** fix the 12 stale tests, keep backend and frontend suites green in every step.
+
+## Phase 1: new user interface (Design-Space-like, German)
+
+- **Layout:** top bar (file, project name, machine status badge with connect), left tool rail (select, shapes, text, import), centre canvas with the real mat (12x12 / 12x24 inch, cm grid and rulers, zoom/pan), right panel = properties of the selection (position, size, rotation, lock ratio, operation pen/cut), bottom or right: layer list (visibility, operation, order).
+- **Several objects:** import more than one file, select, move, scale, rotate, align, duplicate, delete; undo/redo; save/open a project file (JSON with the paths and settings).
+- **Make it (job flow) as a guided dialog:** 1. mat preview (what goes on the mat, where), 2. material and tool (presets with pressure and speed), 3. load mat, start, progress (lines done / total, time left), pause-free cancel with a clear message that queued moves finish.
+- **Look:** one component set (Tailwind plus headless components), consistent spacing and icons, dark and light theme, clear error messages instead of raw exceptions.
+
+## Phase 2: manual mode (service screen)
+
+Hidden behind a switch in the settings (or a key combination); never needed for normal jobs.
+
+- **Machine control:** home, jog pad with step sizes, tool up/down, mat load/eject, terminal (with a blocklist: never Ctrl-X, `!`, `$X`).
+- **Servo settings:** read with `$VG`, edit kp/kff/d0/ki per axis and the speed factor, apply with `$VP`/`$VF`, reset to defaults, burst/servo switch (`$VM`).
+- **Test move with charts:** run `$VS` (axis, distance, speed, acceleration) and plot for X and Y: reference vs actual position, following error, drive (%). The reference is computed in the app from the trapezoid profile.
+- **Job analysis:** `$VT=1` before a job, `$VT=0` after: following error per 50 ms (mean and max, X and Y) as a chart; `$POS` before/after: encoder error counters (`Xerr`/`Yerr`) with a warning threshold.
+- **Log viewer:** the session transcript with filter (sent, received, `[...]` lines).
+
+## Phase 3: design features
+
+- Text for pens with single-line fonts (Hershey); outline fonts for cutting.
+- Basic shapes (rectangle, circle, polygon, star, line).
+- Image trace improvements (preview, threshold, smoothing), offset/contour.
+- Path order optimisation (less travel), duplicate-line removal; drag-knife compensation for cutting.
+
+## Firmware wishes that may come up (v1.1, only if needed)
+
+- Longer job log (`$VT` window or buffer size), live position during jobs, a real cancel (the current one lets queued moves finish), Y tracking between jobs.
+
+## Suggested order
+
+Phase 0 (about one session) -> Phase 1 layout skeleton with the existing functions moved into it -> Phase 2 manual mode -> rest of Phase 1 (projects, layers, undo) -> Phase 3. Each step ends with a test on the machine.
