@@ -721,6 +721,7 @@ void hal_motor_update_encoder_state(hal_motor_driver_t *motor, uint8_t enc_state
         case M_ERR:
         {
             motor->error_steps++;
+            motor->error_total++;
             motor->enc_cur_state = enc_state;
 #if 0
             snprintf(dbg, 256, "err steps.: %d\r\n", motor->error_steps);
@@ -1204,7 +1205,8 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         hal_motor_enable_encoder(&HAL_MOTOR_Y, true);
     }
 
-    irq = (uint32_t)__builtin_disable_interrupts();
+    irq = IEC0 & (1u << 4);   /* mask only Timer1 (servo tick); encoder edges keep being counted */
+    IEC0CLR = (1u << 4);
     h = sv.qh;
     g = &sv_q[h];
     g->dx = dx; g->dy = dy; g->len = len; g->v = v_mm_s;
@@ -1269,7 +1271,7 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         sv.result = 0;
         sv.active = true;
     }
-    if (irq & 1u) __builtin_enable_interrupts();
+    if (irq) IEC0SET = (1u << 4);
 }
 
 /* Start offset (measured - reference, counts) of the last run start; 2 = it was re-based. 0 = none since last call. */

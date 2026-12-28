@@ -74,7 +74,7 @@ void __ISR(_USB_1_VECTOR, ipl4SOFT) USB_FS_Handler (void)
 }
 
 
-void __ISR(_CHANGE_NOTICE_VECTOR, ipl1SOFT) CHANGE_NOTICE_Handler (void)
+void __ISR(_CHANGE_NOTICE_VECTOR, ipl6SOFT) CHANGE_NOTICE_Handler (void)
 {   
     /* Handle buttons interrupts. */
     if (IFS1bits.w & BTN_IFS1_MASK)
