@@ -445,3 +445,14 @@ User test of 1.1.0: mat load/unload with the button works and the app follows ("
 - Step control reset to normal after a mat move.
 - Built: hex sha256 `06e21922dc85b5552f9e4717f1b63a3c5e78ce7032922f025bc87a498dc0e5e4`, `releases/v1.1.1_build-id-26122802_flash-me.uf2` (604 blocks, sha256 `21dd04eba3fdf9edbcae35e2acd1310f9243570b76331cebf0e2de6b6c3ef0cd`). No interrupt code touched, 49 vector symbols as before.
 - App: manual Y jog has no limit any more in either direction (mat = endless axis); Home ($H) makes the current position Y=0. X stays >= 0.
+
+## v1.1.1 on the machine, carriage sensor search, v1.1.2 (build id 26122803, 2026-12-28)
+
+User: mat with button, app and power-off works ("funktioniert jetzt top"). Sensor: nothing changes with a paper slip or a flashlight under the colour sensor, no light under the carriage. Pressing clamp A down by hand toggles RG12 = tool 1 encoder A (the motor is back-driven), not a sensor.
+
+`$IO` (1.1.1, idle): `TRISA=C6FF TRISB=F3BF TRISC=F01E TRISD=FFD8 TRISE=03EF TRISF=000D TRISG=F3CF`, `[AD:765,553,556,1007,641,0,1022,656,1004,639,-1,-1,-1,-1,15,600,-1,-1,-1,-1,1019,1,196,307,1020,1020,16,193]`.
+- Every implemented pin driven as output belongs to a motor (RB6, RD0-2, RD5, RF1, RF8, RF12) or a button LED (RB10, RB11, RE4, RF4, RF5, RF13). So the firmware drives nothing that could power or light the sensor; whatever the Cricut firmware switched for it is an input (floating) here.
+- Channel-to-pin map from the device pack (`edc/PIC32MX470F512L.PIC`): AN0-15 = RB0-15, AN16-19 = RG6-9, AN20 = RE2, AN21 = RE4, AN22 = RE5, AN23 = RE6, AN24-26 = RD1-3, AN27 = RE7.
+- Several inputs read 550-650 (RB1, RB2, RB4, RB7, RB9, RB15): floating or high-impedance, possibly showing the previous channel's charge with 15 TAD sampling. RE5/RE6/RE7 read 196/307/193 (0.63/0.99/0.62 V), candidates for real analog signals.
+- v1.1.2: two conversions per channel at 31 TAD, the second counts; inputs on digital or output pins are skipped (1.1.1 sampled RE4 = blue LED and the motor outputs). Hex sha256 `1e0dd1149fe514f3c8b0f09bcb2498b7a410cb74d36cbd3ea8c8494e3dbe2091`, `releases/v1.1.2_build-id-26122803_flash-me.uf2` (605 blocks, sha256 `7ae07d8f45abbe2ffbdb4686873035c47436fbc327f014faf579ebe634bb72eb`). No interrupt code touched, 49 vector symbols.
+- Next for the sensor: measure the voltages on the three wires of the sensor cable (machine on, idle) and match them with the `$IO` values; then decide which input pin may be switched to power the sensor. No unknown pin is driven blind.

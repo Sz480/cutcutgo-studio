@@ -134,7 +134,7 @@ void system_execute_startup(char *line)
  * as they are. The ADC (not used anywhere else in this firmware) is switched
  * on for the readings and off again; polled, no interrupts. Inputs whose pin
  * the firmware uses as digital (ANSEL cleared: buttons, motor pins) are not
- * sampled and print -1.
+ * sampled and print -1 (1.1.2: also pins used as outputs).
  * ------------------------------------------------------------------------- */
 #define SYSTEM_IO_ADC_CHANNELS 28
 
@@ -156,13 +156,30 @@ static void system_print_port(char name, uint32_t ansel, uint32_t tris, uint32_t
   printPgmString("]\r\n");
 }
 
-/* Pin of ANx known to be used as digital by this firmware? AN0..AN15 are
- * RB0..RB15, AN16..AN19 are RG6..RG9 (PIC32MX470F512L). */
+/* Pin of each analog input ANx on the PIC32MX470F512L (from the device pack,
+ * edc/PIC32MX470F512L.PIC): AN0..15 = RB0..15, AN16..19 = RG6..9, AN20 = RE2,
+ * AN21 = RE4, AN22..23 = RE5..6, AN24..26 = RD1..3, AN27 = RE7. */
+static volatile uint32_t * const system_adc_ansel[SYSTEM_IO_ADC_CHANNELS] = {
+  &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB,
+  &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB,
+  &ANSELG, &ANSELG, &ANSELG, &ANSELG,
+  &ANSELE, &ANSELE, &ANSELE, &ANSELE, &ANSELD, &ANSELD, &ANSELD, &ANSELE };
+static volatile uint32_t * const system_adc_tris[SYSTEM_IO_ADC_CHANNELS] = {
+  &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB,
+  &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB,
+  &TRISG, &TRISG, &TRISG, &TRISG,
+  &TRISE, &TRISE, &TRISE, &TRISE, &TRISD, &TRISD, &TRISD, &TRISE };
+static const uint8_t system_adc_bit[SYSTEM_IO_ADC_CHANNELS] = {
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  6, 7, 8, 9,
+  2, 4, 5, 6, 1, 2, 3, 7 };
+
+/* Not sampled (1.1.2): pins the firmware uses as digital (ANSEL cleared:
+ * buttons, encoders, LED) or as output (motor drivers, LEDs). */
 static bool system_adc_channel_digital(uint8_t ch)
 {
-  if (ch < 16u) { return ((ANSELB & (1u << ch)) == 0u); }
-  if (ch < 20u) { return ((ANSELG & (1u << (6u + (ch - 16u)))) == 0u); }
-  return false;
+  uint32_t m = 1u << system_adc_bit[ch];
+  return ((*system_adc_ansel[ch] & m) == 0u) || ((*system_adc_tris[ch] & m) == 0u);
 }
 
 static int32_t system_adc_read(uint8_t ch)
@@ -175,6 +192,15 @@ static int32_t system_adc_read(uint8_t ch)
     if (++guard > 200000u) { return -2; }  /* never hang the main loop */
   }
   return (int32_t)(ADC1BUF0 & 0x3FFu);
+}
+
+/* Two conversions, the second one counts (1.1.2): the first charges the
+ * sample capacitor away from the previous channel, so a high-impedance
+ * source does not show the value of its neighbour. */
+static int32_t system_adc_read2(uint8_t ch)
+{
+  int32_t v = system_adc_read(ch);
+  return (v < 0) ? v : system_adc_read(ch);
 }
 
 static void system_report_io(void)
@@ -197,7 +223,7 @@ static void system_report_io(void)
   for (settle = 0; settle < 200u; settle++) { }
   AD1CON1 = 0;                                     /* off while configuring */
   AD1CON2 = 0;                                     /* AVDD/AVSS, no scan, 1 result */
-  AD1CON3 = _AD1CON3_ADRC_MASK | (15u << _AD1CON3_SAMC_POSITION); /* internal RC clock, 15 TAD sampling */
+  AD1CON3 = _AD1CON3_ADRC_MASK | (31u << _AD1CON3_SAMC_POSITION); /* internal RC clock, 31 TAD sampling (max) */
   AD1CON1 = (7u << _AD1CON1_SSRC_POSITION);        /* auto-convert, integer result */
   AD1CON1SET = _AD1CON1_ON_MASK;
   for (settle = 0; settle < 2000u; settle++) { }   /* ADC warm-up */
@@ -205,7 +231,7 @@ static void system_report_io(void)
   printPgmString("[AD:");
   for (ch = 0; ch < SYSTEM_IO_ADC_CHANNELS; ch++) {
     if (ch) { serial_write(','); }
-    printInteger(system_adc_channel_digital(ch) ? -1L : (long)system_adc_read(ch));
+    printInteger(system_adc_channel_digital(ch) ? -1L : (long)system_adc_read2(ch));
   }
   printPgmString("]\r\n");
 

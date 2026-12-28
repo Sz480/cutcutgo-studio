@@ -2,7 +2,14 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
-## v1.1.1 (build id `26122802`, 2026-12-28) - to be confirmed on the machine
+## v1.1.2 (build id `26122803`, 2026-12-28) - to be confirmed on the machine
+
+File: `releases/v1.1.2_build-id-26122803_flash-me.uf2` (605 blocks, UF2 sha256 `7ae07d8f45abbe2f...`, hex sha256 `1e0dd1149fe514f3...`). Only `$IO` changed:
+
+- Each analog input is converted twice with the longest sampling time (31 TAD); the second value is printed, so a high-impedance input no longer shows the charge left from the previous channel.
+- Not sampled (-1): every input whose pin the firmware uses as digital or as output, from the full channel-to-pin map (AN20 = RE2, AN21 = RE4, AN22..23 = RE5..6, AN24..26 = RD1..3, AN27 = RE7). 1.1.1 sampled AN21 (blue power LED) and the motor outputs.
+
+## v1.1.1 (build id `26122802`, 2026-12-28) - tested: power-off eject works, analog values read
 
 File: `releases/v1.1.1_build-id-26122802_flash-me.uf2` (604 blocks, UF2 sha256 `21dd04eba3fdf9ed...`, hex sha256 `06e21922dc85b555...`). Fixes two faults found in the 1.1.0 test:
 
