@@ -72,7 +72,7 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
 
 // ── advanced settings ────────────────────────────────────────────────────────
 
-const ADVANCED_KEYS = ['pressure', 'lift', 'multipass', 'strategy', 'sw_clipping'] as const
+const ADVANCED_KEYS = ['pressure', 'lift', 'x_offset', 'y_offset', 'multipass', 'strategy', 'sw_clipping'] as const
 type AdvancedKey = typeof ADVANCED_KEYS[number]
 
 function advancedDefaults(): Pick<CutSettings, AdvancedKey> {
@@ -171,6 +171,16 @@ function Advanced({ settings, set, onReset }: {
             </InfoField>
           </InfoSection>
 
+          <InfoSection title="Versatz"
+            info="Verschiebt den ganzen Job auf der Matte, ohne das Design zu ändern. Zum Ausgleichen, wenn Zeichnung oder Schnitt immer gleich verschoben neben der Stelle auf dem Bildschirm landen. Gilt für diese Maschine, nicht fürs Projekt.">
+            <div className="flex gap-2">
+              <OffsetField label="X (nach rechts)" about="Versatz X" value={settings.x_offset} onChange={v => set('x_offset', v)}
+                info="Positiv = weiter nach rechts, negativ = nach links – so, wie die Matte auf dem Bildschirm liegt." />
+              <OffsetField label="Y (nach unten)" about="Versatz Y" value={settings.y_offset} onChange={v => set('y_offset', v)}
+                info="Positiv = weiter nach unten, negativ = nach oben – jeweils so, wie die Matte auf dem Bildschirm liegt." />
+            </div>
+          </InfoSection>
+
           <InfoSection title="Ablauf" info="Wie oft und in welcher Reihenfolge die Linien gefahren werden.">
             <InfoField about="Durchgänge" label="Durchgänge"
               info="Jede Linie wird so oft gefahren. Mehr als 1 nur für dickes Material, das in einem Schnitt nicht durchgeht.">
@@ -209,5 +219,28 @@ function Advanced({ settings, set, onReset }: {
         </div>
       )}
     </section>
+  )
+}
+
+/** Offset in mm, taken on blur or Enter; limited to plus/minus 20 mm. */
+function OffsetField({ label, about, info, value, onChange }: {
+  label: string; about: string; info: string; value: number; onChange: (v: number) => void
+}) {
+  const commit = (raw: string) => {
+    const v = Number(raw.replace(',', '.'))
+    if (Number.isFinite(v)) onChange(Math.max(-20, Math.min(20, Math.round(v * 100) / 100)))
+  }
+  return (
+    <div className="flex-1 min-w-0">
+      <InfoField label={label} about={about} info={info}>
+        <div className="flex items-center gap-1">
+          <input key={value} type="number" step={0.1} defaultValue={value} aria-label={about}
+            onBlur={e => commit(e.currentTarget.value)}
+            onKeyDown={e => { if (e.key === 'Enter') commit(e.currentTarget.value) }}
+            className={`${inputCls} w-full`} />
+          <span className="text-xs text-neutral-500">mm</span>
+        </div>
+      </InfoField>
+    </div>
   )
 }

@@ -13,7 +13,8 @@ interface Props {
   device: DeviceStatus
   deviceLoading: boolean
   deviceError: string | null
-  onOpenFile: () => void
+  onNew: () => void
+  onOpenProject: () => void
   onPreview: () => void
   onSend: () => void
   onCancel: () => void
@@ -21,7 +22,15 @@ interface Props {
   onDisconnect: () => void
   mode: 'design' | 'service'
   onModeChange: (m: 'design' | 'service') => void
+  /** The Design | Service switch is only shown when the service area is switched on. */
+  serviceEnabled: boolean
 }
+
+const fileBtn = `${btnCls} flex items-center gap-1.5 bg-transparent hover:bg-neutral-800 text-neutral-200`
+const FileIcon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+)
 
 const STATE_TEXT: Record<string, string> = {
   ready: 'Bereit',
@@ -43,7 +52,7 @@ const STATE_DOT: Record<string, string> = {
 
 export function TopBar({
   fileName, dirty, onSave, jobState, hasDesign, tool, device, deviceLoading, deviceError,
-  onOpenFile, onPreview, onSend, onCancel, onConnect, onDisconnect, mode, onModeChange,
+  onNew, onOpenProject, onPreview, onSend, onCancel, onConnect, onDisconnect, mode, onModeChange, serviceEnabled,
 }: Props) {
   const busy = jobState === 'previewing' || jobState === 'sending'
   const action = tool === 'pen' ? 'Zeichnen' : 'Schneiden'
@@ -51,20 +60,25 @@ export function TopBar({
   return (
     <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
       <span className="font-semibold tracking-tight">CutCutGo Studio</span>
-      <div className="w-44">
-        <Segmented value={mode} onChange={onModeChange}
-          options={[{ value: 'design', label: 'Design' }, { value: 'service', label: 'Service', title: 'Manueller Modus (Strg+Umschalt+T)' }]} />
-      </div>
-      <span className="text-neutral-500 text-sm truncate max-w-[16rem]" title={fileName ?? undefined}>
-        {fileName ?? 'Neues Projekt'}{dirty && <span className="text-amber-400" title="Ungespeicherte Änderungen"> •</span>}
-      </span>
+      <div className="w-px h-6 bg-neutral-800" />
 
-      <button onClick={onOpenFile} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`} title="SVG oder Bild hinzufügen (Strg+I)">
-        Importieren…
-      </button>
-      <button onClick={onSave} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`} title="Projekt speichern (Strg+S)">
-        Speichern
-      </button>
+      {/* Project: name and the file actions that belong to it */}
+      <div className="flex items-center gap-1" role="group" aria-label="Projekt">
+        <span className="text-sm truncate max-w-[14rem] px-1" title={fileName ?? undefined}>
+          <span className="text-neutral-500">Projekt: </span>
+          {fileName ?? 'Unbenannt'}
+          {dirty && <span className="text-amber-400" title="Ungespeicherte Änderungen"> •</span>}
+        </span>
+        <button onClick={onNew} className={fileBtn} title="Neues, leeres Projekt (Strg+N)">
+          <FileIcon d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6" />Neu
+        </button>
+        <button onClick={onOpenProject} className={fileBtn} title="Gespeichertes Projekt (.ccgproj) öffnen (Strg+O)">
+          <FileIcon d="M3 7h6l2 2h10v10H3z" />Öffnen
+        </button>
+        <button onClick={onSave} className={fileBtn} title="Projekt speichern (Strg+S), Speichern unter: Strg+Umschalt+S">
+          <FileIcon d="M5 3h11l3 3v15H5zM8 3v5h8V3M8 21v-7h8v7" />Speichern
+        </button>
+      </div>
 
       <div className="flex-1" />
 
@@ -96,6 +110,13 @@ export function TopBar({
       )}
 
       <div className="w-px h-6 bg-neutral-800" />
+
+      {serviceEnabled && (
+        <div className="w-40">
+          <Segmented value={mode} onChange={onModeChange}
+            options={[{ value: 'design', label: 'Design' }, { value: 'service', label: 'Service', title: 'Manuelle Bedienung und Regelung' }]} />
+        </div>
+      )}
 
       <MachineBadge
         device={device}

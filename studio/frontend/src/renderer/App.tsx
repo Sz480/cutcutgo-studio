@@ -30,6 +30,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'machine', label: 'Maschine' },
 ]
 const PX_PER_MM_100 = 96 / 25.4
+const SERVICE_KEY = 'cutcutgo.serviceEnabled.v1'
 
 /** Name of a text object: its first line, shortened. */
 function textName(text: string): string {
@@ -65,11 +66,22 @@ export default function App() {
   modeRef.current = mode
   const machineState = useTeachPanel(deviceStatus.connected)
 
-  useEffect(() => {
-    return window.electron.ipcRenderer.on('teach-panel:toggle', () => {
-      setMode(m => (m === 'service' ? 'design' : 'service'))
-    })
+  // The service area is optional: switched on in Extras (or the Maschine tab), remembered.
+  const [serviceEnabled, setServiceEnabledState] = useState(() => {
+    try { return localStorage.getItem(SERVICE_KEY) === '1' } catch { return false }
+  })
+  const setServiceEnabled = useCallback((on: boolean) => {
+    setServiceEnabledState(on)
+    try { localStorage.setItem(SERVICE_KEY, on ? '1' : '0') } catch { /* ignore */ }
+    setMode(on ? 'service' : 'design')
   }, [])
+  useEffect(() => {
+    // keep the menu checkbox in step
+    window.electron.ipcRenderer.send('service:state', serviceEnabled)
+  }, [serviceEnabled])
+  useEffect(() => {
+    return window.electron.ipcRenderer.on('service:set', (_e: unknown, on: boolean) => setServiceEnabled(!!on))
+  }, [setServiceEnabled])
 
   useEffect(() => {
     api.listMedia().then(setMediaPresets).catch(() => {})
@@ -162,11 +174,11 @@ export default function App() {
     importHook.reset()
   }, [importHook.reset])
 
-  // The job: all visible objects at their mat position. Positions are absolute,
-  // so the old global offsets are always 0.
+  // The job: all visible objects at their mat position. The offsets (advanced
+  // settings) only correct the machine, e.g. when drawings come out shifted.
   const job = useCallback(() => ({
     paths: jobPaths(doc.objects),
-    settings: { ...settings, x_offset: 0, y_offset: 0 },
+    settings,
   }), [doc.objects, settings])
 
   const handlePreview = useCallback(() => { preview(job()) }, [job, preview])
@@ -289,7 +301,8 @@ export default function App() {
       const p = parseProject(res.content ?? '')
       dispatch({ type: 'load', objects: p.objects })
       setSavedObjects(p.objects)
-      setSettings(s => ({ ...s, ...p.settings, x_offset: 0, y_offset: 0 }))
+      // the offset belongs to this machine, not to the project
+      setSettings(s => ({ ...s, ...p.settings, x_offset: s.x_offset, y_offset: s.y_offset }))
       setProject({ path: res.path ?? null, name: res.name ?? null })
       setFileName(null)
       setTab('design')
@@ -341,7 +354,8 @@ export default function App() {
     [doc.objects, doc.selected],
   )
   const hasDesign = !!visibleBox
-  const titleName = project.name?.replace(/\.ccgproj$/i, '') ?? (doc.objects.length > 1 ? `${doc.objects.length} Objekte` : fileName)
+  // name of the saved project; "Unbenannt" (in the top bar) until it is saved once
+  const titleName = project.name?.replace(/\.ccgproj$/i, '') ?? null
 
   return (
     <div className="flex flex-col h-screen bg-neutral-950 text-neutral-100">
@@ -355,7 +369,8 @@ export default function App() {
         device={deviceStatus}
         deviceLoading={deviceLoading}
         deviceError={deviceError}
-        onOpenFile={handleOpenFile}
+        onNew={newProject}
+        onOpenProject={openProject}
         onPreview={handlePreview}
         onSend={handleSend}
         onCancel={cancel}
@@ -363,6 +378,7 @@ export default function App() {
         onDisconnect={disconnect}
         mode={mode}
         onModeChange={setMode}
+        serviceEnabled={serviceEnabled}
       />
 
       {(svgWarning || jobError) && (
@@ -444,6 +460,14 @@ export default function App() {
                   jobBusy={jobState === 'sending'}
                   jobState={jobState}
                 />
+                <label className="flex items-start gap-2 text-sm border-t border-neutral-800 pt-3">
+                  <input type="checkbox" className="accent-blue-500 mt-0.5" checked={serviceEnabled}
+                    onChange={e => setServiceEnabled(e.target.checked)} />
+                  <span>
+                    Service-Bereich anzeigen
+                    <span className="block text-xs text-neutral-500">Handbedienung, Terminal und Regelung. Oben erscheint dann der Umschalter Design | Service.</span>
+                  </span>
+                </label>
               </div>
             )}
           </div>

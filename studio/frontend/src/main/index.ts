@@ -153,7 +153,7 @@ app.whenReady().then(async () => {
           { label: 'Speichern', accelerator: 'CmdOrCtrl+S', click: send('save') },
           { label: 'Speichern unter…', accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
           { type: 'separator' },
-          { label: 'SVG/Bild importieren…', accelerator: 'CmdOrCtrl+I', click: send('import') },
+          { label: 'Bild/SVG einfügen…', accelerator: 'CmdOrCtrl+I', click: send('import') },
           { type: 'separator' },
           { role: 'quit', label: 'Beenden' },
         ],
@@ -178,14 +178,22 @@ app.whenReady().then(async () => {
         label: 'Extras',
         submenu: [
           {
-            label: 'Service-Bereich (manueller Modus)',
+            id: 'service',
+            label: 'Service-Bereich anzeigen',
+            type: 'checkbox',
             accelerator: 'CmdOrCtrl+Shift+T',
-            click: () => mainWindow?.webContents.send('teach-panel:toggle'),
+            click: item => mainWindow?.webContents.send('service:set', item.checked),
           },
         ],
       },
     ])
   )
+
+  // the renderer remembers whether the service area is on; mirror it in the menu
+  ipcMain.on('service:state', (_e, on: boolean) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById('service')
+    if (item) item.checked = !!on
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
