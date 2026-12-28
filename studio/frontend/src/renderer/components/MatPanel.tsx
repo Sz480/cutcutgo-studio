@@ -82,10 +82,6 @@ export function MatPanel({ deviceConnected, jobBusy, jobState }: Props) {
       </label>
 
       {error && <p className="text-red-400 text-xs">{error}</p>}
-      <p className="text-gray-500 text-xs">
-        Nicht zusätzlich die Taste am Drucker drücken: die Firmware fährt dann
-        eigenmächtig ±50&nbsp;mm.
-      </p>
     </aside>
   )
 }

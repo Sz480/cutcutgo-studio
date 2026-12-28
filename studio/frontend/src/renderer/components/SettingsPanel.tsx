@@ -1,5 +1,6 @@
 import type { CutSettings, MediaPreset } from '../types'
-import { MAT_SIZES, SPEED_MODES } from '../types'
+import { useState, type ReactNode } from 'react'
+import { DEFAULT_SETTINGS, MAT_SIZES, SPEED_MODES } from '../types'
 import { Field, Section, Segmented, inputCls } from './ui'
 
 interface Props {
@@ -54,23 +55,6 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
             {mediaPresets.length === 0 && <option value={1}>Laser Copy Paper</option>}
           </select>
         </Field>
-        <Field label={`Absenkung Z: ${settings.pressure === 0 ? 'Vorgabe' : `${settings.pressure} mm`}`}>
-          <input
-            type="range" min={0} max={18} step={0.5}
-            value={settings.pressure}
-            onChange={e => set('pressure', Number(e.target.value))}
-            className="accent-blue-500"
-          />
-        </Field>
-        <Field label={`Abheben beim Verfahren: ${settings.lift} mm`}>
-          <input
-            type="range" min={1} max={8} step={0.5}
-            value={settings.lift}
-            onChange={e => set('lift', Number(e.target.value))}
-            className="accent-blue-500"
-            title="So weit wird das Werkzeug zwischen zwei Linien angehoben. Zeichnet der Stift beim Verfahren Striche, höher stellen."
-          />
-        </Field>
       </Section>
 
       <Section title="Geschwindigkeit">
@@ -81,37 +65,104 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
         />
       </Section>
 
-      <Section title="Ablauf">
-        <Field label="Durchgänge">
-          <input
-            type="number" min={1} max={8}
-            value={settings.multipass}
-            onChange={e => set('multipass', Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
-            className={`${inputCls} w-20`}
-          />
-        </Field>
-        <Field label="Reihenfolge">
-          <select
-            className={inputCls}
-            value={settings.strategy}
-            onChange={e => set('strategy', e.target.value as CutSettings['strategy'])}
-          >
-            <option value="mintravel">Kürzeste Leerfahrt</option>
-            <option value="mintravelfull">Kürzeste Leerfahrt (gründlich)</option>
-            <option value="matfree">Ohne Matte</option>
-            <option value="zorder">Wie gezeichnet</option>
-          </select>
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={settings.sw_clipping}
-            onChange={e => set('sw_clipping', e.target.checked)}
-            className="accent-blue-500"
-          />
-          Auf Mattengröße beschneiden
-        </label>
-      </Section>
+      <Advanced settings={settings} set={set} onReset={() => onChange({ ...settings, ...advancedDefaults() })} />
     </div>
+  )
+}
+
+// ── advanced settings ────────────────────────────────────────────────────────
+
+const ADVANCED_KEYS = ['pressure', 'lift', 'multipass', 'strategy', 'sw_clipping'] as const
+type AdvancedKey = typeof ADVANCED_KEYS[number]
+
+function advancedDefaults(): Pick<CutSettings, AdvancedKey> {
+  const d = {} as Pick<CutSettings, AdvancedKey>
+  for (const k of ADVANCED_KEYS) (d as Record<string, unknown>)[k] = DEFAULT_SETTINGS[k]
+  return d
+}
+
+const OPEN_KEY = 'cutcutgo.settingsAdvancedOpen.v1'
+
+/** Hint below a heading: what the setting does, in one or two sentences. */
+const Hint = ({ children }: { children: ReactNode }) => <p className="text-xs text-neutral-400 leading-snug">{children}</p>
+
+function Advanced({ settings, set, onReset }: {
+  settings: CutSettings
+  set: <K extends keyof CutSettings>(key: K, value: CutSettings[K]) => void
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(OPEN_KEY) === '1' } catch { return false } })
+  const toggle = () => setOpen(o => {
+    try { localStorage.setItem(OPEN_KEY, o ? '0' : '1') } catch { /* ignore */ }
+    return !o
+  })
+  const changed = ADVANCED_KEYS.filter(k => settings[k] !== DEFAULT_SETTINGS[k]).length
+
+  return (
+    <section className="flex flex-col gap-3 border-t border-neutral-800 pt-3">
+      <button onClick={toggle} aria-expanded={open} className="flex items-center gap-2 text-left group">
+        <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
+          <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="text-sm font-semibold text-neutral-100 group-hover:text-white">Erweiterte Einstellungen</span>
+        {changed > 0 && (
+          <span className="ml-auto text-[11px] px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300" title="Von der Vorgabe abweichende Werte">
+            {changed} geändert
+          </span>
+        )}
+      </button>
+      {!open && (
+        <Hint>Nur nötig, wenn das Ergebnis nicht passt: Werkzeughöhe und Ablauf des Jobs.</Hint>
+      )}
+      {open && (
+        <div className="flex flex-col gap-5 pl-1">
+          <Section title="Werkzeughöhe">
+            <Hint>Wie tief das Werkzeug beim Zeichnen oder Schneiden steht und wie weit es zwischen zwei Linien angehoben wird.</Hint>
+            <Field label={`Absenkung: ${settings.pressure === 0 ? 'Vorgabe des Materials' : `${settings.pressure} mm`}`}>
+              <input type="range" min={0} max={18} step={0.5} value={settings.pressure}
+                onChange={e => set('pressure', Number(e.target.value))} className="accent-blue-500" />
+            </Field>
+            <Hint>Höher = Werkzeug weiter unten, mehr Druck. 0 nimmt den Wert der Materialvorgabe. Stift zu blass oder Schnitt nicht durch → erhöhen.</Hint>
+            <Field label={`Abheben beim Verfahren: ${settings.lift} mm`}>
+              <input type="range" min={1} max={8} step={0.5} value={settings.lift}
+                onChange={e => set('lift', Number(e.target.value))} className="accent-blue-500" />
+            </Field>
+            <Hint>Zeichnet der Stift auf dem Weg zum nächsten Objekt Striche, diesen Wert erhöhen.</Hint>
+          </Section>
+
+          <Section title="Ablauf">
+            <Hint>Wie oft und in welcher Reihenfolge die Linien gefahren werden.</Hint>
+            <Field label="Durchgänge">
+              <input type="number" min={1} max={8} value={settings.multipass}
+                onChange={e => set('multipass', Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
+                className={`${inputCls} w-20`} />
+            </Field>
+            <Hint>Jede Linie wird so oft gefahren. Mehr als 1 nur für dickes Material, das in einem Schnitt nicht durchgeht.</Hint>
+            <Field label="Reihenfolge">
+              <select className={inputCls} value={settings.strategy}
+                onChange={e => set('strategy', e.target.value as CutSettings['strategy'])}>
+                <option value="mintravel">Kürzeste Leerfahrt</option>
+                <option value="mintravelfull">Kürzeste Leerfahrt (gründlich)</option>
+                <option value="matfree">Ohne Matte</option>
+                <option value="zorder">Wie gezeichnet</option>
+              </select>
+            </Field>
+            <Hint>„Kürzeste Leerfahrt“ spart Zeit. „Wie gezeichnet“ hält die Reihenfolge der Objektliste ein.</Hint>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={settings.sw_clipping}
+                onChange={e => set('sw_clipping', e.target.checked)} className="accent-blue-500" />
+              Auf Mattengröße beschneiden
+            </label>
+            <Hint>Teile außerhalb der Matte werden nicht gefahren. Nur zum Testen ausschalten.</Hint>
+          </Section>
+
+          {changed > 0 && (
+            <button onClick={onReset} className="self-start text-xs text-blue-400 hover:text-blue-300">
+              Erweiterte Einstellungen auf Vorgabe zurücksetzen
+            </button>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
