@@ -13,16 +13,34 @@ interface Props {
 const smallBtn = `${btnCls} bg-neutral-700 hover:bg-neutral-600`
 const AXIS_COLOR = { x: '#338ced', y: '#e76624' } as const
 const primaryBtn = `${btnCls} bg-blue-600 hover:bg-blue-500 text-white`
+// Jog pad key: no text padding, icon centred by flexbox (emoji glyphs carry extra line height).
+const padBtn = 'w-11 h-11 p-0 flex items-center justify-center rounded bg-neutral-700 hover:bg-neutral-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
+const PadIcon = ({ children }: { children: string }) => (
+  <span aria-hidden className="block text-[22px] leading-none select-none">{children}</span>
+)
 
-function Card({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
+function Card({ title, children, right, collapsible, open = true, onToggle }: {
+  title: string; children: ReactNode; right?: ReactNode
+  collapsible?: boolean; open?: boolean; onToggle?: () => void
+}) {
   return (
     <section className="rounded-lg border border-neutral-800 bg-neutral-900 p-4 flex flex-col gap-3 min-w-0">
       <header className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold text-neutral-100">{title}</h2>
+        {collapsible ? (
+          <button onClick={onToggle} aria-expanded={open}
+            className="flex items-center gap-2 text-sm font-semibold text-neutral-100 hover:text-white">
+            <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
+              <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {title}
+          </button>
+        ) : (
+          <h2 className="text-sm font-semibold text-neutral-100">{title}</h2>
+        )}
         <div className="flex-1" />
-        {right}
+        {open && right}
       </header>
-      {children}
+      {open && children}
     </section>
   )
 }
@@ -74,8 +92,8 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
   const off = disabled || busy
   const toolText = position.tool_state === 'up' ? 'oben' : position.tool_state === 'pen' ? 'Stift unten' : 'Messer unten'
   const pad = (label: string, dx: number, dy: number, title: string) => (
-    <button className={`${smallBtn} w-11 h-11 text-xl leading-none`} disabled={off} title={title} aria-label={title}
-      onClick={() => jog(dx * stepMm, dy * stepMm)}>{label}</button>
+    <button className={padBtn} disabled={off} title={title} aria-label={title}
+      onClick={() => jog(dx * stepMm, dy * stepMm)}><PadIcon>{label}</PadIcon></button>
   )
   return (
     <Card title="Maschine" right={<span className="text-xs text-neutral-400 tabular-nums">X {position.x_mm.toFixed(1)} · Y {position.y_mm.toFixed(1)} mm</span>}>
@@ -83,7 +101,7 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
         <div className="grid grid-cols-3 gap-1">
           <span />{pad('🔼', 0, 1, 'Y vor')}<span />
           {pad('◀️', -1, 0, 'X nach links')}
-          <button className={`${smallBtn} w-11 h-11 text-xl leading-none`} disabled={off} onClick={home} title="Referenzfahrt ($H)" aria-label="Home">🏠</button>
+          <button className={padBtn} disabled={off} onClick={home} title="Referenzfahrt ($H)" aria-label="Home"><PadIcon>🏠</PadIcon></button>
           {pad('▶️', 1, 0, 'X nach rechts')}
           <span />{pad('🔽', 0, -1, 'Y zurück')}<span />
         </div>
@@ -112,12 +130,20 @@ const PARAMS: { key: keyof ServoAxisParams; label: string; help: string }[] = [
   { key: 'ki', label: 'ki', help: 'Integralanteil (0 = aus)' },
 ]
 
+const SERVO_OPEN_KEY = 'cutcutgo.serviceServoOpen.v1'
+
 function ServoCard({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<ServoSettings | null>(null)
   const [defaults, setDefaults] = useState<{ x: ServoAxisParams; y: ServoAxisParams } | null>(null)
   const [edit, setEdit] = useState<{ x: ServoAxisParams; y: ServoAxisParams } | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
+  // Collapsed by default; remembered per computer.
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(SERVO_OPEN_KEY) === '1' } catch { return false } })
+  const toggle = () => setOpen(o => {
+    try { localStorage.setItem(SERVO_OPEN_KEY, o ? '0' : '1') } catch { /* ignore */ }
+    return !o
+  })
 
   const apply = (s: ServoSettings | null) => {
     setSettings(s)
@@ -141,7 +167,7 @@ function ServoCard({ disabled }: { disabled: boolean }) {
   const off = disabled || busy
 
   return (
-    <Card title="Regelung (Servo)" right={
+    <Card title="Regelung (Servo)" collapsible open={open} onToggle={toggle} right={
       <button className={`${smallBtn} text-xs`} disabled={off} onClick={() => run(api.getServo)}>Neu lesen</button>
     }>
       {edit && settings ? (
