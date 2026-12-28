@@ -41,3 +41,14 @@ describe('settings storage', () => {
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS)
   })
 })
+
+describe('unit preference', () => {
+  it('defaults to inch and remembers cm', async () => {
+    const { loadUnit, saveUnit } = await import('../src/renderer/settingsStorage')
+    const m = new Map<string, string>()
+    const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
+    expect(loadUnit(st)).toBe('in')
+    saveUnit('cm', st)
+    expect(loadUnit(st)).toBe('cm')
+  })
+})

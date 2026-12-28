@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { bbox, fitView, rulerSteps, ticks, toMm, zoomAt } from '../src/renderer/view/viewport'
+import { bbox, fitView, toMm, zoomAt } from '../src/renderer/view/viewport'
+import { MM_PER_IN, isMultiple, rulerSpec, tickIndices } from '../src/renderer/view/units'
 
 describe('viewport', () => {
   it('fits the whole mat centred', () => {
@@ -25,17 +26,26 @@ describe('viewport', () => {
     expect(zoomAt({ scale: 0.5, ox: 0, oy: 0 }, 0.01, 0, 0).scale).toBe(0.3)
   })
 
-  it('chooses readable ruler steps', () => {
-    expect(rulerSteps(2)).toEqual({ minor: 5, major: 50 })   // whole mat: labels every 5 cm
-    expect(rulerSteps(10)).toEqual({ minor: 1, major: 5 })   // zoomed in
-    const { minor, major } = rulerSteps(0.5)
-    expect(minor * 0.5).toBeGreaterThanOrEqual(6)
-    expect(major * 0.5).toBeGreaterThanOrEqual(50)
+  it('inch rulers: fine fractions when zoomed in, inch labels', () => {
+    const z = rulerSpec('in', 10)          // 10 px/mm: 1/16 in = 15.9 px
+    expect(z.minor).toBeCloseTo(MM_PER_IN / 16)
+    expect(z.major).toBeCloseTo(MM_PER_IN)
+    const whole = rulerSpec('in', 2)       // whole mat
+    expect(whole.minor * 2).toBeGreaterThanOrEqual(5)
+    expect(whole.major).toBeCloseTo(MM_PER_IN)
   })
 
-  it('lists ticks inside a range', () => {
-    expect(ticks(-3, 21, 10)).toEqual([0, 10, 20])
-    expect(ticks(0.5, 2.5, 1)).toEqual([1, 2])
+  it('cm rulers', () => {
+    expect(rulerSpec('cm', 10)).toEqual({ minor: 1, mid: 5, major: 10 })
+    expect(rulerSpec('cm', 1).major).toBe(50)
+  })
+
+  it('tick indices and multiples without float drift', () => {
+    expect(tickIndices(-3, 21, 10)).toEqual([0, 1, 2])
+    const k = tickIndices(0, 304.8, MM_PER_IN / 8)
+    expect(k[k.length - 1]).toBe(96)
+    expect(isMultiple(96 * MM_PER_IN / 8, MM_PER_IN)).toBe(true)
+    expect(isMultiple(95 * MM_PER_IN / 8, MM_PER_IN)).toBe(false)
   })
 
   it('computes bounds', () => {

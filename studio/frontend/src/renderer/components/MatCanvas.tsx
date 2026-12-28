@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PathList } from '../types'
-import { bbox, fitView, rulerSteps, ticks, toMm, zoomAt, type View } from '../view/viewport'
+import { bbox, fitView, toMm, zoomAt, type View } from '../view/viewport'
+import { CUT_WIDTH_MM, MM_PER_IN, isMultiple, rulerSpec, tickIndices, type Unit } from '../view/units'
 
 const RULER = 22 // px
 
@@ -18,6 +19,7 @@ interface Props {
   onZoom?: (pxPerMm: number) => void
   /** Increase to make the canvas fit the whole mat again. */
   fitToken?: number
+  unit: Unit
 }
 
 type Drag =
@@ -27,7 +29,7 @@ type Drag =
 
 export function MatCanvas({
   paths, previewPaths, scale, xOffsetMm, yOffsetMm, matWidthMm, matHeightMm,
-  onOffsetChange, onScaleChange, onCursor, onZoom, fitToken = 0,
+  onOffsetChange, onScaleChange, onCursor, onZoom, fitToken = 0, unit,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })  // real size comes from the ResizeObserver
@@ -136,7 +138,7 @@ export function MatCanvas({
         onPointerLeave={() => onCursor?.(null)}
       >
         <g transform={`translate(${view.ox} ${view.oy}) scale(${s})`}>
-          <MatBackground w={matWidthMm} h={matHeightMm} scale={s} />
+          <MatBackground w={matWidthMm} h={matHeightMm} unit={unit} />
 
           {paths && (
             <g transform={`translate(${xOffsetMm} ${yOffsetMm}) scale(${scale})`}>
@@ -181,68 +183,85 @@ export function MatCanvas({
         )}
       </svg>
 
-      <Rulers view={view} w={plotW} h={plotH} />
+      <Rulers view={view} w={plotW} h={plotH} unit={unit} />
     </div>
   )
 }
 
-function MatBackground({ w, h, scale }: { w: number; h: number; scale: number }) {
-  const minor = scale * 10 >= 8 ? 10 : 50
+function MatBackground({ w, h, unit }: { w: number; h: number; unit: Unit }) {
+  // Grid like the real mat: 1 inch squares (or 1 cm with a stronger line every 5 cm).
+  const step = unit === 'in' ? MM_PER_IN : 10
+  const strong = (mm: number) => (unit === 'in' ? true : isMultiple(mm, 50))
   const lines: JSX.Element[] = []
-  for (let x = minor; x < w; x += minor) {
-    const major = x % 50 === 0
-    lines.push(<line key={`x${x}`} x1={x} y1={0} x2={x} y2={h}
-      stroke={major ? '#94a3b8' : '#cbd5e1'} strokeWidth={major ? 1 : 0.6} vectorEffect="non-scaling-stroke" />)
+  for (let k = 1; k * step < w - 1e-6; k++) {
+    const x = k * step
+    lines.push(<line key={`x${k}`} x1={x} y1={0} x2={x} y2={h}
+      stroke={strong(x) ? '#94a3b8' : '#d6dee8'} strokeWidth={strong(x) ? 0.9 : 0.6} vectorEffect="non-scaling-stroke" />)
   }
-  for (let y = minor; y < h; y += minor) {
-    const major = y % 50 === 0
-    lines.push(<line key={`y${y}`} x1={0} y1={y} x2={w} y2={y}
-      stroke={major ? '#94a3b8' : '#cbd5e1'} strokeWidth={major ? 1 : 0.6} vectorEffect="non-scaling-stroke" />)
+  for (let k = 1; k * step < h - 1e-6; k++) {
+    const y = k * step
+    lines.push(<line key={`y${k}`} x1={0} y1={y} x2={w} y2={y}
+      stroke={strong(y) ? '#94a3b8' : '#d6dee8'} strokeWidth={strong(y) ? 0.9 : 0.6} vectorEffect="non-scaling-stroke" />)
   }
+  const usableW = Math.min(w, CUT_WIDTH_MM)
   return (
     <g pointerEvents="none">
+      <defs>
+        <pattern id="noreach" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="4" stroke="#cbd5e1" strokeWidth="1.2" />
+        </pattern>
+      </defs>
       <rect x={-6} y={-6} width={w + 12} height={h + 12} rx={4} fill="#bfd4ea" />
       <rect x={0} y={0} width={w} height={h} fill="#f8fafc" />
       {lines}
+      {usableW < w && (
+        <g>
+          <rect x={usableW} y={0} width={w - usableW} height={h} fill="url(#noreach)" opacity={0.9} />
+          <line x1={usableW} y1={0} x2={usableW} y2={h} stroke="#f59e0b" strokeWidth={1}
+            strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+          <title>Rechts davon erreicht die Maschine nichts (nutzbar 11,5 in = 292 mm)</title>
+        </g>
+      )}
       <rect x={0} y={0} width={w} height={h} fill="none" stroke="#64748b" strokeWidth={1} vectorEffect="non-scaling-stroke" />
     </g>
   )
 }
 
-function Rulers({ view, w, h }: { view: View; w: number; h: number }) {
-  const { minor, major } = rulerSteps(view.scale)
-  const [x0] = toMm(view, 0, 0)
+function Rulers({ view, w, h, unit }: { view: View; w: number; h: number; unit: Unit }) {
+  const { minor, mid, major } = rulerSpec(unit, view.scale)
+  const unitMm = unit === 'in' ? MM_PER_IN : 10
+  const [x0, y0] = toMm(view, 0, 0)
   const [x1, y1] = toMm(view, w, h)
-  const [, y0] = toMm(view, 0, 0)
-  const label = (mm: number) => (major >= 10 ? `${mm / 10}` : `${mm}`)
-  const unit = major >= 10 ? 'cm' : 'mm'
-  const tickLen = (t: number) => (t % major === 0 ? RULER : t % (minor * 5) === 0 ? 10 : 5)
+  const len = (mm: number) => (isMultiple(mm, major) ? RULER : isMultiple(mm, mid) ? 10 : 5)
+  const label = (mm: number) => `${Math.round(mm / unitMm)}`
   return (
     <svg className="absolute inset-0 pointer-events-none" width={w + RULER} height={h + RULER}>
       <rect x={0} y={0} width={w + RULER} height={RULER} fill="#262626" />
       <rect x={0} y={0} width={RULER} height={h + RULER} fill="#262626" />
-      {ticks(x0, x1, minor).map(t => {
+      {tickIndices(x0, x1, minor).map(k => {
+        const t = k * minor
         const x = RULER + view.ox + t * view.scale
         return (
-          <g key={`rx${t}`}>
-            <line x1={x} y1={RULER - tickLen(t)} x2={x} y2={RULER} stroke="#737373" strokeWidth={1} />
-            {t % major === 0 && <text x={x + 3} y={10} fontSize={10} fill="#a3a3a3">{label(t)}</text>}
+          <g key={`rx${k}`}>
+            <line x1={x} y1={RULER - len(t)} x2={x} y2={RULER} stroke="#737373" strokeWidth={1} />
+            {isMultiple(t, major) && <text x={x + 3} y={10} fontSize={10} fill="#a3a3a3">{label(t)}</text>}
           </g>
         )
       })}
-      {ticks(y0, y1, minor).map(t => {
+      {tickIndices(y0, y1, minor).map(k => {
+        const t = k * minor
         const y = RULER + view.oy + t * view.scale
         return (
-          <g key={`ry${t}`}>
-            <line x1={RULER - tickLen(t)} y1={y} x2={RULER} y2={y} stroke="#737373" strokeWidth={1} />
-            {t % major === 0 && (
+          <g key={`ry${k}`}>
+            <line x1={RULER - len(t)} y1={y} x2={RULER} y2={y} stroke="#737373" strokeWidth={1} />
+            {isMultiple(t, major) && (
               <text x={10} y={y + 3} fontSize={10} fill="#a3a3a3" transform={`rotate(-90 10 ${y + 3})`}>{label(t)}</text>
             )}
           </g>
         )
       })}
       <rect x={0} y={0} width={RULER} height={RULER} fill="#1f1f1f" />
-      <text x={3} y={14} fontSize={9} fill="#737373">{unit}</text>
+      <text x={4} y={14} fontSize={9} fill="#a3a3a3">{unit}</text>
     </svg>
   )
 }

@@ -21,6 +21,24 @@ _TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
     'pen':   (38.0, 44.0),
 }
 
+# Usable width on the paper for both tools: 11.5 inch, as on the original machine
+# (12 inch mat minus 0.25 inch on each side). The pen sits 38 mm left of the blade,
+# so the carriage travels up to 38 + 292.1 = 330.1 mm (GRBL max travel X is 330).
+CUT_WIDTH_MM = 292.1
+
+
+def _clip_box(tool: str, media_width_mm: float, media_height_mm: float,
+              mat_feed_mm: float) -> tuple[float, float]:
+    """Clip limits in machine coordinates (the driver clips after adding the offset).
+
+    The paper area [0, width] x [0, height] of the active tool, shifted by the
+    tool's home offset and by a mat the app pulled in.
+    """
+    home_x, home_y = _TOOL_HOME_OFFSET_MM.get(tool, (0.0, 0.0))
+    width = home_x + min(media_width_mm, CUT_WIDTH_MM)
+    height = home_y - mat_feed_mm + media_height_mm
+    return width, height
+
 
 def _run_cut_job(job: CutJob, dry_run: bool) -> dict:
     optimized = optimize_paths(job.paths, job.settings)
@@ -56,13 +74,19 @@ def _stream_to_device(device, job: CutJob, path_tuples, dry_run: bool,
     )
 
     home_x, home_y = _TOOL_HOME_OFFSET_MM.get(s.tool, (0.0, 0.0))
+    clip_w, clip_h = _clip_box(s.tool, s.media_width_mm, s.media_height_mm, mat_feed_mm)
+    # The driver replaces the media width by hardware['width_mm'] (206 mm, which
+    # cut off everything right of 168 mm with the pen). Use the real width instead.
+    hw = getattr(device, "hardware", None)
+    if isinstance(hw, dict):
+        device.hardware = {**hw, "width_mm": clip_w}
 
     # plot() confirmed parameters from CricutMaker.plot() signature:
     # pathlist, mediawidth, mediaheight, offset, bboxonly, endposition
     bbox = device.plot(
         pathlist=path_tuples,
-        mediawidth=s.media_width_mm,
-        mediaheight=s.media_height_mm,
+        mediawidth=clip_w,
+        mediaheight=clip_h,
         # '$H' makes the mat's current position Y=0, so a mat the app pulled in
         # by mat_feed_mm would shift the job by that much: shift it back.
         offset=(s.x_offset + home_x, s.y_offset + home_y - mat_feed_mm),

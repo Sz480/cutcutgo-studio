@@ -696,3 +696,43 @@ def test_send_raw_logs_device_replies():
     assert any(line.endswith("<  [VER:1.1h.26122701:]") for line in log)
     assert any(line.endswith("<  ok") for line in log)
     assert not any("never read" in line for line in log)
+
+
+# ── clip area = paper area of the active tool ─────────────────────────────────
+
+def _plot_clip(tool, mat_feed_mm=0.0, w=304.8, h=304.8):
+    from studio.backend.models import CutJob
+    job = CutJob(paths=[[[0.0, 0.0], [10.0, 0.0]]],
+                 settings={"tool": tool, "media_width_mm": w, "media_height_mm": h})
+    dev = MagicMock()
+    dev.hardware = {"name": "Cricut_Maker1", "width_mm": 206}
+    job_router._stream_to_device(dev, job, [[(0.0, 0.0), (10.0, 0.0)]], False, mat_feed_mm)
+    kw = dev.plot.call_args.kwargs
+    return dev.hardware["width_mm"], kw["mediawidth"], kw["mediaheight"]
+
+
+def test_pen_can_use_the_full_11_5_inch_width():
+    hw, mw, mh = _plot_clip("pen")
+    assert hw == mw == pytest.approx(38.0 + 292.1)   # was 206: pen stopped at 168 mm
+    assert mh == pytest.approx(44.0 + 304.8)         # whole 12 inch mat height
+
+
+def test_blade_clip_and_mat_feed():
+    hw, mw, mh = _plot_clip("blade", mat_feed_mm=10.0, h=609.6)
+    assert mw == pytest.approx(292.1)
+    assert mh == pytest.approx(44.0 - 10.0 + 609.6)
+
+
+def test_driver_clips_pen_line_at_the_new_width_not_at_206():
+    """Real driver: a pen line from paper x=150 to x=250 is drawn, not cut at 168."""
+    from studio.backend.models import CutJob
+    drv = _bare_driver()
+    drv.hardware = {"name": "Cricut_Maker1", "width_mm": 206}
+    drv.leftaligned = True
+    drv.dev.readline.return_value = b"ok\r\n"
+    sent = []
+    drv.send_receive_command = lambda cmds, *a, **k: sent.extend(cmds)
+    job = CutJob(paths=[[[150.0, 10.0], [250.0, 10.0]]], settings={"tool": "pen"})
+    job_router._stream_to_device(drv, job, [[(150.0, 10.0), (250.0, 10.0)]], False, 0.0)
+    xs = [float(c.split(b"X")[1].split(b"Y")[0]) for c in sent if c.startswith(b"G01X")]
+    assert max(xs) == pytest.approx(288.0)            # 250 + 38 pen offset

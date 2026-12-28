@@ -75,7 +75,7 @@ export function NumberField({
           type="number"
           step={step}
           min={min}
-          defaultValue={Number(value.toFixed(2))}
+          defaultValue={Number(value.toFixed(3))}
           onBlur={e => commit(e.currentTarget.value)}
           onKeyDown={e => { if (e.key === 'Enter') commit(e.currentTarget.value) }}
           className={`${inputCls} w-full`}

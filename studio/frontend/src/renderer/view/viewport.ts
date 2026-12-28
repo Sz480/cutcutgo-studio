@@ -27,24 +27,6 @@ export function toMm(v: View, px: number, py: number): [number, number] {
   return [(px - v.ox) / v.scale, (py - v.oy) / v.scale]
 }
 
-/**
- * Ruler ticks for the visible range [fromMm, toMm]: minor step and labelled major step in mm,
- * chosen so that minor ticks are at least ~6 px and labels at least ~50 px apart.
- */
-export function rulerSteps(scale: number): { minor: number; major: number } {
-  const steps = [1, 5, 10, 50, 100, 500]
-  const minor = steps.find(s => s * scale >= 6) ?? 500
-  const major = steps.find(s => s >= minor * 5 && s * scale >= 50) ?? 500
-  return { minor, major }
-}
-
-export function ticks(fromMm: number, toMm: number, step: number): number[] {
-  const out: number[] = []
-  const start = Math.ceil(fromMm / step) * step
-  for (let t = start; t <= toMm + 1e-9; t += step) out.push(Math.round(t * 1000) / 1000 + 0)  // + 0 turns -0 into 0
-  return out
-}
-
 export function clamp(x: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, x))
 }

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
-import { loadSettings, saveSettings } from './settingsStorage'
+import { loadSettings, saveSettings, loadUnit, saveUnit } from './settingsStorage'
+import { formatLength, type Unit } from './view/units'
 import type { CutSettings, PathList, MediaPreset } from './types'
 import { api } from './api/client'
 import { parseSvgToMmPaths } from './svg/parser'
@@ -39,6 +40,8 @@ export default function App() {
   const [cursorMm, setCursorMm] = useState<[number, number] | null>(null)
   const [zoom, setZoom] = useState(1)
   const [fitToken, setFitToken] = useState(0)
+  const [unit, setUnit] = useState<Unit>(() => loadUnit())
+  useEffect(() => { saveUnit(unit) }, [unit])
 
   const { status: deviceStatus, loading: deviceLoading, error: deviceError, connect, disconnect } = useDevice()
   const { state: jobState, previewPaths, error: jobError, preview, send, cancel, reset } = useJob()
@@ -196,6 +199,7 @@ export default function App() {
           onCursor={setCursorMm}
           onZoom={setZoom}
           fitToken={fitToken}
+          unit={unit}
         />
 
         <aside className="w-72 flex-shrink-0 flex flex-col bg-neutral-900 border-l border-neutral-800">
@@ -225,6 +229,7 @@ export default function App() {
                 matHeightMm={settings.media_height_mm}
                 onOffsetChange={handleOffsetChange}
                 onScaleChange={handleScaleChange}
+                unit={unit}
               />
             )}
             {tab === 'material' && (
@@ -248,16 +253,24 @@ export default function App() {
       </div>
 
       <footer className="flex items-center gap-4 h-7 px-3 text-[11px] text-neutral-500 bg-neutral-900 border-t border-neutral-800">
-        <span className="w-32">{cursorMm ? `X ${cursorMm[0].toFixed(1)}  Y ${cursorMm[1].toFixed(1)} mm` : ''}</span>
+        <span className="w-40">{cursorMm ? `X ${formatLength(cursorMm[0], unit)}  Y ${formatLength(cursorMm[1], unit)}` : ''}</span>
         <span>
           {designBounds
-            ? `Design ${(designBounds.w * scale).toFixed(1)} × ${(designBounds.h * scale).toFixed(1)} mm`
+            ? `Design ${formatLength(designBounds.w * scale, unit)} × ${formatLength(designBounds.h * scale, unit)}`
             : 'Kein Design'}
         </span>
         <span>{settings.tool === 'pen' ? 'Stift' : 'Messer'} · {
           { slow: 'Langsam', normal: 'Normal', fast: 'Schnell' }[settings.speed_mode]
         }</span>
         <span className="flex-1" />
+        <div className="flex rounded overflow-hidden border border-neutral-700" role="radiogroup" aria-label="Einheit">
+          {(['in', 'cm'] as Unit[]).map(u => (
+            <button key={u} role="radio" aria-checked={unit === u} onClick={() => setUnit(u)}
+              className={`px-2 ${unit === u ? 'bg-neutral-700 text-neutral-100' : 'hover:bg-neutral-800'}`}>
+              {u === 'in' ? 'Zoll' : 'cm'}
+            </button>
+          ))}
+        </div>
         <span>Zoom {Math.round(zoom / PX_PER_MM_100 * 100)} %</span>
       </footer>
 

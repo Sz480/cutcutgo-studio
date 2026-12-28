@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from './types'
 import type { CutSettings } from './types'
+import type { Unit } from './view/units'
 
 // Job settings survive an app restart. Stored per browser profile (Electron userData).
 const KEY = 'cutcutgo.settings.v1'
@@ -28,6 +29,25 @@ export function saveSettings(s: CutSettings, storage: Pick<Storage, 'setItem'> |
     storage?.setItem(KEY, JSON.stringify(s))
   } catch {
     // storage full or blocked: settings simply are not remembered
+  }
+}
+
+const UNIT_KEY = 'cutcutgo.unit.v1'
+
+/** Display unit; inch by default, like the mats. */
+export function loadUnit(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Unit {
+  try {
+    return storage?.getItem(UNIT_KEY) === 'cm' ? 'cm' : 'in'
+  } catch {
+    return 'in'
+  }
+}
+
+export function saveUnit(u: Unit, storage: Pick<Storage, 'setItem'> | null = safeStorage()): void {
+  try {
+    storage?.setItem(UNIT_KEY, u)
+  } catch {
+    // not remembered
   }
 }
 
