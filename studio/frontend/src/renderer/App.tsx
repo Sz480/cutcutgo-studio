@@ -17,7 +17,7 @@ import { DesignPanel } from './components/DesignPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { MatPanel } from './components/MatPanel'
 import { ImportPanel } from './components/ImportPanel'
-import { TeachPanel } from './components/TeachPanel'
+import { ServiceView } from './components/ServiceView'
 import { useTeachPanel } from './hooks/useTeachPanel'
 
 type Tab = 'design' | 'material' | 'machine'
@@ -50,12 +50,15 @@ export default function App() {
   const { status: deviceStatus, loading: deviceLoading, error: deviceError, connect, disconnect } = useDevice()
   const { state: jobState, previewPaths, error: jobError, preview, send, cancel, reset } = useJob()
   const importHook = useImport()
-  const [showTeachPanel, setShowTeachPanel] = useState(false)
-  const teachPanelState = useTeachPanel(deviceStatus.connected)
+  // 'service' = manual mode: machine control, servo settings and analysis.
+  const [mode, setMode] = useState<'design' | 'service'>('design')
+  const modeRef = useRef(mode)
+  modeRef.current = mode
+  const machineState = useTeachPanel(deviceStatus.connected)
 
   useEffect(() => {
     return window.electron.ipcRenderer.on('teach-panel:toggle', () => {
-      setShowTeachPanel(s => !s)
+      setMode(m => (m === 'service' ? 'design' : 'service'))
     })
   }, [])
 
@@ -172,6 +175,7 @@ export default function App() {
     const onShortcut = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
+      if (modeRef.current !== 'design') return
       const ctrl = e.ctrlKey || e.metaKey
       const st = docRef.current
       // Ctrl+Z/Y/A/D come through the application menu (see the 'menu' listener).
@@ -262,6 +266,7 @@ export default function App() {
         document.execCommand(action === 'select-all' ? 'selectAll' : action)
         return
       }
+      if (modeRef.current !== 'design' && ['undo', 'redo', 'select-all', 'duplicate'].includes(action)) return
       menuActions.current[action]?.()
     })
   }, [])
@@ -295,6 +300,8 @@ export default function App() {
         onCancel={cancel}
         onConnect={connect}
         onDisconnect={disconnect}
+        mode={mode}
+        onModeChange={setMode}
       />
 
       {(svgWarning || jobError) && (
@@ -308,7 +315,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex flex-1 min-h-0">
+      {mode === 'service' && (
+        <ServiceView device={deviceStatus} jobBusy={jobState === 'sending'} jobState={jobState} machine={machineState} />
+      )}
+
+      <div className={`flex flex-1 min-h-0 ${mode === 'design' ? '' : 'hidden'}`}>
         <ToolRail onOpenFile={handleOpenFile} onFit={() => setFitToken(t => t + 1)} />
 
         <MatCanvas
@@ -373,7 +384,7 @@ export default function App() {
         </aside>
       </div>
 
-      <footer className="flex items-center gap-4 h-7 px-3 text-[11px] text-neutral-500 bg-neutral-900 border-t border-neutral-800">
+      <footer className={`${mode === 'design' ? 'flex' : 'hidden'} items-center gap-4 h-7 px-3 text-[11px] text-neutral-500 bg-neutral-900 border-t border-neutral-800`}>
         <span className="w-40">{cursorMm ? `X ${formatLength(cursorMm[0], unit)}  Y ${formatLength(cursorMm[1], unit)}` : ''}</span>
         <span>
           {selectionBox
@@ -410,14 +421,6 @@ export default function App() {
         />
       )}
 
-      {showTeachPanel && (
-        <TeachPanel
-          state={teachPanelState}
-          deviceConnected={deviceStatus.connected}
-          jobBusy={jobState === 'previewing' || jobState === 'sending'}
-          onClose={() => setShowTeachPanel(false)}
-        />
-      )}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import type { DeviceStatus } from '../types'
-import { btnCls } from './ui'
+import { Segmented, btnCls } from './ui'
 
 type JobState = 'idle' | 'previewing' | 'sending' | 'done' | 'error'
 
@@ -19,6 +19,8 @@ interface Props {
   onCancel: () => void
   onConnect: () => void
   onDisconnect: () => void
+  mode: 'design' | 'service'
+  onModeChange: (m: 'design' | 'service') => void
 }
 
 const STATE_TEXT: Record<string, string> = {
@@ -41,7 +43,7 @@ const STATE_DOT: Record<string, string> = {
 
 export function TopBar({
   fileName, dirty, onSave, jobState, hasDesign, tool, device, deviceLoading, deviceError,
-  onOpenFile, onPreview, onSend, onCancel, onConnect, onDisconnect,
+  onOpenFile, onPreview, onSend, onCancel, onConnect, onDisconnect, mode, onModeChange,
 }: Props) {
   const busy = jobState === 'previewing' || jobState === 'sending'
   const action = tool === 'pen' ? 'Zeichnen' : 'Schneiden'
@@ -49,6 +51,10 @@ export function TopBar({
   return (
     <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
       <span className="font-semibold tracking-tight">CutCutGo Studio</span>
+      <div className="w-44">
+        <Segmented value={mode} onChange={onModeChange}
+          options={[{ value: 'design', label: 'Design' }, { value: 'service', label: 'Service', title: 'Manueller Modus (Strg+Umschalt+T)' }]} />
+      </div>
       <span className="text-neutral-500 text-sm truncate max-w-[16rem]" title={fileName ?? undefined}>
         {fileName ?? 'Neues Projekt'}{dirty && <span className="text-amber-400" title="Ungespeicherte Änderungen"> •</span>}
       </span>

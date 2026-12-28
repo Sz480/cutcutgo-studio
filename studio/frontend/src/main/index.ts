@@ -175,7 +175,7 @@ app.whenReady().then(async () => {
         label: 'Extras',
         submenu: [
           {
-            label: 'Manual Mode',
+            label: 'Service-Bereich (manueller Modus)',
             accelerator: 'CmdOrCtrl+Shift+T',
             click: () => mainWindow?.webContents.send('teach-panel:toggle'),
           },

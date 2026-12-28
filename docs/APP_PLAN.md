@@ -58,6 +58,8 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 - **Job analysis:** `$VT=1` before a job, `$VT=0` after: following error per 50 ms (mean and max, X and Y) as a chart; `$POS` before/after: encoder error counters (`Xerr`/`Yerr`) with a warning threshold.
 - **Log viewer:** the session transcript with filter (sent, received, `[...]` lines).
 
+**Status 2a (2026-12-28):** done except the log viewer filter. Backend `/api/service/*` (servo, defaults, mode, test-move, counters, joblog), terminal blocklist in the backend. Frontend: Design | Service switch in the top bar (also Extras menu, Ctrl+Shift+T), `ServiceView` with machine card, encoder counters, terminal, servo table, test move with three charts per run (position Soll/Ist, following error, drive) and job analysis (mean/max per 50 ms). The old floating teach panel is gone. Checked with a mocked machine in a screenshot; waiting for the test on the real machine.
+
 ## Phase 3: design features
 
 - Text for pens with single-line fonts (Hershey); outline fonts for cutting.
