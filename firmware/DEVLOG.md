@@ -423,3 +423,7 @@ Cleanup of Build 24 into the first release, see `firmware/RELEASE_NOTES.md`.
 - Interrupt code untouched (only `grbl.h`, `stepper.c`, `system.c`, `motor.c`, `motor.h` changed); checked in the disassembly: CN and Timer1 handlers IPL 1 as in Build 24.
 - Releases folder cleaned: only `0_official-1.0_ROLLBACK`, `24_encoder-read-fix` (last tested) and `v1.0_build-id-26122724` remain; older files stay in git history.
 - To confirm on the machine before tagging: buttons, homing, USB; `$I` shows 26122724; `$VG`; `circle-test.svg` and `pen-test-mixed.svg` with `$POS` before/after.
+
+## v1.0 confirmed on the machine (2026-12-28)
+
+Data `firmware/analysis/v1.0_acceptance_log.txt`. Buttons, homing, USB fine; `$I` = `[VER:1.1h.26122724:]`; `$VG` = `[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.00,VM=1]`; `circle-test.svg` and `pen-test-mixed.svg` drawn, user: everything fits. `$POS` after both jobs: `Xerr=1 Yerr=5`. Tagged `firmware-v1.0`.
