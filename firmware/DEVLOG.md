@@ -392,3 +392,10 @@ Second cause of lost edges, independent of priority (found in the vitro-servo re
 - Checked in the disassembly before release: CN handler prologue sets IPL 1 (`ori k1,k1,0x400`), `EVIC_Initialize` writes `0x400` to IPC8SET (priority 1), flag clears are single stores to IFS1CLR (`0x40000`, `0x2A000`), PORTG read at `0xBF886620`, CNENG at `0xBF886680`.
 - File `firmware/releases/24_encoder-read-fix_build-id-26122723_flash-me.uf2`, hex sha256 `37cfbbbc6e23...`.
 - Test: buttons, homing, USB first; then `$POS`, `$H`, `circle-test.svg` (servo, `$VF=1.4`), `$POS`, photo. Expected: Yerr near 0, circle touches the square at 6 o'clock. If Yerr is still large: next step is the encoder priority, done properly (one place, matching declaration).
+
+## Build 24 measured: offset fixed (2026-12-28)
+
+Data `firmware/analysis/build24_log.txt`, photo `Build24.JPEG`. Buttons, homing and USB work. `circle-test.svg` with the servo (`$VF=1.4`): **the big circle touches the square on all four sides, no overhang at 6 o'clock** (user: "perfect"). `$POS` after the job: `Xerr=0 Yerr=4` (Build 22: `Xerr=30 Yerr=722` for the same job).
+
+- Root cause of the 0.3-0.4 mm offset confirmed: the encoder ISR's per-motor `CNSTATG` test / `PORTG` read dropped Y edges when X and Y changed in the same interrupt. The remaining 4 invalid Y transitions per job are probably edges that arrive while the ISR is blocked by the servo tick (same priority); small enough to leave for now, watch `Yerr` in real jobs.
+- Build 24 is the current firmware. Next: real jobs from the app.
