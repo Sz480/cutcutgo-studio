@@ -87,6 +87,12 @@ export interface ServoAxisParams {
   ki: number
 }
 
+/** Reply of /api/service/servo*: current settings plus firmware defaults. */
+export interface ServoInfo {
+  settings: ServoSettings | null
+  defaults?: { x: ServoAxisParams; y: ServoAxisParams }
+}
+
 export interface ServoSettings {
   x: ServoAxisParams
   y: ServoAxisParams

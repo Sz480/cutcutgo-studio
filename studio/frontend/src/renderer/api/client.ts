@@ -2,8 +2,7 @@ import axios from 'axios'
 import type {
   CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse
 } from '../types'
-import type { ServoAxisParams } from '../types'
-import type { Counters, JobLog, ServoInfo, TestMoveResult } from '../service/types'
+import type { ServoAxisParams, ServoInfo } from '../types'
 
 const BASE = 'http://127.0.0.1:8765'
 
@@ -108,18 +107,6 @@ export const api = {
   },
   async setServoMode(servo: boolean): Promise<ServoInfo> {
     return (await axios.post(`${BASE}/api/service/servo/mode`, { servo })).data
-  },
-  async testMove(p: { axis: 'x' | 'y'; distance_mm: number; speed: number; accel: number }): Promise<TestMoveResult> {
-    return (await axios.post(`${BASE}/api/service/test-move`, p, { timeout: 120000 })).data
-  },
-  async counters(): Promise<Counters | null> {
-    return (await axios.get(`${BASE}/api/service/counters`)).data.counters
-  },
-  async getJobLog(): Promise<{ armed: boolean; last: JobLog | null }> {
-    return (await axios.get(`${BASE}/api/service/joblog`)).data
-  },
-  async armJobLog(armed: boolean): Promise<{ armed: boolean; last: JobLog | null }> {
-    return (await axios.post(`${BASE}/api/service/joblog`, { armed })).data
   },
 }
 
