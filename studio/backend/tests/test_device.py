@@ -1,4 +1,5 @@
 import threading
+import pytest
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 from studio.backend.main import app
@@ -25,15 +26,21 @@ def test_device_status_connected():
     mock_svc = MagicMock()
     mock_svc.is_connected.return_value = True
     mock_svc.status.return_value = "ready"
-    mock_svc.version.return_value = "CutcutGo 1.0"
+    mock_svc.version.return_value = "GRBL 1.1h build 26122724"
     mock_svc.port = "/dev/ttyUSB0"
+    mock_svc.firmware = {"version": "1.1h.26122724", "grbl": "1.1h", "build": 26122724}
+    mock_svc.servo_firmware = True
+    mock_svc.servo_settings = {"speed_factor": 1.0, "servo_enabled": True}
     with patch("studio.backend.routers.device.get_device_service", return_value=mock_svc):
         response = client.get("/api/device/status")
     assert response.status_code == 200
     data = response.json()
     assert data["connected"] is True
     assert data["status"] == "ready"
-    assert data["version"] == "CutcutGo 1.0"
+    assert data["version"] == "GRBL 1.1h build 26122724"
+    assert data["firmware_build"] == 26122724
+    assert data["servo"] is True
+    assert data["servo_settings"]["speed_factor"] == 1.0
 
 
 def test_device_connect_not_found():
@@ -49,9 +56,8 @@ def test_device_connect_not_found():
 # ── DeviceService unit tests ──────────────────────────────────────────────────
 
 def _make_svc(pos_x=0.0, pos_y=0.0, tool_state="up"):
-    """Build a DeviceService with a mock device, bypassing __init__."""
-    svc = DeviceService.__new__(DeviceService)
-    svc._lock = threading.Lock()
+    """Build a DeviceService with a mock device."""
+    svc = DeviceService()
     svc._pos_x = pos_x
     svc._pos_y = pos_y
     svc._tool_state = tool_state
@@ -61,8 +67,21 @@ def _make_svc(pos_x=0.0, pos_y=0.0, tool_state="up"):
     mock_dev.tool_up = True
     mock_dev.move_mm_cmd.return_value = [b"G01X0F10"]
     mock_dev.send_receive_command.return_value = None
+    mock_dev.dev.timeout = 1
+    mock_dev.dev.readline.return_value = b"<Idle|MPos:0,0,0>\r\n"
     svc._device = mock_dev
     return svc
+
+
+def _sent(svc):
+    """All lines the service sent, in order, whichever send path it used."""
+    out = []
+    for c in svc._device.mock_calls:
+        if c[0] == "send_receive_command":
+            out.extend(c.args[0])
+        elif c[0] == "dev.write" and c.args[0] != b"?":
+            out.append(c.args[0].rstrip(b"\n"))
+    return out
 
 
 def test_jog_updates_position():
@@ -89,80 +108,51 @@ def test_jog_sets_tool_state_up():
 
 def test_home_resets_position():
     svc = _make_svc(pos_x=10.0, pos_y=20.0, tool_state="blade")
-    svc.home()
+    with patch("studio.backend.device_service.time.sleep"):
+        svc.home()
+    assert _sent(svc) == [b"$H"]
     assert svc._pos_x == 0.0
     assert svc._pos_y == 0.0
     assert svc._tool_state == "up"
-    assert svc._device.tool_up is True
 
 
-def test_set_tool_up():
+def test_set_tool_up_raises_to_z0():
     svc = _make_svc(tool_state="pen")
+    svc._device.tool_up = False
     svc.set_tool("up")
+    assert _sent(svc) == [b"G01Z0F10"]
     assert svc._tool_state == "up"
     assert svc._device.tool_up is True
 
 
-def test_set_tool_pen():
-    svc = _make_svc()           # tool_up=True (already up)
-    svc._device.tool_up = True
+def test_set_tool_pen_raises_switches_to_T0_and_lowers():
+    """Pen is T0 (T2 does not exist and hangs the firmware)."""
+    svc = _make_svc()
     svc.set_tool("pen")
+    assert _sent(svc) == [b"G01Z0F10", b"T0", b"G01Z-8.500000F10"]
     assert svc._tool_state == "pen"
     assert svc._device.tool_up is False
-    calls = svc._device.send_receive_command.call_args_list
-    assert calls[0][0][0] == [b"T1"]
-    assert calls[1][0][0] == [b"G01Z-8.500000F10"]
 
 
-def test_set_tool_pen_from_down_pre_raises_first():
-    """Pen when tool is down: raise first, then T1, then lower pen."""
-    svc = _make_svc(tool_state="blade")
-    svc._device.tool_up = False
-    svc.set_tool("pen")
-    calls = svc._device.send_receive_command.call_args_list
-    assert len(calls) == 3
-    assert calls[0][0][0] == [b"G01Z-7.500000F10"]  # pre-raise
-    assert calls[1][0][0] == [b"T1"]                 # select pen carriage
-    assert calls[2][0][0] == [b"G01Z-8.500000F10"]  # lower pen
-    assert svc._device.tool_up is False
-    assert svc._tool_state == "pen"
-
-
-def test_set_tool_blade_from_up_sends_T2_only():
-    """Blade when tool is up: T2 alone (firmware auto-lowers; extra G01Z crashes GRBL)."""
-    svc = _make_svc(tool_state="up")
-    svc._device.tool_up = True
+def test_set_tool_blade_selects_T1_and_lowers():
+    svc = _make_svc()
     svc.set_tool("blade")
-    calls = svc._device.send_receive_command.call_args_list
-    assert len(calls) == 1
-    assert calls[0][0][0] == [b"T2"]
+    assert _sent(svc) == [b"T1", b"G01Z-8.500000F10"]
     assert svc._tool_state == "blade"
     assert svc._device.tool_up is False
 
 
-def test_set_tool_blade_from_down_pre_raises_first():
-    """Blade when tool is down: raise first, then T2 only — no G01Z after T2."""
-    svc = _make_svc(tool_state="pen")
-    svc._device.tool_up = False
-    svc.set_tool("blade")
-    calls = svc._device.send_receive_command.call_args_list
-    assert len(calls) == 2
-    assert calls[0][0][0] == [b"G01Z-7.500000F10"]  # pre-raise
-    assert calls[1][0][0] == [b"T2"]                 # select blade — NO G01Z after this
-    assert svc._device.tool_up is False
-    assert svc._tool_state == "blade"
+def test_set_tool_never_sends_T2():
+    for action in ("up", "pen", "blade"):
+        svc = _make_svc()
+        svc.set_tool(action)
+        assert b"T2" not in _sent(svc)
 
 
-def test_set_tool_up_sends_clearance_move():
-    """Tool Up raises the active carriage to travel height."""
-    svc = _make_svc(tool_state="pen")
-    svc._device.tool_up = False
-    svc.set_tool("up")
-    calls = svc._device.send_receive_command.call_args_list
-    assert len(calls) == 1
-    assert calls[0][0][0] == [b"G01Z-7.500000F10"]
-    assert svc._tool_state == "up"
-    assert svc._device.tool_up is True
+def test_set_tool_rejects_unknown_action():
+    svc = _make_svc()
+    with pytest.raises(ValueError):
+        svc.set_tool("laser")
 
 
 def test_reset_position():

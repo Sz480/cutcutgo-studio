@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
-import { DEFAULT_SETTINGS } from './types'
+import { loadSettings, saveSettings } from './settingsStorage'
 import type { CutSettings, PathList, MediaPreset } from './types'
 import { api } from './api/client'
 import { parseSvgToMmPaths } from './svg/parser'
@@ -18,7 +18,8 @@ import { TeachPanel } from './components/TeachPanel'
 import { useTeachPanel } from './hooks/useTeachPanel'
 
 export default function App() {
-  const [settings, setSettings] = useState<CutSettings>(DEFAULT_SETTINGS)
+  const [settings, setSettings] = useState<CutSettings>(() => loadSettings())
+  useEffect(() => { saveSettings(settings) }, [settings])
   const [mediaPresets, setMediaPresets] = useState<MediaPreset[]>([])
   const [svgContent, setSvgContent] = useState<string | null>(null)
   const [parsedPaths, setParsedPaths] = useState<PathList | null>(null)

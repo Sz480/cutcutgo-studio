@@ -21,6 +21,13 @@ Starting point: the firmware is done for now (v1.0, `firmware/RELEASE_NOTES.md`)
 4. **Frontend state:** move app state out of `App.tsx` into a small store (e.g. Zustand) with typed slices: project, selection, machine, job.
 5. **Tests:** fix the 12 stale tests, keep backend and frontend suites green in every step.
 
+Status 2026-12-28 (step 0a done):
+- Done: `studio/backend/grbl_protocol.py` (parses `$I`, `$VG`, `$POS`), `$I` and `$VG` read after connect, `/api/device/status` reports `firmware_build`, `servo`, `servo_settings`.
+- Done: speed Slow / Normal / Fast (`CutSettings.speed_mode`), `$VF` sent before every job; old firmware: nothing sent, status bar warns. The old 0–10 `speed` slider is gone (the firmware never used it).
+- Done: job settings saved in the app (localStorage) and restored at start.
+- Done: stale tests fixed (tool tests now T0 pen / T1 blade); image trace fixed for vtracer 1.0 (it returned nothing since the API change).
+- Open: frontend store (item 4), re-sending changed servo gains after connect (comes with Phase 2).
+
 ## Phase 1: new user interface (Design-Space-like, German)
 
 - **Layout:** top bar (file, project name, machine status badge with connect), left tool rail (select, shapes, text, import), centre canvas with the real mat (12x12 / 12x24 inch, cm grid and rulers, zoom/pan), right panel = properties of the selection (position, size, rotation, lock ratio, operation pen/cut), bottom or right: layer list (visibility, operation, order).

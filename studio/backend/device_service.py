@@ -15,6 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 from cutcutgo.Cutcutgo import CricutMaker, JobCancelled  # type: ignore[import]
 
 from studio.backend.serial_log import SerialTranscript
+from studio.backend import grbl_protocol as gp
 
 
 # How far 'load' pulls the mat in so it sits under the feed rollers.
@@ -74,6 +75,8 @@ class DeviceService:
         self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
         self._cmd_log: deque[str] = deque(maxlen=1000)
         self.transcript_path: str | None = None   # serial transcript file of this connection
+        self.firmware: dict | None = None         # parsed $I reply, see grbl_protocol.parse_version
+        self.servo_settings: dict | None = None   # parsed $VG reply (servo firmware only)
 
     @contextmanager
     def _exclusive(self):
@@ -220,6 +223,48 @@ class DeviceService:
                 self._device = None
                 self.port = None
                 raise RuntimeError(f"No CutCutGo device found: {exc}") from exc
+            self._read_firmware_info(self._device)
+
+    def _read_firmware_info(self, d: "CricutMaker") -> None:
+        """Ask the firmware who it is ($I) and, on the servo firmware, for $VG.
+
+        Never fails the connection: an unknown firmware just leaves the fields None.
+        """
+        self.firmware = None
+        self.servo_settings = None
+        try:
+            self.firmware = gp.parse_version(self._send_raw_with_replies(d, b"$I", timeout_s=5.0))
+            if self.firmware and gp.servo_supported(self.firmware["build"]):
+                self.servo_settings = gp.find(
+                    self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
+        except Exception as exc:
+            self._log(f"--  firmware query failed: {exc}")
+
+    @property
+    def servo_firmware(self) -> bool:
+        return bool(self.firmware) and gp.servo_supported(self.firmware["build"])
+
+    def apply_speed(self, d: "CricutMaker", speed_mode: str) -> None:
+        """Set the job speed factor ($VF) before a job. Caller owns the port.
+
+        Old firmware without the servo drive has no $VF: then nothing is sent.
+        """
+        if not self.servo_firmware:
+            self._log(f"--  speed '{speed_mode}' ignored: firmware without servo drive")
+            return
+        factor = gp.SPEED_FACTORS[speed_mode]
+        replies = self._send_raw_with_replies(d, b"$VF=%.2f" % factor, timeout_s=5.0)
+        if not replies or replies[-1] != "ok":
+            raise RuntimeError(f"Firmware rejected speed factor {factor}: {replies}")
+        if self.servo_settings is not None:
+            self.servo_settings["speed_factor"] = factor
+
+    def query(self, cmd: str, timeout_s: float = 15.0) -> list[str]:
+        """Send one command and return all reply lines up to ok/error."""
+        with self._exclusive():
+            if self._device is None:
+                raise RuntimeError("Device not connected")
+            return self._send_raw_with_replies(self._device, cmd.encode("ascii"), timeout_s)
 
     def _send(self, d: "CricutMaker", cmds: list) -> None:
         ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
@@ -263,6 +308,8 @@ class DeviceService:
                     pass
                 self._device = None
                 self.port = None
+            self.firmware = None
+            self.servo_settings = None
             self._pos_x = 0.0
             self._pos_y = 0.0
             self._tool_state = "up"
@@ -296,6 +343,9 @@ class DeviceService:
     def version(self) -> str | None:
         if self._device is None:
             return None
+        if self.firmware:
+            fw = self.firmware
+            return f"GRBL {fw['grbl']} build {fw['build']}" if fw["build"] else f"GRBL {fw['version']}"
         try:
             return self._device.get_version()
         except Exception:

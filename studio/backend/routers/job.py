@@ -29,6 +29,8 @@ def _run_cut_job(job: CutJob, dry_run: bool) -> dict:
     svc = get_device_service()
 
     def run(device):
+        if not dry_run:
+            svc.apply_speed(device, job.settings.speed_mode)
         return _stream_to_device(device, job, path_tuples, dry_run, svc.mat_feed_mm())
 
     return svc.run_job(run, _cancel_event)

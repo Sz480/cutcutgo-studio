@@ -27,6 +27,16 @@ export function DeviceStatus({ status, loading, error, onConnect, onDisconnect }
         {status.connected
           ? `${status.status} · ${status.port ?? ''}`
           : 'No device'}
+        {status.connected && (
+          <span
+            className={`block text-xs ${status.servo ? 'text-gray-400' : 'text-orange-400'}`}
+            title={status.version ?? undefined}
+          >
+            {status.servo
+              ? `Firmware ${status.firmware_build} · servo`
+              : 'Old firmware: speed setting has no effect'}
+          </span>
+        )}
       </span>
       {error && <span className="text-red-400 text-xs">{error}</span>}
       {status.connected ? (

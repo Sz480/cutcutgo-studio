@@ -1,5 +1,5 @@
 import type { CutSettings, MediaPreset } from '../types'
-import { MAT_SIZES } from '../types'
+import { MAT_SIZES, SPEED_MODES } from '../types'
 
 interface Props {
   settings: CutSettings
@@ -71,15 +71,24 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
         </select>
       </label>
 
-      <label className="flex flex-col gap-1">
-        <span>Speed: {settings.speed === 0 ? 'auto' : settings.speed}</span>
-        <input
-          type="range" min={0} max={10} step={1}
-          value={settings.speed}
-          onChange={e => set('speed', Number(e.target.value))}
-          className="accent-blue-500"
-        />
-      </label>
+      <div className="flex flex-col gap-1">
+        <span>Speed</span>
+        <div className="flex rounded border border-gray-600 overflow-hidden" role="radiogroup" aria-label="Speed">
+          {SPEED_MODES.map(m => (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={settings.speed_mode === m.value}
+              title={`Speed factor ${m.factor.toFixed(1)}`}
+              onClick={() => set('speed_mode', m.value)}
+              className={`flex-1 px-2 py-1 text-xs ${settings.speed_mode === m.value ? 'bg-blue-600 text-white' : 'bg-gray-800 hover:bg-gray-700'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <label className="flex flex-col gap-1">
         <span>Tool lowering (Z mm): {settings.pressure === 0 ? 'media default' : settings.pressure}</span>

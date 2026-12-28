@@ -11,11 +11,19 @@ def device_status() -> DeviceStatus:
     svc = get_device_service()
     if not svc.is_connected():
         return DeviceStatus(connected=False, status="not_found")
+    return _status(svc)
+
+
+def _status(svc) -> DeviceStatus:
+    fw = svc.firmware or {}
     return DeviceStatus(
         connected=True,
         status=svc.status(),
         version=svc.version(),
         port=svc.port,
+        firmware_build=fw.get("build"),
+        servo=svc.servo_firmware,
+        servo_settings=svc.servo_settings,
     )
 
 
@@ -28,12 +36,7 @@ def device_connect() -> DeviceStatus:
         raise HTTPException(status_code=409, detail=str(exc))
     except RuntimeError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
-    return DeviceStatus(
-        connected=True,
-        status=svc.status(),
-        version=svc.version(),
-        port=svc.port,
-    )
+    return _status(svc)
 
 
 @router.post("/disconnect")

@@ -1,6 +1,6 @@
 from __future__ import annotations
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 # Coordinate types (all values in millimetres)
@@ -35,7 +35,8 @@ class TraceResult(BaseModel):
 class CutSettings(BaseModel):
     media: int = Field(default=1, ge=1, le=11, description="Media preset ID (1–11)")
     tool: str = Field(default="blade", description="'blade' or 'pen'")
-    speed: int = Field(default=3, ge=0, le=10, description="Cut speed 1–10; 0 = media default")
+    speed: int = Field(default=3, ge=0, le=10, description="Unused by the CutcutGo firmware; kept for old saved settings")
+    speed_mode: Literal["slow", "normal", "fast"] = Field(default="normal", description="Job speed: $VF 0.8 / 1.0 / 1.2")
     pressure: float = Field(default=0.0, ge=0, le=18, description="Tool lowering position on GRBL Z axis in mm; 0 = media default")
     depth: int = Field(default=-1, ge=-1, le=10, description="Autoblade depth; -1 = media default")
     blade_diameter: float = Field(default=0.9, ge=0, le=2.3, description="Physical blade diameter mm")
@@ -69,6 +70,9 @@ class DeviceStatus(BaseModel):
     status: str  # "ready" | "moving" | "not_found" | "error" | "unknown"
     version: Optional[str] = None
     port: Optional[str] = None
+    firmware_build: Optional[int] = None
+    servo: bool = False                  # firmware with servo drive (build >= 26122724)
+    servo_settings: Optional[dict] = None  # parsed $VG: x/y params, speed_factor, servo_enabled
 
 
 class MediaPreset(BaseModel):

@@ -9,10 +9,19 @@ export interface ParsedSvgPaths {
   normOffsetY: number
 }
 
+export type SpeedMode = 'slow' | 'normal' | 'fast'
+
+export const SPEED_MODES: { value: SpeedMode; label: string; factor: number }[] = [
+  { value: 'slow', label: 'Slow', factor: 0.8 },
+  { value: 'normal', label: 'Normal', factor: 1.0 },
+  { value: 'fast', label: 'Fast', factor: 1.2 },
+]
+
 export interface CutSettings {
   media: number           // 1–11
   tool: 'blade' | 'pen'
-  speed: number           // 0–10; 0 = media default
+  speed: number           // unused by the CutcutGo firmware (kept for old settings)
+  speed_mode: SpeedMode   // job speed: $VF 0.8 / 1.0 / 1.2
   pressure: number        // 0–18; 0 = media default
   depth: number           // -1 = media default
   blade_diameter: number
@@ -32,6 +41,7 @@ export const DEFAULT_SETTINGS: CutSettings = {
   media: 1,
   tool: 'blade',
   speed: 3,
+  speed_mode: 'normal',
   pressure: 0,
   depth: -1,
   blade_diameter: 0.9,
@@ -65,6 +75,23 @@ export interface DeviceStatus {
   status: 'ready' | 'moving' | 'unloaded' | 'not_found' | 'error' | 'unknown'
   version?: string
   port?: string
+  firmware_build?: number | null
+  servo?: boolean                       // firmware with servo drive (build >= 26122724)
+  servo_settings?: ServoSettings | null
+}
+
+export interface ServoAxisParams {
+  d0: number
+  kff: number
+  kp: number
+  ki: number
+}
+
+export interface ServoSettings {
+  x: ServoAxisParams
+  y: ServoAxisParams
+  speed_factor: number
+  servo_enabled: boolean
 }
 
 export interface MediaPreset {

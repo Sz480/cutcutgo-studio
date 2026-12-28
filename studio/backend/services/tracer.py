@@ -1,5 +1,6 @@
 from __future__ import annotations
 import io
+import logging
 import re
 import xml.etree.ElementTree as ET
 
@@ -8,6 +9,7 @@ import vtracer
 
 from studio.backend.models import TraceMode, TraceParams, ColorLayer, TraceResult
 
+_log = logging.getLogger(__name__)
 _SVG_NS = 'http://www.w3.org/2000/svg'
 _MAX_DIM = 2000  # max pixel dimension before resize
 
@@ -41,22 +43,37 @@ def trace(image_bytes: bytes, params: TraceParams) -> TraceResult:
         colormode = 'color'
 
     try:
-        svg_str = vtracer.convert_raw_image_to_svg(
-            png_bytes,
-            colormode=colormode,
-            filter_speckle=max(1, int(params.smoothness * 4)),
-            color_precision=params.num_colors,
-            mode='spline',
-            hierarchical='stacked',
-        )
+        svg_str = _vtrace(png_bytes, colormode, max(1, int(params.smoothness * 4)), params.num_colors)
         all_paths, color_layers = _parse_svg(svg_str, scale_x, scale_y)
     except Exception:
+        _log.exception("Tracing failed")
         return TraceResult(paths=[], layers=[])
 
     return TraceResult(
         paths=all_paths,
         layers=color_layers if params.mode == TraceMode.color else [],
     )
+
+
+def _vtrace(png_bytes: bytes, colormode: str, filter_speckle: int, color_precision: int) -> str:
+    """Run vtracer; supports the 0.6 API and the 1.0 API (Config + convert_bytes)."""
+    if hasattr(vtracer, 'convert_raw_image_to_svg'):   # vtracer 0.6
+        return vtracer.convert_raw_image_to_svg(
+            png_bytes,
+            colormode=colormode,
+            filter_speckle=filter_speckle,
+            color_precision=color_precision,
+            mode='spline',
+            hierarchical='stacked',
+        )
+    config = vtracer.Config(                           # vtracer 1.0
+        clustering=colormode,
+        filter_speckle=filter_speckle,
+        color_precision=color_precision,
+        mode='spline',
+        hierarchical='stacked',
+    )
+    return config.convert_bytes(png_bytes, format='png')
 
 
 def _to_png_bytes(img: Image.Image) -> bytes:
@@ -131,6 +148,7 @@ _RE_NUM = re.compile(r'-?[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?')
 def _parse_commands(d: str) -> list:
     cmds = []
     lx = ly = 0.0
+    mx0 = my0 = 0.0   # start of the current subpath
 
     for m in _RE_CMD.finditer(d):
         letter = m.group(1)
@@ -147,6 +165,8 @@ def _parse_commands(d: str) -> list:
                 x, y = nums[i] + ox_i, nums[i+1] + oy_i
                 cmds.append({'type': 'M' if i == 0 else 'L', 'x': x, 'y': y})
                 lx, ly = x, y
+                if i == 0:
+                    mx0, my0 = x, y
         elif typ == 'L':
             for i in range(0, len(nums), 2):
                 x, y = nums[i] + ox, nums[i+1] + oy
@@ -167,6 +187,7 @@ def _parse_commands(d: str) -> list:
                 lx, ly = x, y
         elif typ == 'Z':
             cmds.append({'type': 'Z'})
+            lx, ly = mx0, my0
 
     return cmds
 
