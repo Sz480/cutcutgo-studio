@@ -83,8 +83,49 @@ function advancedDefaults(): Pick<CutSettings, AdvancedKey> {
 
 const OPEN_KEY = 'cutcutgo.settingsAdvancedOpen.v1'
 
-/** Hint below a heading: what the setting does, in one or two sentences. */
-const Hint = ({ children }: { children: ReactNode }) => <p className="text-xs text-neutral-400 leading-snug">{children}</p>
+/** Small (i) button; shows its explanation below the title while switched on. */
+function InfoButton({ open, onClick, about }: { open: boolean; onClick: () => void; about: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={open} aria-label={`Erklärung zu ${about}`}
+      title={open ? 'Erklärung ausblenden' : 'Erklärung anzeigen'}
+      className={`w-4 h-4 shrink-0 inline-flex items-center justify-center rounded-full border text-[10px] font-semibold leading-none italic ${
+        open ? 'border-blue-400 bg-blue-500/20 text-blue-300' : 'border-neutral-500 text-neutral-400 hover:border-neutral-300 hover:text-neutral-200'
+      }`}>i</button>
+  )
+}
+
+const InfoText = ({ children }: { children: ReactNode }) =>
+  <p className="text-xs text-neutral-300 leading-snug rounded bg-neutral-800/70 px-2 py-1.5">{children}</p>
+
+/** Group heading with an (i) for a short explanation. */
+function InfoSection({ title, info, children }: { title: string; info: string; children: ReactNode }) {
+  const [show, setShow] = useState(false)
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400">{title}</h3>
+        <InfoButton open={show} onClick={() => setShow(v => !v)} about={title} />
+      </div>
+      {show && <InfoText>{info}</InfoText>}
+      {children}
+    </section>
+  )
+}
+
+/** One setting: label with (i), optional explanation, then the control. */
+function InfoField({ label, about, info, children }: { label: ReactNode; about: string; info: string; children: ReactNode }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="flex flex-col gap-1 text-sm text-neutral-200">
+      <div className="flex items-center gap-1.5">
+        <span className="text-neutral-400 text-xs">{label}</span>
+        <InfoButton open={show} onClick={() => setShow(v => !v)} about={about} />
+      </div>
+      {show && <InfoText>{info}</InfoText>}
+      {children}
+    </div>
+  )
+}
 
 function Advanced({ settings, set, onReset }: {
   settings: CutSettings
@@ -100,61 +141,65 @@ function Advanced({ settings, set, onReset }: {
 
   return (
     <section className="flex flex-col gap-3 border-t border-neutral-800 pt-3">
-      <button onClick={toggle} aria-expanded={open} className="flex items-center gap-2 text-left group">
-        <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
-          <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="text-sm font-semibold text-neutral-100 group-hover:text-white">Erweiterte Einstellungen</span>
+      <div className="flex items-center gap-2">
+        <button onClick={toggle} aria-expanded={open} className="flex items-center gap-2 text-left group">
+          <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
+            <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <span className="text-sm font-semibold text-neutral-100 group-hover:text-white whitespace-nowrap">Erweiterte Einstellungen</span>
+        </button>
         {changed > 0 && (
-          <span className="ml-auto text-[11px] px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300" title="Von der Vorgabe abweichende Werte">
+          <span className="ml-auto whitespace-nowrap text-[11px] px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300" title="Von der Vorgabe abweichende Werte">
             {changed} geändert
           </span>
         )}
-      </button>
-      {!open && (
-        <Hint>Nur nötig, wenn das Ergebnis nicht passt: Werkzeughöhe und Ablauf des Jobs.</Hint>
-      )}
+      </div>
       {open && (
         <div className="flex flex-col gap-5 pl-1">
-          <Section title="Werkzeughöhe">
-            <Hint>Wie tief das Werkzeug beim Zeichnen oder Schneiden steht und wie weit es zwischen zwei Linien angehoben wird.</Hint>
-            <Field label={`Absenkung: ${settings.pressure === 0 ? 'Vorgabe des Materials' : `${settings.pressure} mm`}`}>
+          <InfoSection title="Werkzeughöhe"
+            info="Wie tief das Werkzeug beim Zeichnen oder Schneiden steht und wie weit es zwischen zwei Linien angehoben wird.">
+            <InfoField about="Absenkung"
+              label={`Absenkung: ${settings.pressure === 0 ? 'Vorgabe des Materials' : `${settings.pressure} mm`}`}
+              info="Höher = Werkzeug weiter unten, mehr Druck. 0 nimmt den Wert der Materialvorgabe. Stift zu blass oder Schnitt nicht durch → erhöhen.">
               <input type="range" min={0} max={18} step={0.5} value={settings.pressure}
-                onChange={e => set('pressure', Number(e.target.value))} className="accent-blue-500" />
-            </Field>
-            <Hint>Höher = Werkzeug weiter unten, mehr Druck. 0 nimmt den Wert der Materialvorgabe. Stift zu blass oder Schnitt nicht durch → erhöhen.</Hint>
-            <Field label={`Abheben beim Verfahren: ${settings.lift} mm`}>
+                onChange={e => set('pressure', Number(e.target.value))} className="accent-blue-500" aria-label="Absenkung" />
+            </InfoField>
+            <InfoField about="Abheben beim Verfahren" label={`Abheben beim Verfahren: ${settings.lift} mm`}
+              info="So weit wird das Werkzeug zwischen zwei Linien angehoben. Zeichnet der Stift auf dem Weg zum nächsten Objekt Striche, diesen Wert erhöhen.">
               <input type="range" min={1} max={8} step={0.5} value={settings.lift}
-                onChange={e => set('lift', Number(e.target.value))} className="accent-blue-500" />
-            </Field>
-            <Hint>Zeichnet der Stift auf dem Weg zum nächsten Objekt Striche, diesen Wert erhöhen.</Hint>
-          </Section>
+                onChange={e => set('lift', Number(e.target.value))} className="accent-blue-500" aria-label="Abheben beim Verfahren" />
+            </InfoField>
+          </InfoSection>
 
-          <Section title="Ablauf">
-            <Hint>Wie oft und in welcher Reihenfolge die Linien gefahren werden.</Hint>
-            <Field label="Durchgänge">
+          <InfoSection title="Ablauf" info="Wie oft und in welcher Reihenfolge die Linien gefahren werden.">
+            <InfoField about="Durchgänge" label="Durchgänge"
+              info="Jede Linie wird so oft gefahren. Mehr als 1 nur für dickes Material, das in einem Schnitt nicht durchgeht.">
               <input type="number" min={1} max={8} value={settings.multipass}
                 onChange={e => set('multipass', Math.max(1, Math.min(8, Number(e.target.value) || 1)))}
-                className={`${inputCls} w-20`} />
-            </Field>
-            <Hint>Jede Linie wird so oft gefahren. Mehr als 1 nur für dickes Material, das in einem Schnitt nicht durchgeht.</Hint>
-            <Field label="Reihenfolge">
-              <select className={inputCls} value={settings.strategy}
+                className={`${inputCls} w-20`} aria-label="Durchgänge" />
+            </InfoField>
+            <InfoField about="Reihenfolge" label="Reihenfolge"
+              info="„Kürzeste Leerfahrt“ spart Zeit. „Wie gezeichnet“ hält die Reihenfolge der Objektliste ein. „Ohne Matte“ ist für Material, das ohne Schneidematte eingelegt wird.">
+              <select className={inputCls} value={settings.strategy} aria-label="Reihenfolge"
                 onChange={e => set('strategy', e.target.value as CutSettings['strategy'])}>
                 <option value="mintravel">Kürzeste Leerfahrt</option>
                 <option value="mintravelfull">Kürzeste Leerfahrt (gründlich)</option>
                 <option value="matfree">Ohne Matte</option>
                 <option value="zorder">Wie gezeichnet</option>
               </select>
-            </Field>
-            <Hint>„Kürzeste Leerfahrt“ spart Zeit. „Wie gezeichnet“ hält die Reihenfolge der Objektliste ein.</Hint>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={settings.sw_clipping}
-                onChange={e => set('sw_clipping', e.target.checked)} className="accent-blue-500" />
-              Auf Mattengröße beschneiden
-            </label>
-            <Hint>Teile außerhalb der Matte werden nicht gefahren. Nur zum Testen ausschalten.</Hint>
-          </Section>
+            </InfoField>
+            <InfoField about="Auf Mattengröße beschneiden"
+              label={(
+                <label className="flex items-center gap-2 text-sm text-neutral-200">
+                  <input type="checkbox" checked={settings.sw_clipping}
+                    onChange={e => set('sw_clipping', e.target.checked)} className="accent-blue-500" />
+                  Auf Mattengröße beschneiden
+                </label>
+              )}
+              info="Teile außerhalb der Matte werden nicht gefahren. Nur zum Testen ausschalten.">
+              {null}
+            </InfoField>
+          </InfoSection>
 
           {changed > 0 && (
             <button onClick={onReset} className="self-start text-xs text-blue-400 hover:text-blue-300">
