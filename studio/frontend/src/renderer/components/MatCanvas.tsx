@@ -314,7 +314,9 @@ function Rulers({ view, w, h, unit }: { view: View; w: number; h: number; unit: 
           <g key={`ry${k}`}>
             <line x1={RULER - len(t)} y1={y} x2={RULER} y2={y} stroke="#737373" strokeWidth={1} />
             {isMultiple(t, major) && (
-              <text x={10} y={y + 3} fontSize={10} fill="#a3a3a3" transform={`rotate(-90 10 ${y + 3})`}>{label(t)}</text>
+              // Rotated like the X labels: the number starts just after its tick (below it).
+              <text x={10} y={y + 3} fontSize={10} fill="#a3a3a3" textAnchor="end"
+                transform={`rotate(-90 10 ${y + 3})`}>{label(t)}</text>
             )}
           </g>
         )

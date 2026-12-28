@@ -16,7 +16,6 @@ import { MatCanvas } from './components/MatCanvas'
 import { DesignPanel } from './components/DesignPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { MatPanel } from './components/MatPanel'
-import { MotionTestPanel } from './components/MotionTestPanel'
 import { ImportPanel } from './components/ImportPanel'
 import { TeachPanel } from './components/TeachPanel'
 import { useTeachPanel } from './hooks/useTeachPanel'
@@ -367,10 +366,6 @@ export default function App() {
                   deviceConnected={deviceStatus.connected}
                   jobBusy={jobState === 'sending'}
                   jobState={jobState}
-                />
-                <MotionTestPanel
-                  deviceConnected={deviceStatus.connected}
-                  jobBusy={jobState === 'sending'}
                 />
               </div>
             )}

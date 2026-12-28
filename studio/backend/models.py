@@ -91,15 +91,6 @@ class ToolRequest(BaseModel):
     action: str  # "up" | "pen" | "blade"
 
 
-class MotionTestRequest(BaseModel):
-    pattern: str = Field(default="diagonal", description="x | y | diagonal | stairs")
-    length_x_mm: float = Field(default=60.0, gt=0, le=120)
-    length_y_mm: float = Field(default=30.0, gt=0, le=60)
-    feed: int = Field(default=1500, ge=1500, le=5000, description="Firmware clamps F to 1500..5000")
-    step_mm: float = Field(default=0.5, ge=0.1, le=5.0, description="Stair size for 'stairs'")
-    repeats: int = Field(default=2, ge=1, le=5)
-
-
 class MatRequest(BaseModel):
     action: str  # "load" | "eject"
     load_mm: float = Field(default=10.0, gt=0, le=50, description="How far 'load' pulls the mat in")
