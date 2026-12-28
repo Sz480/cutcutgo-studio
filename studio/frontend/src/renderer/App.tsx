@@ -6,6 +6,7 @@ import { api } from './api/client'
 import { parseSvgToMmPaths } from './svg/parser'
 import { docReducer, emptyDoc, jobPaths, makeObject, place, unionBox, type ObjectPatch } from './doc/document'
 import { CUT_WIDTH_MM } from './view/units'
+import { parseProject, serializeProject, ProjectError } from './doc/project'
 import { useDevice } from './hooks/useDevice'
 import { useJob } from './hooks/useJob'
 import { useImport } from './hooks/useImport'
@@ -33,6 +34,10 @@ export default function App() {
   useEffect(() => { saveSettings(settings) }, [settings])
   const [mediaPresets, setMediaPresets] = useState<MediaPreset[]>([])
   const [doc, dispatch] = useReducer(docReducer, emptyDoc)
+  const [project, setProject] = useState<{ path: string | null; name: string | null }>({ path: null, name: null })
+  // Objects as last saved or opened: anything else is an unsaved change.
+  const [savedObjects, setSavedObjects] = useState(doc.objects)
+  const dirty = doc.objects !== savedObjects && !(doc.objects.length === 0 && savedObjects.length === 0)
   const [fileName, setFileName] = useState<string | null>(null)
   const [svgWarning, setSvgWarning] = useState<string | null>(null)
   const [showImportPanel, setShowImportPanel] = useState(false)
@@ -169,13 +174,10 @@ export default function App() {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
       const ctrl = e.ctrlKey || e.metaKey
-      const k = e.key.toLowerCase()
       const st = docRef.current
-      if (ctrl && k === 'z' && !e.shiftKey) dispatch({ type: 'undo' })
-      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) dispatch({ type: 'redo' })
-      else if (ctrl && k === 'd') duplicate()
-      else if (ctrl && k === 'a') dispatch({ type: 'select', ids: st.objects.map(o => o.id) })
-      else if (e.key === 'Delete' || e.key === 'Backspace') remove()
+      // Ctrl+Z/Y/A/D come through the application menu (see the 'menu' listener).
+      if (ctrl) return
+      if (e.key === 'Delete' || e.key === 'Backspace') remove()
       else if (e.key === 'Escape') dispatch({ type: 'select', ids: [] })
       else if (e.key.startsWith('Arrow') && st.selected.length > 0) {
         const step = (unit === 'in' ? 25.4 / 16 : 1) * (e.shiftKey ? 10 : 1)
@@ -191,6 +193,80 @@ export default function App() {
     return () => window.removeEventListener('keydown', onShortcut)
   }, [duplicate, remove, unit])
 
+  const confirmDiscard = useCallback(
+    () => !dirty || window.confirm('Ungespeicherte Änderungen verwerfen?'),
+    [dirty],
+  )
+
+  const saveProject = useCallback(async (saveAs: boolean) => {
+    const st = docRef.current
+    const res = await window.electron.ipcRenderer.invoke('project:save', {
+      content: serializeProject(st.objects, settings),
+      path: saveAs ? null : project.path,
+      name: project.name?.replace(/\.ccgproj$/i, '') ?? fileName ?? 'Projekt',
+    }) as { ok: boolean; path?: string; name?: string; error?: string; canceled?: boolean }
+    if (res.ok) {
+      setProject({ path: res.path ?? null, name: res.name ?? null })
+      setSavedObjects(st.objects)
+    } else if (!res.canceled) {
+      setSvgWarning(`Speichern fehlgeschlagen: ${res.error ?? 'unbekannter Fehler'}`)
+    }
+  }, [settings, project, fileName])
+
+  const openProject = useCallback(async () => {
+    if (!confirmDiscard()) return
+    const res = await window.electron.ipcRenderer.invoke('project:open') as
+      { ok: boolean; path?: string; name?: string; content?: string; error?: string; canceled?: boolean }
+    if (!res.ok) {
+      if (!res.canceled) setSvgWarning(`Öffnen fehlgeschlagen: ${res.error ?? 'unbekannter Fehler'}`)
+      return
+    }
+    try {
+      const p = parseProject(res.content ?? '')
+      dispatch({ type: 'load', objects: p.objects })
+      setSavedObjects(p.objects)
+      setSettings(s => ({ ...s, ...p.settings, x_offset: 0, y_offset: 0 }))
+      setProject({ path: res.path ?? null, name: res.name ?? null })
+      setFileName(null)
+      setTab('design')
+    } catch (e) {
+      setSvgWarning(e instanceof ProjectError ? e.message : `Öffnen fehlgeschlagen: ${e}`)
+    }
+  }, [confirmDiscard])
+
+  const newProject = useCallback(() => {
+    if (!confirmDiscard()) return
+    dispatch({ type: 'load', objects: [] })
+    setSavedObjects([])
+    setProject({ path: null, name: null })
+    setFileName(null)
+  }, [confirmDiscard])
+
+  // Application menu (File / Edit). Inside a text field, undo and select-all act on the text.
+  const menuActions = useRef<Record<string, () => void>>({})
+  menuActions.current = {
+    new: newProject,
+    'open-project': openProject,
+    save: () => saveProject(false),
+    'save-as': () => saveProject(true),
+    import: handleOpenFile,
+    undo: () => dispatch({ type: 'undo' }),
+    redo: () => dispatch({ type: 'redo' }),
+    'select-all': () => dispatch({ type: 'select', ids: docRef.current.objects.map(o => o.id) }),
+    duplicate,
+  }
+  useEffect(() => {
+    return window.electron.ipcRenderer.on('menu', (_e: unknown, action: string) => {
+      const t = document.activeElement as HTMLElement | null
+      const inField = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')
+      if (inField && (action === 'undo' || action === 'redo' || action === 'select-all')) {
+        document.execCommand(action === 'select-all' ? 'selectAll' : action)
+        return
+      }
+      menuActions.current[action]?.()
+    })
+  }, [])
+
   const visibleBox = useMemo(
     () => unionBox(doc.objects.filter(o => o.visible).map(o => place(o).box)),
     [doc.objects],
@@ -200,12 +276,14 @@ export default function App() {
     [doc.objects, doc.selected],
   )
   const hasDesign = !!visibleBox
-  const titleName = doc.objects.length > 1 ? `${doc.objects.length} Objekte` : fileName
+  const titleName = project.name?.replace(/\.ccgproj$/i, '') ?? (doc.objects.length > 1 ? `${doc.objects.length} Objekte` : fileName)
 
   return (
     <div className="flex flex-col h-screen bg-neutral-950 text-neutral-100">
       <TopBar
         fileName={titleName}
+        dirty={dirty}
+        onSave={() => saveProject(false)}
         jobState={jobState}
         hasDesign={hasDesign}
         tool={settings.tool}

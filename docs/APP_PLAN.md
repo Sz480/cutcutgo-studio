@@ -41,6 +41,13 @@ Status 2026-12-28 (step 1a done, layout skeleton):
 - SVG parser skips hidden content (hidden Inkscape layers, display:none, visibility:hidden, clip paths, masks): OLD/stencil-free-fonts.svg drew all three pages on top of each other.
 - Next in Phase 1: several objects with selection, undo/redo, projects, guided job dialog.
 
+Status 2026-12-28 (steps 1b/1c done):
+- Fixed: jobs were clipped at machine X 206 mm (driver default); now 11.5 in usable width per tool, 12x12 mat bottom no longer cut. Confirmed on the machine.
+- Inch rulers and grid by default, cm optional.
+- Several objects (doc/document.ts): selection, move, scale, rotate, duplicate, delete, align, object list, undo/redo; shortcuts via the application menu (Ctrl+Z/Y/A/D) and keys (Del, Esc, arrows).
+- Projects (*.ccgproj, JSON with objects and job settings): File menu new/open/save/save as, unsaved marker in the top bar.
+- Open: guided job dialog, warning on closing the window with unsaved changes.
+
 ## Phase 2: manual mode (service screen)
 
 Hidden behind a switch in the settings (or a key combination); never needed for normal jobs.

@@ -1,5 +1,5 @@
-import { app, BrowserWindow, shell, ipcMain, Menu } from 'electron'
-import { join } from 'path'
+import { app, BrowserWindow, shell, ipcMain, Menu, dialog } from 'electron'
+import { basename, join } from 'path'
 import { execFile } from 'child_process'
 import { writeFileSync, readFileSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
@@ -57,6 +57,46 @@ ipcMain.handle('svg:flattenText', async (_event, svgContent: string) => {
 
 let mainWindow: BrowserWindow | null = null
 
+// ── Project files ────────────────────────────────────────────────────────────
+const PROJECT_FILTERS = [{ name: 'CutCutGo-Projekt', extensions: ['ccgproj'] }]
+
+ipcMain.handle('project:save', async (_e, args: { content: string; path?: string | null; name?: string }) => {
+  let target = args.path ?? null
+  if (!target) {
+    const r = await dialog.showSaveDialog(mainWindow!, {
+      title: 'Projekt speichern',
+      defaultPath: `${args.name || 'Projekt'}.ccgproj`,
+      filters: PROJECT_FILTERS,
+    })
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true }
+    target = r.filePath
+  }
+  try {
+    writeFileSync(target, args.content, 'utf8')
+    return { ok: true, path: target, name: basename(target) }
+  } catch (e) {
+    return { ok: false, error: String(e) }
+  }
+})
+
+ipcMain.handle('project:open', async () => {
+  const r = await dialog.showOpenDialog(mainWindow!, {
+    title: 'Projekt öffnen',
+    filters: PROJECT_FILTERS,
+    properties: ['openFile'],
+  })
+  if (r.canceled || r.filePaths.length === 0) return { ok: false, canceled: true }
+  try {
+    const path = r.filePaths[0]
+    return { ok: true, path, name: basename(path), content: readFileSync(path, 'utf8') }
+  } catch (e) {
+    return { ok: false, error: String(e) }
+  }
+})
+
+/** Menu entries are forwarded to the page, which decides (e.g. text undo inside a field). */
+const send = (action: string) => () => mainWindow?.webContents.send('menu', action)
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -102,7 +142,33 @@ app.whenReady().then(async () => {
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { role: 'editMenu' },
+      {
+        label: 'Datei',
+        submenu: [
+          { label: 'Neues Projekt', accelerator: 'CmdOrCtrl+N', click: send('new') },
+          { label: 'Projekt öffnen…', accelerator: 'CmdOrCtrl+O', click: send('open-project') },
+          { label: 'Speichern', accelerator: 'CmdOrCtrl+S', click: send('save') },
+          { label: 'Speichern unter…', accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
+          { type: 'separator' },
+          { label: 'SVG/Bild importieren…', accelerator: 'CmdOrCtrl+I', click: send('import') },
+          { type: 'separator' },
+          { role: 'quit', label: 'Beenden' },
+        ],
+      },
+      {
+        label: 'Bearbeiten',
+        submenu: [
+          { label: 'Rückgängig', accelerator: 'CmdOrCtrl+Z', click: send('undo') },
+          { label: 'Wiederholen', accelerator: 'CmdOrCtrl+Y', click: send('redo') },
+          { label: 'Wiederholen', accelerator: 'CmdOrCtrl+Shift+Z', click: send('redo'), visible: false },
+          { type: 'separator' },
+          { role: 'cut', label: 'Ausschneiden' },
+          { role: 'copy', label: 'Kopieren' },
+          { role: 'paste', label: 'Einfügen' },
+          { label: 'Alles auswählen', accelerator: 'CmdOrCtrl+A', click: send('select-all') },
+          { label: 'Duplizieren', accelerator: 'CmdOrCtrl+D', click: send('duplicate') },
+        ],
+      },
       { role: 'viewMenu' },
       { role: 'windowMenu' },
       {
@@ -115,7 +181,6 @@ app.whenReady().then(async () => {
           },
         ],
       },
-      { role: 'helpMenu' },
     ])
   )
 

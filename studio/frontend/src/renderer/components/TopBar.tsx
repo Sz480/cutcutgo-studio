@@ -5,6 +5,8 @@ type JobState = 'idle' | 'previewing' | 'sending' | 'done' | 'error'
 
 interface Props {
   fileName: string | null
+  dirty: boolean
+  onSave: () => void
   jobState: JobState
   hasDesign: boolean
   tool: 'pen' | 'blade'
@@ -38,7 +40,7 @@ const STATE_DOT: Record<string, string> = {
 }
 
 export function TopBar({
-  fileName, jobState, hasDesign, tool, device, deviceLoading, deviceError,
+  fileName, dirty, onSave, jobState, hasDesign, tool, device, deviceLoading, deviceError,
   onOpenFile, onPreview, onSend, onCancel, onConnect, onDisconnect,
 }: Props) {
   const busy = jobState === 'previewing' || jobState === 'sending'
@@ -48,11 +50,14 @@ export function TopBar({
     <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
       <span className="font-semibold tracking-tight">CutCutGo Studio</span>
       <span className="text-neutral-500 text-sm truncate max-w-[16rem]" title={fileName ?? undefined}>
-        {fileName ?? 'Neues Design'}
+        {fileName ?? 'Neues Projekt'}{dirty && <span className="text-amber-400" title="Ungespeicherte Änderungen"> •</span>}
       </span>
 
-      <button onClick={onOpenFile} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`}>
-        Öffnen…
+      <button onClick={onOpenFile} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`} title="SVG oder Bild hinzufügen (Strg+I)">
+        Importieren…
+      </button>
+      <button onClick={onSave} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`} title="Projekt speichern (Strg+S)">
+        Speichern
       </button>
 
       <div className="flex-1" />
