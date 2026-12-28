@@ -67,6 +67,9 @@ float st_get_realtime_rate(void);
 void st_execute_next_step(void);
 void st_plan_next_move(void);
 
+// True while a planner block is being executed (1.1.1).
+uint8_t st_block_active(void);
+
 // Tool selection
 void st_select_tool(uint8_t tool);
 

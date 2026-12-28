@@ -2,7 +2,15 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
-## v1.1.0 (build id `26122801`, 2026-12-28) - to be confirmed on the machine
+## v1.1.1 (build id `26122802`, 2026-12-28) - to be confirmed on the machine
+
+File: `releases/v1.1.1_build-id-26122802_flash-me.uf2` (604 blocks, UF2 sha256 `21dd04eba3fdf9ed...`, hex sha256 `06e21922dc85b555...`). Fixes two faults found in the 1.1.0 test:
+
+- **Power-off now really ejects the mat.** The shutdown waited only until the Y motor was IDLE, but the mat move runs step by step from a timer and Y is IDLE between two steps: the wait ended after the first step and `stepper_deinit()` stopped the move (same in CutcutGo 1.0). It now waits until the whole planner block is done (`st_block_active()`); the up/down state switches to the new mat state only then, too.
+- **`$IO` analog values.** The ADC module is disabled at start-up (`PMD1 = 0x1101`, bit AD1MD), so every reading timed out (-2). `$IO` now enables the module for the reading and disables it again.
+- After a mat move the step control returns to normal operation (as homing does); before, it stayed in system-motion mode until the next `$H`.
+
+## v1.1.0 (build id `26122801`, 2026-12-28) - tested: button and app share the mat state; power-off eject and analog values failed, fixed in 1.1.1
 
 File: `releases/v1.1.0_build-id-26122801_flash-me.uf2` (603 blocks, UF2 sha256 `dc4c63fd118101b3...`, hex sha256 `0aa061c33e527f75...`). Flash and rollback as for v1.0 (rollback to v1.0: `releases/v1.0_build-id-26122724_flash-me.uf2`).
 

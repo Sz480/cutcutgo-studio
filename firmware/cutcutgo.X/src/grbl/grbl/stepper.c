@@ -349,6 +349,14 @@ void st_go_idle()
 // int8 variables and update position counters only when a segment completes. This can get complicated
 // with probing and homing cycles that require true real-time positions.
 
+/* 1.1.1: true while a planner block is being executed. The burst drive runs a
+ * block step by step from a timer, and a motor is IDLE between two steps, so a
+ * motor state alone does not tell whether a move is finished. */
+uint8_t st_block_active(void)
+{
+    return (*(plan_block_t * volatile *)&pl_block) != NULL;
+}
+
 void st_plan_next_move(void)
 {
     //printString("[st_plan_next_move()]\r\n");

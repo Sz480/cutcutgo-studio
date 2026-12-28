@@ -502,12 +502,17 @@ class DeviceService:
             return None
 
     def jog(self, dx_mm: float, dy_mm: float) -> None:
-        """Move by relative offset; clamps to non-negative positions. Always raises tool."""
+        """Move by relative offset. Always raises tool.
+
+        X stays >= 0 (homed carriage, X0 at the home switch). Y has no limit in
+        either direction: it moves the mat, an endless axis; Home ($H) makes the
+        current mat position Y=0 again.
+        """
         with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
             new_x = max(0.0, self._pos_x + dx_mm)
-            new_y = max(0.0, self._pos_y + dy_mm)
+            new_y = self._pos_y + dy_mm
             cmds = self._device.move_mm_cmd(new_y, new_x)   # note: (mmy, mmx) order
             self._send(self._device, cmds)
             self._pos_x = new_x

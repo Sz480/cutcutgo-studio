@@ -222,10 +222,10 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
                 const hi = range?.max[i] ?? v
                 const changing = v >= 0 && hi - lo > ADC_CHANGING
                 return (
-                  <div key={i} title={v < 0 ? 'Pin wird digital genutzt, nicht gemessen' : `min ${lo} · max ${hi}`}
+                  <div key={i} title={v === -1 ? 'Pin wird digital genutzt, nicht gemessen' : v < 0 ? 'Messung fehlgeschlagen (ADC antwortet nicht)' : `min ${lo} · max ${hi}`}
                     className={`rounded px-1.5 py-1 ${changing ? 'bg-amber-500/20 text-amber-200' : 'bg-neutral-800 text-neutral-300'}`}>
                     <span className="text-neutral-500">AN{i}</span>{' '}
-                    {v < 0 ? <span className="text-neutral-600">–</span> : <span>{v}</span>}
+                    {v === -1 ? <span className="text-neutral-600">–</span> : v < 0 ? <span className="text-red-400">×</span> : <span>{v}</span>}
                     {changing && <span aria-hidden className="text-amber-300"> ↕</span>}
                   </div>
                 )

@@ -92,12 +92,12 @@ def test_jog_updates_position():
     svc._device.move_mm_cmd.assert_called_once_with(2.0, 7.0)
 
 
-def test_jog_clamps_to_zero():
+def test_jog_clamps_x_to_zero_but_y_is_endless():
     svc = _make_svc(pos_x=2.0, pos_y=3.0)
     svc.jog(-10.0, -10.0)
     assert svc._pos_x == 0.0
-    assert svc._pos_y == 0.0
-    svc._device.move_mm_cmd.assert_called_once_with(0.0, 0.0)
+    assert svc._pos_y == -7.0          # mat axis: no limit, Home zeroes it
+    svc._device.move_mm_cmd.assert_called_once_with(-7.0, 0.0)
 
 
 def test_jog_sets_tool_state_up():

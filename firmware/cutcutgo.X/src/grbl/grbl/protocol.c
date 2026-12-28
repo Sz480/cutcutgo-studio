@@ -770,8 +770,12 @@ void protocol_exec_rt_system()
             sys.state = STATE_MAT_LOAD_UNLOAD;
             mc_mat_move(-eject_mm);
 
-            /* Wait until mat is unloaded. */
-            while (hal_motor_get_state(&HAL_MOTOR_Y) != HAL_MOTOR_IDLE);
+            /* Wait until mat is unloaded: the whole block, not just the
+             * current step (Y is IDLE between two steps; up to 1.1.0 this
+             * loop ended after the first step and stepper_deinit() stopped
+             * the move). */
+            while (st_block_active() ||
+                   (*(volatile hal_motor_state_t *)&HAL_MOTOR_Y.state != HAL_MOTOR_IDLE));
             sys.mat_loaded = 0;
             sys.mat_feed_mm = 0.0f;
         }
@@ -811,7 +815,7 @@ void protocol_exec_rt_system()
 
                 /* The state check matters: mc_mat_move() runs this handler
                  * again (protocol_execute_realtime) before we fall through. */
-                if ((sys.state == STATE_MAT_LOAD_UNLOAD) && (y_state == HAL_MOTOR_IDLE))
+                if ((sys.state == STATE_MAT_LOAD_UNLOAD) && (y_state == HAL_MOTOR_IDLE) && !st_block_active())
                 {
                     /* Save mat state (absolute, so running twice is harmless). */
                     sys.mat_loaded = sys.pending_mat_loaded;
@@ -820,7 +824,8 @@ void protocol_exec_rt_system()
                     /* Clear shutdown flag. */
                     system_clear_exec_state_flag(EXEC_MAT_LOAD_UNLOAD);
 
-                    /* Done, clear state. */
+                    /* Done: back to normal step control (as homing does). */
+                    sys.step_control = STEP_CONTROL_NORMAL_OP;
                     sys.state = STATE_IDLE;
                 }
             }

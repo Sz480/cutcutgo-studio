@@ -190,6 +190,11 @@ static void system_report_io(void)
   system_print_port('F', ANSELF, TRISF, PORTF);
   system_print_port('G', ANSELG, TRISG, PORTG);
 
+  /* The ADC module is disabled at start-up (CLK_Initialize: PMD1 = 0x1101,
+   * bit 0 = AD1MD); its registers ignore writes until it is enabled. Enable
+   * it for this reading only (PMD is not locked: PMDLOCK is never set). */
+  PMD1CLR = _PMD1_AD1MD_MASK;
+  for (settle = 0; settle < 200u; settle++) { }
   AD1CON1 = 0;                                     /* off while configuring */
   AD1CON2 = 0;                                     /* AVDD/AVSS, no scan, 1 result */
   AD1CON3 = _AD1CON3_ADRC_MASK | (15u << _AD1CON3_SAMC_POSITION); /* internal RC clock, 15 TAD sampling */
@@ -205,6 +210,7 @@ static void system_report_io(void)
   printPgmString("]\r\n");
 
   AD1CON1 = 0;                                     /* ADC off again (reset state) */
+  PMD1SET = _PMD1_AD1MD_MASK;                      /* and the module disabled, as at start-up */
 }
 
 uint8_t system_execute_line(char *line)

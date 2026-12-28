@@ -436,3 +436,12 @@ User wishes: one mat logic for the up/down button and the app, mat always out at
 - Built headless (XC32 4.45, DFP 1.5.259, `-Werror -Wall`): hex sha256 `0aa061c33e527f75e41f278b72cfe2228485a78fe144770d00a3e6e2c96cefeb`, file `releases/v1.1.0_build-id-26122801_flash-me.uf2` (603 blocks, sha256 `dc4c63fd118101b3bb52f2150bfb1ceabe436aa92d51d788f8249e74b5c420c2`).
 - App side: shows "Firmware 1.1.0", loads/ejects with `$MAT` on 1.1.0+ (G-code moves stay for older firmware), takes the mat state from every `?` report, service view "Sensor / Eingänge" polls `$IO` every 0.5 s when "Sensor anzeigen" is on.
 - To test on the machine: `$I` shows `[FW:1.1.0:26122801]`; button load/unload (10 mm now) and the app's mat state follows within 2 s; app load, then power off (hold 4 s) -> mat comes out; app load, jog Y +20, power off -> mat fully out; a pen job still lands where it should; "Sensor anzeigen": cover/uncover the carriage sensor and note which value changes.
+
+## v1.1.0 on the machine, v1.1.1 (build id 26122802, 2026-12-28)
+
+User test of 1.1.0: mat load/unload with the button works and the app follows ("funktioniert sehr gut in Kombination mit der Software"). Faults: power-off does not eject the mat; `$IO` shows no analog values (all inputs "–"); ports read fine, RG6/RG7 toggled (encoder pins).
+- Power-off: the wait `while (Y state != IDLE)` ended after the first step of the burst drive (Y is IDLE between steps, the next step comes from a timer), then `stepper_deinit()` stopped the move. Already so in CutcutGo 1.0. Fix: `st_block_active()` (planner block still running) in the wait and in the mat state toggle.
+- `$IO`: `CLK_Initialize` disables the ADC module (`PMD1 = 0x1101`, AD1MD = bit 0, PMD not locked), its registers ignored the setup and DONE never came (-2 = timeout, shown as "–" by the app, now as a red "×"). Fix: `PMD1CLR` before, `PMD1SET` after the reading.
+- Step control reset to normal after a mat move.
+- Built: hex sha256 `06e21922dc85b5552f9e4717f1b63a3c5e78ce7032922f025bc87a498dc0e5e4`, `releases/v1.1.1_build-id-26122802_flash-me.uf2` (604 blocks, sha256 `21dd04eba3fdf9edbcae35e2acd1310f9243570b76331cebf0e2de6b6c3ef0cd`). No interrupt code touched, 49 vector symbols as before.
+- App: manual Y jog has no limit any more in either direction (mat = endless axis); Home ($H) makes the current position Y=0. X stays >= 0.
