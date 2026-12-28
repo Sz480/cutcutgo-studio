@@ -101,3 +101,101 @@ def find(replies: list[str], parser) -> dict | None:
         if r is not None:
             return r
     return None
+
+
+# ── servo service commands ────────────────────────────────────────────────────
+
+# Firmware v1.0 defaults (motor.c HAL_SERVO_X / HAL_SERVO_Y): d0, kff, kp, ki.
+DEFAULT_SERVO = {
+    "x": {"d0": 10.0, "kff": 1.69, "kp": 0.6, "ki": 0.0},
+    "y": {"d0": 9.0, "kff": 1.58, "kp": 0.6, "ki": 0.0},
+}
+
+COUNTS_PER_MM = {"x": 94.08, "y": 233.12}
+
+# $VS limits in the firmware (counts, mm/s, mm/s^2).
+VS_MAX_COUNTS = {"x": 9000, "y": 6000}
+VS_SPEED = (2.0, 60.0)
+VS_ACCEL = (20.0, 2000.0)
+
+_VS_HEAD = re.compile(r"^\[VS:result=(-?\d+) n=(\d+) dec=(\d+) ms=(\d+)\]$")
+_VT_HEAD = re.compile(r"^\[VT:n=(\d+) window=(\d+)ms\]$")
+_SERIES = re.compile(r"^\[([A-Z]+):(-?\d+(?:,-?\d+)*)\]$")
+
+VS_RESULT_TEXT = {
+    1: "fertig",
+    2: "Abbruch: Schleppfehler zu groß",
+    3: "Abbruch: Achse blockiert",
+    4: "Abbruch: Zeitüberschreitung",
+}
+
+
+def _series(replies: list[str]) -> dict[str, list[int]]:
+    out: dict[str, list[int]] = {}
+    for line in replies:
+        m = _SERIES.match(line.strip())
+        if m:
+            out.setdefault(m.group(1), []).extend(int(v) for v in m.group(2).split(","))
+    return out
+
+
+def parse_vs(replies: list[str]) -> dict | None:
+    """Parse a $VS reply: header plus XP/YP (counts from the start) and XU/YU (drive x10 %)."""
+    head = None
+    for line in replies:
+        head = _VS_HEAD.match(line.strip())
+        if head:
+            break
+    if not head:
+        return None
+    result, n, dec, ms = (int(g) for g in head.groups())
+    s = _series(replies)
+    return {
+        "result": result,
+        "result_text": VS_RESULT_TEXT.get(result, f"Ergebnis {result}"),
+        "n": n,
+        "dt_ms": dec,
+        "duration_ms": ms,
+        "x_counts": s.get("XP", [])[:n],
+        "y_counts": s.get("YP", [])[:n],
+        "x_drive": [v / 10.0 for v in s.get("XU", [])[:n]],
+        "y_drive": [v / 10.0 for v in s.get("YU", [])[:n]],
+    }
+
+
+def parse_vt(replies: list[str]) -> dict | None:
+    """Parse a $VT=0 reply: following error per window (counts), mean and max per axis."""
+    head = None
+    for line in replies:
+        head = _VT_HEAD.match(line.strip())
+        if head:
+            break
+    if not head:
+        return None
+    n, window = int(head.group(1)), int(head.group(2))
+    s = _series(replies)
+    return {
+        "n": n,
+        "window_ms": window,
+        "x_mean": s.get("EXMEAN", [])[:n],
+        "y_mean": s.get("EYMEAN", [])[:n],
+        "x_max": s.get("EXMAX", [])[:n],
+        "y_max": s.get("EYMAX", [])[:n],
+    }
+
+
+def blocked_reason(cmd: str) -> str | None:
+    """Commands the app never sends from the terminal (they can hang or unlock the machine)."""
+    c = cmd.strip()
+    if "\x18" in c:
+        return "Ctrl-X (Soft-Reset) ist gesperrt."
+    if "!" in c:
+        return "'!' (Feed-Hold) ist gesperrt."
+    up = c.upper().replace(" ", "")
+    if up.startswith("$X"):
+        return "'$X' (Alarm entsperren) ist gesperrt."
+    if up.startswith("$RST"):
+        return "'$RST' (Einstellungen zurücksetzen) ist gesperrt."
+    if up.startswith("T2"):
+        return "'T2' gibt es nicht und hängt die Firmware auf (Stift = T0, Messer = T1)."
+    return None

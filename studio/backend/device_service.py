@@ -77,6 +77,9 @@ class DeviceService:
         self.transcript_path: str | None = None   # serial transcript file of this connection
         self.firmware: dict | None = None         # parsed $I reply, see grbl_protocol.parse_version
         self.servo_settings: dict | None = None   # parsed $VG reply (servo firmware only)
+        # Job analysis: when armed, the next job is recorded with $VT and $POS.
+        self.joblog_armed: bool = False
+        self.last_joblog: dict | None = None
 
     @contextmanager
     def _exclusive(self):
@@ -109,9 +112,16 @@ class DeviceService:
             d.cancel_check = cancel_event.is_set
             d.y_ref_job = False
             self._log("--  job start")
+            recording = self.joblog_armed and self.servo_firmware
+            pos_before = None
+            if recording:
+                pos_before = self._joblog_start(d)
             try:
                 result = fn(d)
                 self._wait_until_idle(d, cancel_event)
+                if recording:
+                    recording = False
+                    self._joblog_finish(d, pos_before, cancelled=False)
                 # plot() ends with G01Y0: the mat is back where it was at job
                 # start, so the mat state is unchanged and Y tracking restarts.
                 self._pos_y = 0.0
@@ -121,6 +131,9 @@ class DeviceService:
                 self._stop_and_raise_tool(d)
                 d.tool_up = True
                 self._tool_state = "up"
+                if recording:
+                    recording = False
+                    self._joblog_finish(d, pos_before, cancelled=True)
                 raise
             finally:
                 d.cancel_check = None
@@ -258,6 +271,114 @@ class DeviceService:
             raise RuntimeError(f"Firmware rejected speed factor {factor}: {replies}")
         if self.servo_settings is not None:
             self.servo_settings["speed_factor"] = factor
+
+    # ── job analysis ($VT, $POS) ─────────────────────────────────────────────
+
+    def _read_pos(self, d: "CricutMaker") -> dict | None:
+        try:
+            return gp.find(self._send_raw_with_replies(d, b"$POS", timeout_s=5.0), gp.parse_pos)
+        except Exception:
+            return None
+
+    def _joblog_start(self, d: "CricutMaker") -> dict | None:
+        pos = self._read_pos(d)
+        self._send_raw_with_replies(d, b"$VT=1", timeout_s=5.0)
+        return pos
+
+    def _joblog_finish(self, d: "CricutMaker", pos_before: dict | None, cancelled: bool) -> None:
+        """Stop the following-error log and keep it with the encoder error counters."""
+        try:
+            log = gp.parse_vt(self._send_raw_with_replies(d, b"$VT=0", timeout_s=10.0))
+            pos_after = self._read_pos(d)
+        except Exception as exc:
+            self._log(f"--  job log failed: {exc}")
+            return
+        errors = None
+        if pos_before and pos_after:
+            errors = {
+                "x": pos_after["x_errors"] - pos_before["x_errors"],
+                "y": pos_after["y_errors"] - pos_before["y_errors"],
+            }
+        self.last_joblog = {
+            "time": datetime.datetime.now().isoformat(timespec="seconds"),
+            "cancelled": cancelled,
+            "log": log,
+            "encoder_errors": errors,
+            "counts_per_mm": gp.COUNTS_PER_MM,
+        }
+        self.joblog_armed = False
+
+    # ── servo service ────────────────────────────────────────────────────────
+
+    def _require_servo(self) -> "CricutMaker":
+        if self._device is None:
+            raise RuntimeError("Device not connected")
+        if not self.servo_firmware:
+            raise RuntimeError("Firmware ohne Servoantrieb: Funktion nicht verfügbar")
+        return self._device
+
+    def read_servo(self) -> dict | None:
+        with self._exclusive():
+            d = self._require_servo()
+            self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
+            return self.servo_settings
+
+    def set_servo_params(self, x: dict, y: dict) -> dict | None:
+        """$VP with d0, kff, kp, ki per axis (firmware accepts it only in Idle)."""
+        vals = [x["d0"], x["kff"], x["kp"], x["ki"], y["d0"], y["kff"], y["kp"], y["ki"]]
+        cmd = "$VP=" + ",".join(f"{v:.3f}" for v in vals)
+        with self._exclusive():
+            d = self._require_servo()
+            replies = self._send_raw_with_replies(d, cmd.encode("ascii"), timeout_s=5.0)
+            if not replies or replies[-1] != "ok":
+                raise RuntimeError(f"Firmware hat die Werte abgelehnt: {replies[-1] if replies else 'keine Antwort'}")
+            self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
+            return self.servo_settings
+
+    def set_servo_mode(self, servo: bool) -> dict | None:
+        with self._exclusive():
+            d = self._require_servo()
+            self._send_raw_with_replies(d, b"$VM=1" if servo else b"$VM=0", timeout_s=5.0)
+            self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
+            return self.servo_settings
+
+    def read_counters(self) -> dict | None:
+        with self._exclusive():
+            d = self._require_servo()
+            return self._read_pos(d)
+
+    def servo_test(self, axis: str, distance_mm: float, speed: float, accel: float) -> dict:
+        """Home, then one $VS move away from home and one back; returns both traces.
+
+        Tool stays up (homing raises it). Positive counts move away from home.
+        """
+        counts = round(distance_mm * gp.COUNTS_PER_MM[axis])
+        if not 0 < counts <= gp.VS_MAX_COUNTS[axis]:
+            raise ValueError("Strecke außerhalb des erlaubten Bereichs")
+        with self._exclusive():
+            d = self._require_servo()
+            self._send(d, [b"$H"])
+            self._wait_until_idle(d, threading.Event(), timeout_s=60.0)
+            d.tool_up = True
+            self._tool_state = "up"
+            self._pos_x = 0.0
+            self._pos_y = 0.0
+            runs = []
+            for sign in (1, -1):
+                dx, dy = (sign * counts, 0) if axis == "x" else (0, sign * counts)
+                cmd = f"$VS={dx},{dy},{speed:g},{accel:g}".encode("ascii")
+                replies = self._send_raw_with_replies(d, cmd, timeout_s=40.0)
+                trace = gp.parse_vs(replies)
+                if trace is None:
+                    raise RuntimeError(f"Keine Testfahrt-Daten: {replies[-1] if replies else 'keine Antwort'}")
+                trace["command_counts"] = dx if axis == "x" else dy
+                runs.append(trace)
+                if trace["result"] != 1:
+                    break
+            return {
+                "axis": axis, "distance_mm": distance_mm, "speed": speed, "accel": accel,
+                "counts_per_mm": gp.COUNTS_PER_MM[axis], "runs": runs,
+            }
 
     def query(self, cmd: str, timeout_s: float = 15.0) -> list[str]:
         """Send one command and return all reply lines up to ok/error."""
@@ -473,6 +594,9 @@ class DeviceService:
             self._mat_feed_mm = load_mm if action == "load" else 0.0
 
     def send_raw(self, cmd: str) -> None:
+        reason = gp.blocked_reason(cmd)
+        if reason:
+            raise ValueError(reason)
         with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")

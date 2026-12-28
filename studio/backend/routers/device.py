@@ -138,6 +138,8 @@ def device_raw(req: RawCommandRequest) -> dict:
         raise HTTPException(status_code=409, detail="Device not connected")
     try:
         svc.send_raw(req.cmd)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     except DeviceBusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:

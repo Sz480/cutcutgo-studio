@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from studio.backend.routers import device, media, job, import_file
+from studio.backend.routers import device, media, job, import_file, service
 
 APP_VERSION = "1.0.0"
 
@@ -37,6 +37,7 @@ app.include_router(device.router, prefix="/api/device", tags=["device"])
 app.include_router(media.router, prefix="/api/media", tags=["media"])
 app.include_router(job.router, prefix="/api/job", tags=["job"])
 app.include_router(import_file.router, prefix="/api/import", tags=["import"])
+app.include_router(service.router, prefix="/api/service", tags=["service"])
 
 
 @app.get("/api/health")
