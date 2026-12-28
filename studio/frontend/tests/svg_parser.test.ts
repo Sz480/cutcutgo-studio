@@ -274,3 +274,41 @@ describe('curve resolution', () => {
     expect(coarse).toBeLessThan(fine)
   })
 })
+
+describe('path syntax as written by Inkscape and other tools', () => {
+  const doc = (d: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100"><path d="${d}" /></svg>`
+  const pts = (d: string) => parseSvgToMmPaths(doc(d)).paths
+
+  it('repeated relative pairs after m are relative to the previous point', () => {
+    // square 10 x 10 drawn with implicit relative linetos
+    const [p] = pts('m 10,10 10,0 0,10 -10,0 z')
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1])
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10, 6)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(10, 6)
+    expect(p.length).toBe(5)
+  })
+
+  it('repeated relative cubic segments chain from the previous end point', () => {
+    const [p] = pts('m 0,0 c 0,0 10,0 10,0 0,0 10,0 10,0')
+    const xs = p.map(q => q[0])
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(20, 6)
+  })
+
+  it('reads compact numbers without separators', () => {
+    const [p] = pts('M0,0L10-0.5.5.5')   // -> (10,-0.5) then implicit L (0.5, 0.5)
+    expect(p.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))).toBe(true)
+    expect(p.length).toBe(3)
+  })
+
+  it('reads arc flags written without separators', () => {
+    const [p] = pts('M0,10a10 10 0 0120 0')   // half circle from (0,10) to (20,10)
+    const ys = p.map(q => q[1])
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(10, 1)
+  })
+
+  it('continues from the subpath start after z', () => {
+    const [p] = pts('M 0,0 L 10,0 L 10,10 Z L 0,10')
+    expect(p[p.length - 1]).toEqual([0, 10])
+  })
+})

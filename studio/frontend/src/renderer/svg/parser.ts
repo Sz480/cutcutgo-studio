@@ -261,6 +261,7 @@ function samplePathDataToSvgCoords(
       }
       case 'Z':
         current.push([startX, startY])
+        cx = startX; cy = startY   // the current point returns to the subpath start
         break
     }
   }
@@ -391,7 +392,36 @@ function getComposedTransform(el: Element): number[] | null {
   return composed
 }
 
-// SVG path command parser — handles all standard commands: M L H V C S Q T A Z
+// Split the argument string of one path command into numbers. Handles compact notation as
+// written by Inkscape and other tools: "-1.2-3.4" (sign starts a new number), ".5.5" (a second
+// decimal point starts a new number), exponents ("2.5e-6"), and for arcs the two flags, which
+// may be written without separators ("a10 10 0 01 20 0" = flags 0 and 1, then x = 20).
+const NUMBER_RE = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y
+
+function parsePathNumbers(s: string, isArc: boolean): number[] {
+  const out: number[] = []
+  let pos = 0
+  while (pos < s.length) {
+    const ch = s[pos]
+    if (ch === ' ' || ch === ',' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f') { pos++; continue }
+    const k = out.length % 7
+    if (isArc && (k === 3 || k === 4) && (ch === '0' || ch === '1')) {
+      out.push(ch === '1' ? 1 : 0)
+      pos++
+      continue
+    }
+    NUMBER_RE.lastIndex = pos
+    const m = NUMBER_RE.exec(s)
+    if (!m) break            // malformed rest: stop here, keep what was parsed
+    out.push(parseFloat(m[0]))
+    pos = NUMBER_RE.lastIndex
+  }
+  return out
+}
+
+// SVG path command parser: all commands M L H V C S Q T A Z, absolute and relative.
+// Relative coordinates are relative to the current point at the start of EACH segment, also for
+// implicit repetitions ("l 10,0 0,10" = two segments; "m 0,0 10,0" = moveto then lineto).
 function parseSvgPath(d: string): Array<any> {
   const cmds: any[] = []
   const re = /([MLHVCSQTAZmlhvcsqtaz])([^MLHVCSQTAZmlhvcsqtaz]*)/g
@@ -405,65 +435,69 @@ function parseSvgPath(d: string): Array<any> {
   while ((m = re.exec(d)) !== null) {
     const letter = m[1]
     const type = letter.toUpperCase()
-    const isRel = letter !== letter.toUpperCase()
-    const nums = m[2].trim().split(/[\s,]+/).filter(Boolean).map(Number)
-    const ox = isRel ? lastX : 0
-    const oy = isRel ? lastY : 0
+    const isRel = letter !== type
+    const nums = parsePathNumbers(m[2], type === 'A')
+    // Origin of relative coordinates: the current point before each segment.
+    const ox = () => (isRel ? lastX : 0)
+    const oy = () => (isRel ? lastY : 0)
 
     // Only C/S maintain lastCubicCP; only Q/T maintain lastQuadCP
     if (type !== 'C' && type !== 'S') lastCubicCP = null
     if (type !== 'Q' && type !== 'T') lastQuadCP = null
 
     if (type === 'M') {
-      for (let i = 0; i < nums.length; i += 2) {
-        const x = nums[i] + ox, y = nums[i+1] + oy
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        const x = nums[i] + ox(), y = nums[i+1] + oy()
         cmds.push({ type: i === 0 ? 'M' : 'L', x, y })
         if (i === 0) { subpathStartX = x; subpathStartY = y }
         lastX = x; lastY = y
       }
     } else if (type === 'L') {
-      for (let i = 0; i < nums.length; i += 2) {
-        const x = nums[i] + ox, y = nums[i+1] + oy
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        const x = nums[i] + ox(), y = nums[i+1] + oy()
         cmds.push({ type: 'L', x, y })
         lastX = x; lastY = y
       }
     } else if (type === 'H') {
       for (let i = 0; i < nums.length; i++) {
-        const x = nums[i] + ox
+        const x = nums[i] + ox()
         cmds.push({ type: 'L', x, y: lastY })
         lastX = x
       }
     } else if (type === 'V') {
       for (let i = 0; i < nums.length; i++) {
-        const y = nums[i] + oy
+        const y = nums[i] + oy()
         cmds.push({ type: 'L', x: lastX, y })
         lastY = y
       }
     } else if (type === 'C') {
-      for (let i = 0; i < nums.length; i += 6) {
-        const x1 = nums[i]+ox, y1 = nums[i+1]+oy
-        const x2 = nums[i+2]+ox, y2 = nums[i+3]+oy
-        const x = nums[i+4]+ox, y = nums[i+5]+oy
+      for (let i = 0; i + 5 < nums.length; i += 6) {
+        const bx = ox(), by = oy()
+        const x1 = nums[i]+bx, y1 = nums[i+1]+by
+        const x2 = nums[i+2]+bx, y2 = nums[i+3]+by
+        const x = nums[i+4]+bx, y = nums[i+5]+by
         cmds.push({ type: 'C', x1, y1, x2, y2, x, y })
         lastCubicCP = { x: x2, y: y2 }
         lastX = x; lastY = y
       }
     } else if (type === 'S') {
-      for (let i = 0; i < nums.length; i += 4) {
+      for (let i = 0; i + 3 < nums.length; i += 4) {
+        const bx = ox(), by = oy()
         // Reflect previous cubic second control point (or use current point if none)
         const x1 = lastCubicCP ? 2 * lastX - lastCubicCP.x : lastX
         const y1 = lastCubicCP ? 2 * lastY - lastCubicCP.y : lastY
-        const x2 = nums[i]+ox, y2 = nums[i+1]+oy
-        const x = nums[i+2]+ox, y = nums[i+3]+oy
+        const x2 = nums[i]+bx, y2 = nums[i+1]+by
+        const x = nums[i+2]+bx, y = nums[i+3]+by
         cmds.push({ type: 'C', x1, y1, x2, y2, x, y })
         lastCubicCP = { x: x2, y: y2 }
         lastX = x; lastY = y
       }
     } else if (type === 'Q') {
-      // Quadratic bezier → convert to cubic
-      for (let i = 0; i < nums.length; i += 4) {
-        const qx = nums[i]+ox, qy = nums[i+1]+oy
-        const x = nums[i+2]+ox, y = nums[i+3]+oy
+      // Quadratic bezier -> cubic
+      for (let i = 0; i + 3 < nums.length; i += 4) {
+        const bx = ox(), by = oy()
+        const qx = nums[i]+bx, qy = nums[i+1]+by
+        const x = nums[i+2]+bx, y = nums[i+3]+by
         // Elevate degree: cp1 = p0 + 2/3*(q-p0), cp2 = p3 + 2/3*(q-p3)
         const x1 = lastX + (2/3) * (qx - lastX)
         const y1 = lastY + (2/3) * (qy - lastY)
@@ -474,11 +508,12 @@ function parseSvgPath(d: string): Array<any> {
         lastX = x; lastY = y
       }
     } else if (type === 'T') {
-      // Smooth quadratic → reflect previous quad control point, then convert to cubic
-      for (let i = 0; i < nums.length; i += 2) {
+      // Smooth quadratic: reflect previous quad control point, then convert to cubic
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        const bx = ox(), by = oy()
         const qx = lastQuadCP ? 2 * lastX - lastQuadCP.x : lastX
         const qy = lastQuadCP ? 2 * lastY - lastQuadCP.y : lastY
-        const x = nums[i]+ox, y = nums[i+1]+oy
+        const x = nums[i]+bx, y = nums[i+1]+by
         const x1 = lastX + (2/3) * (qx - lastX)
         const y1 = lastY + (2/3) * (qy - lastY)
         const x2 = x + (2/3) * (qx - x)
@@ -488,15 +523,19 @@ function parseSvgPath(d: string): Array<any> {
         lastX = x; lastY = y
       }
     } else if (type === 'A') {
-      for (let i = 0; i < nums.length; i += 7) {
+      for (let i = 0; i + 6 < nums.length; i += 7) {
         const rx = Math.abs(nums[i]), ry = Math.abs(nums[i+1])
         const xRot = nums[i+2]
         const largeArc = nums[i+3] !== 0
         const sweep = nums[i+4] !== 0
-        const x = nums[i+5]+ox, y = nums[i+6]+oy
-        const arcs = arcToCubics(lastX, lastY, rx, ry, xRot, largeArc, sweep, x, y)
-        for (const a of arcs) {
-          cmds.push({ type: 'C', x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, x: a.x, y: a.y })
+        const x = nums[i+5]+ox(), y = nums[i+6]+oy()
+        if (rx === 0 || ry === 0) {
+          cmds.push({ type: 'L', x, y })          // SVG spec: zero radius = straight line
+        } else {
+          const arcs = arcToCubics(lastX, lastY, rx, ry, xRot, largeArc, sweep, x, y)
+          for (const a of arcs) {
+            cmds.push({ type: 'C', x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, x: a.x, y: a.y })
+          }
         }
         lastX = x; lastY = y
       }
