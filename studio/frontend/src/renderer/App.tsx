@@ -1,17 +1,18 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { loadSettings, saveSettings, loadUnit, saveUnit } from './settingsStorage'
 import { formatLength, type Unit } from './view/units'
 import type { CutSettings, PathList, MediaPreset } from './types'
 import { api } from './api/client'
 import { parseSvgToMmPaths } from './svg/parser'
-import { bbox } from './view/viewport'
+import { docReducer, emptyDoc, jobPaths, makeObject, place, unionBox, type ObjectPatch } from './doc/document'
+import { CUT_WIDTH_MM } from './view/units'
 import { useDevice } from './hooks/useDevice'
 import { useJob } from './hooks/useJob'
 import { useImport } from './hooks/useImport'
 import { TopBar } from './components/TopBar'
 import { ToolRail } from './components/ToolRail'
 import { MatCanvas } from './components/MatCanvas'
-import { DesignPanel, MIN_SCALE, MAX_SCALE } from './components/DesignPanel'
+import { DesignPanel } from './components/DesignPanel'
 import { SettingsPanel } from './components/SettingsPanel'
 import { MatPanel } from './components/MatPanel'
 import { MotionTestPanel } from './components/MotionTestPanel'
@@ -31,10 +32,9 @@ export default function App() {
   const [settings, setSettings] = useState<CutSettings>(() => loadSettings())
   useEffect(() => { saveSettings(settings) }, [settings])
   const [mediaPresets, setMediaPresets] = useState<MediaPreset[]>([])
-  const [parsedPaths, setParsedPaths] = useState<PathList | null>(null)
+  const [doc, dispatch] = useReducer(docReducer, emptyDoc)
   const [fileName, setFileName] = useState<string | null>(null)
   const [svgWarning, setSvgWarning] = useState<string | null>(null)
-  const [scale, setScale] = useState<number>(1.0)
   const [showImportPanel, setShowImportPanel] = useState(false)
   const [tab, setTab] = useState<Tab>('design')
   const [cursorMm, setCursorMm] = useState<[number, number] | null>(null)
@@ -58,6 +58,29 @@ export default function App() {
   useEffect(() => {
     api.listMedia().then(setMediaPresets).catch(() => {})
   }, [])
+
+  // Any change of the design makes an old preview wrong.
+  const docRef = useRef(doc)
+  docRef.current = doc
+  useEffect(() => { reset() }, [doc.objects, reset])
+
+  /** Adds an object next to the existing ones (left to right, then the next row). */
+  const addObject = useCallback((name: string, paths: PathList) => {
+    if (paths.length === 0) return
+    const margin = unit === 'in' ? 6.35 : 10
+    const gap = 5
+    const o = makeObject(name, paths)
+    const size = place(o).box
+    const all = unionBox(docRef.current.objects.map(x => place(x).box))
+    let x = margin, y = margin
+    if (all) {
+      const usable = Math.min(settings.media_width_mm, CUT_WIDTH_MM)
+      if (all.x + all.w + gap + size.w <= usable) { x = all.x + all.w + gap; y = all.y }
+      else { x = margin; y = all.y + all.h + gap }
+    }
+    dispatch({ type: 'add', objects: [{ ...o, x, y }] })
+    setTab('design')
+  }, [unit, settings.media_width_mm])
 
   const handleOpenFile = useCallback(() => {
     const input = document.createElement('input')
@@ -98,10 +121,7 @@ export default function App() {
           (msg) => setSvgWarning(msg),
           appHandledTextWarning,
         )
-        setParsedPaths(parsedSvg.paths)
-        setScale(1.0)
-        setTab('design')
-        reset()
+        addObject(file.name.replace(/\.svg$/i, ''), parsedSvg.paths)
       } else if (ext === 'png' || ext === 'jpg' || ext === 'jpeg') {
         setFileName(file.name)
         importHook.setFile(file)
@@ -110,54 +130,82 @@ export default function App() {
       }
     }
     input.click()
-  }, [reset, importHook.setFile, importHook.setParams, importHook.params.media_width_mm, settings.media_width_mm])
+  }, [addObject, importHook.setFile, importHook.setParams, importHook.params.media_width_mm, settings.media_width_mm])
 
   const handleImportAccept = useCallback((enabledColors?: Set<string>) => {
     const paths = importHook.accept(enabledColors)
     if (paths && paths.length > 0) {
-      setParsedPaths(paths)
-      setScale(1.0)
-      setTab('design')
-      reset()
+      addObject((importHook.file?.name ?? 'Bild').replace(/\.(png|jpe?g)$/i, ''), paths)
     }
     setShowImportPanel(false)
     importHook.reset()
-  }, [importHook.accept, importHook.reset, reset])
+  }, [importHook.accept, importHook.reset, importHook.file, addObject])
 
   const handleImportCancel = useCallback(() => {
     setShowImportPanel(false)
     importHook.reset()
   }, [importHook.reset])
 
-  const handlePreview = useCallback(() => {
-    if (!parsedPaths) return
-    const scaled = parsedPaths.map(p => p.map(([x, y]) => [x * scale, y * scale] as [number, number]))
-    preview({ paths: scaled, settings })
-  }, [parsedPaths, settings, scale, preview])
+  // The job: all visible objects at their mat position. Positions are absolute,
+  // so the old global offsets are always 0.
+  const job = useCallback(() => ({
+    paths: jobPaths(doc.objects),
+    settings: { ...settings, x_offset: 0, y_offset: 0 },
+  }), [doc.objects, settings])
 
-  const handleSend = useCallback(() => {
-    if (!parsedPaths) return
-    const scaled = parsedPaths.map(p => p.map(([x, y]) => [x * scale, y * scale] as [number, number]))
-    send({ paths: scaled, settings })
-  }, [parsedPaths, settings, scale, send])
+  const handlePreview = useCallback(() => { preview(job()) }, [job, preview])
+  const handleSend = useCallback(() => { send(job()) }, [job, send])
 
-  const handleOffsetChange = useCallback((x: number, y: number) => {
-    setSettings(s => ({ ...s, x_offset: Math.round(x * 10) / 10, y_offset: Math.round(y * 10) / 10 }))
-    reset()
-  }, [reset])
+  const update = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches }), [])
+  const liveUpdate = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches, record: false }), [])
+  const beginEdit = useCallback(() => dispatch({ type: 'checkpoint' }), [])
+  const select = useCallback((ids: string[]) => dispatch({ type: 'select', ids }), [])
+  const duplicate = useCallback(() => dispatch({ type: 'duplicate', ids: docRef.current.selected, offsetMm: 5 }), [])
+  const remove = useCallback(() => dispatch({ type: 'remove', ids: docRef.current.selected }), [])
 
-  const handleScaleChange = useCallback((s: number) => {
-    setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.round(s * 1000) / 1000)))
-    reset()
-  }, [reset])
+  // Shortcuts: undo/redo, duplicate, delete, select all, arrows move (Shift: 10x).
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
+      const ctrl = e.ctrlKey || e.metaKey
+      const k = e.key.toLowerCase()
+      const st = docRef.current
+      if (ctrl && k === 'z' && !e.shiftKey) dispatch({ type: 'undo' })
+      else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) dispatch({ type: 'redo' })
+      else if (ctrl && k === 'd') duplicate()
+      else if (ctrl && k === 'a') dispatch({ type: 'select', ids: st.objects.map(o => o.id) })
+      else if (e.key === 'Delete' || e.key === 'Backspace') remove()
+      else if (e.key === 'Escape') dispatch({ type: 'select', ids: [] })
+      else if (e.key.startsWith('Arrow') && st.selected.length > 0) {
+        const step = (unit === 'in' ? 25.4 / 16 : 1) * (e.shiftKey ? 10 : 1)
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        const patches: Record<string, ObjectPatch> = {}
+        for (const o of st.objects) if (st.selected.includes(o.id)) patches[o.id] = { x: o.x + dx, y: o.y + dy }
+        dispatch({ type: 'update', patches })
+      } else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [duplicate, remove, unit])
 
-  const designBounds = useMemo(() => bbox(parsedPaths), [parsedPaths])
-  const hasDesign = !!designBounds
+  const visibleBox = useMemo(
+    () => unionBox(doc.objects.filter(o => o.visible).map(o => place(o).box)),
+    [doc.objects],
+  )
+  const selectionBox = useMemo(
+    () => unionBox(doc.objects.filter(o => doc.selected.includes(o.id)).map(o => place(o).box)),
+    [doc.objects, doc.selected],
+  )
+  const hasDesign = !!visibleBox
+  const titleName = doc.objects.length > 1 ? `${doc.objects.length} Objekte` : fileName
 
   return (
     <div className="flex flex-col h-screen bg-neutral-950 text-neutral-100">
       <TopBar
-        fileName={fileName}
+        fileName={titleName}
         jobState={jobState}
         hasDesign={hasDesign}
         tool={settings.tool}
@@ -187,15 +235,14 @@ export default function App() {
         <ToolRail onOpenFile={handleOpenFile} onFit={() => setFitToken(t => t + 1)} />
 
         <MatCanvas
-          paths={parsedPaths}
+          objects={doc.objects}
+          selected={doc.selected}
           previewPaths={previewPaths}
-          scale={scale}
-          xOffsetMm={settings.x_offset}
-          yOffsetMm={settings.y_offset}
           matWidthMm={settings.media_width_mm}
           matHeightMm={settings.media_height_mm}
-          onOffsetChange={handleOffsetChange}
-          onScaleChange={handleScaleChange}
+          onSelect={select}
+          onBeginEdit={beginEdit}
+          onLiveUpdate={liveUpdate}
           onCursor={setCursorMm}
           onZoom={setZoom}
           fitToken={fitToken}
@@ -221,15 +268,16 @@ export default function App() {
           <div className="flex-1 overflow-y-auto p-3">
             {tab === 'design' && (
               <DesignPanel
-                bounds={designBounds}
-                scale={scale}
-                xOffsetMm={settings.x_offset}
-                yOffsetMm={settings.y_offset}
+                objects={doc.objects}
+                selected={doc.selected}
                 matWidthMm={settings.media_width_mm}
                 matHeightMm={settings.media_height_mm}
-                onOffsetChange={handleOffsetChange}
-                onScaleChange={handleScaleChange}
                 unit={unit}
+                onUpdate={update}
+                onSelect={select}
+                onDuplicate={duplicate}
+                onDelete={remove}
+                onReorder={(id, delta) => dispatch({ type: 'reorder', id, delta })}
               />
             )}
             {tab === 'material' && (
@@ -255,9 +303,11 @@ export default function App() {
       <footer className="flex items-center gap-4 h-7 px-3 text-[11px] text-neutral-500 bg-neutral-900 border-t border-neutral-800">
         <span className="w-40">{cursorMm ? `X ${formatLength(cursorMm[0], unit)}  Y ${formatLength(cursorMm[1], unit)}` : ''}</span>
         <span>
-          {designBounds
-            ? `Design ${formatLength(designBounds.w * scale, unit)} × ${formatLength(designBounds.h * scale, unit)}`
-            : 'Kein Design'}
+          {selectionBox
+            ? `Auswahl ${doc.selected.length} · ${formatLength(selectionBox.w, unit)} × ${formatLength(selectionBox.h, unit)}`
+            : visibleBox
+              ? `Design ${formatLength(visibleBox.w, unit)} × ${formatLength(visibleBox.h, unit)}`
+              : 'Kein Design'}
         </span>
         <span>{settings.tool === 'pen' ? 'Stift' : 'Messer'} · {
           { slow: 'Langsam', normal: 'Normal', fast: 'Schnell' }[settings.speed_mode]

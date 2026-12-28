@@ -1,20 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PathList } from '../types'
-import { bbox, fitView, toMm, zoomAt, type View } from '../view/viewport'
+import { fitView, toMm, zoomAt, type View } from '../view/viewport'
 import { CUT_WIDTH_MM, MM_PER_IN, isMultiple, rulerSpec, tickIndices, type Unit } from '../view/units'
+import { localShape, place, unionBox, type DocObject, type ObjectPatch } from '../doc/document'
 
 const RULER = 22 // px
+const CLICK_PX = 3 // movement below this is a click, not a drag
 
 interface Props {
-  paths: PathList | null          // design in mm, before user scale and offset
-  previewPaths: PathList | null   // optimised job paths (already scaled), drawn at the offset
-  scale: number                   // user scale of the design
-  xOffsetMm: number               // design origin on the mat
-  yOffsetMm: number
+  objects: DocObject[]
+  selected: string[]
+  previewPaths: PathList | null   // optimised job paths, absolute mat coordinates
   matWidthMm: number
   matHeightMm: number
-  onOffsetChange: (x: number, y: number) => void
-  onScaleChange: (s: number) => void
+  onSelect: (ids: string[]) => void
+  /** Called once before the first live change of a drag (one undo step per drag). */
+  onBeginEdit: () => void
+  /** Live changes while dragging (not recorded in the undo history). */
+  onLiveUpdate: (patches: Record<string, ObjectPatch>) => void
   onCursor?: (mm: [number, number] | null) => void
   onZoom?: (pxPerMm: number) => void
   /** Increase to make the canvas fit the whole mat again. */
@@ -23,13 +26,14 @@ interface Props {
 }
 
 type Drag =
-  | { kind: 'move'; px: number; py: number; ox: number; oy: number }
-  | { kind: 'scale'; px: number; startScale: number; w: number }
-  | { kind: 'pan'; px: number; py: number; view: View }
+  | { kind: 'move'; px: number; py: number; start: Record<string, { x: number; y: number }>; begun: boolean;
+      clickSelect: string[] | null }
+  | { kind: 'scale'; px: number; id: string; startScale: number; w: number; begun: boolean }
+  | { kind: 'pan'; px: number; py: number; view: View; moved: boolean }
 
 export function MatCanvas({
-  paths, previewPaths, scale, xOffsetMm, yOffsetMm, matWidthMm, matHeightMm,
-  onOffsetChange, onScaleChange, onCursor, onZoom, fitToken = 0, unit,
+  objects, selected, previewPaths, matWidthMm, matHeightMm,
+  onSelect, onBeginEdit, onLiveUpdate, onCursor, onZoom, fitToken = 0, unit,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })  // real size comes from the ResizeObserver
@@ -71,58 +75,101 @@ export function MatCanvas({
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
 
-  const b = bbox(paths)
-  const design = b
-    ? { x: xOffsetMm + b.x * scale, y: yOffsetMm + b.y * scale, w: b.w * scale, h: b.h * scale }
-    : null
+  const placed = useMemo(() => objects.map(place), [objects])
+  const selSet = new Set(selected)
+  const selBoxes = placed.filter(p => selSet.has(p.obj.id)).map(p => p.box)
+  const selBox = unionBox(selBoxes)
+  const single = selected.length === 1 ? placed.find(p => p.obj.id === selected[0]) ?? null : null
 
   const local = (e: React.PointerEvent) => {
     const r = hostRef.current!.getBoundingClientRect()
     return [e.clientX - r.left - RULER, e.clientY - r.top - RULER] as const
   }
 
+  /** Topmost visible object under the mat point. */
+  const hit = (mx: number, my: number): string | null => {
+    for (let i = placed.length - 1; i >= 0; i--) {
+      const { box, obj } = placed[i]
+      if (!obj.visible) continue
+      const pad = 2 / view.scale   // 2 px tolerance for thin objects
+      if (mx >= box.x - pad && mx <= box.x + box.w + pad && my >= box.y - pad && my <= box.y + box.h + pad) return obj.id
+    }
+    return null
+  }
+
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const [px, py] = local(e)
     const [mx, my] = toMm(view, px, py)
     e.currentTarget.setPointerCapture(e.pointerId)
-    const onDesign = design && e.button === 0 &&
-      mx >= design.x && mx <= design.x + design.w && my >= design.y && my <= design.y + design.h
-    if (onDesign) {
-      setDrag({ kind: 'move', px, py, ox: xOffsetMm, oy: yOffsetMm })
-    } else {
-      setDrag({ kind: 'pan', px, py, view })
+    const id = e.button === 0 ? hit(mx, my) : null
+    if (!id) {
+      setDrag({ kind: 'pan', px, py, view, moved: false })
+      return
     }
+    let sel = selected
+    let clickSelect: string[] | null = null
+    if (e.shiftKey || e.ctrlKey) {
+      // Toggle on click (decided on release, so a drag does not toggle).
+      clickSelect = selSet.has(id) ? selected.filter(s => s !== id) : [...selected, id]
+      if (!selSet.has(id)) { sel = clickSelect; onSelect(sel); clickSelect = null }
+    } else if (!selSet.has(id)) {
+      sel = [id]
+      onSelect(sel)
+    } else if (selected.length > 1) {
+      clickSelect = [id]   // plain click inside a multi-selection selects only this one
+    }
+    const start: Record<string, { x: number; y: number }> = {}
+    for (const o of objects) if (sel.includes(o.id)) start[o.id] = { x: o.x, y: o.y }
+    setDrag({ kind: 'move', px, py, start, begun: false, clickSelect })
   }
 
   const onHandleDown = (e: React.PointerEvent) => {
-    if (!design || !b) return
+    if (!single) return
     e.stopPropagation()
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
     const [px] = local(e)
-    setDrag({ kind: 'scale', px, startScale: scale, w: b.w })
+    setDrag({ kind: 'scale', px, id: single.obj.id, startScale: single.obj.scale, w: single.box.w, begun: false })
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
     const [px, py] = local(e)
     onCursor?.(toMm(view, px, py))
     if (!drag) return
-    if (drag.kind === 'move') {
-      const nx = drag.ox + (px - drag.px) / view.scale
-      const ny = drag.oy + (py - drag.py) / view.scale
-      onOffsetChange(Math.round(nx * 10) / 10, Math.round(ny * 10) / 10)
-    } else if (drag.kind === 'pan') {
+    if (drag.kind === 'pan') {
+      const moved = drag.moved || Math.hypot(px - drag.px, py - drag.py) > CLICK_PX
       setView({ ...drag.view, ox: drag.view.ox + px - drag.px, oy: drag.view.oy + py - drag.py })
-    } else if (drag.kind === 'scale' && drag.w > 0) {
-      onScaleChange(drag.startScale + (px - drag.px) / view.scale / drag.w)
+      if (moved !== drag.moved) setDrag({ ...drag, moved })
+      return
+    }
+    if (drag.kind === 'move') {
+      if (!drag.begun && Math.hypot(px - drag.px, py - drag.py) <= CLICK_PX) return
+      if (!drag.begun) { onBeginEdit(); setDrag({ ...drag, begun: true, clickSelect: null }) }
+      const dx = (px - drag.px) / view.scale
+      const dy = (py - drag.py) / view.scale
+      const patches: Record<string, ObjectPatch> = {}
+      for (const [id, p] of Object.entries(drag.start)) {
+        patches[id] = { x: Math.round((p.x + dx) * 10) / 10, y: Math.round((p.y + dy) * 10) / 10 }
+      }
+      onLiveUpdate(patches)
+      return
+    }
+    if (drag.kind === 'scale' && drag.w > 0) {
+      if (!drag.begun) { onBeginEdit(); setDrag({ ...drag, begun: true }) }
+      const w = Math.max(1, drag.w + (px - drag.px) / view.scale)
+      onLiveUpdate({ [drag.id]: { scale: Math.round(drag.startScale * (w / drag.w) * 1000) / 1000 } })
     }
   }
 
-  const endDrag = () => setDrag(null)
+  const endDrag = () => {
+    if (drag?.kind === 'pan' && !drag.moved) onSelect([])            // click on empty mat
+    if (drag?.kind === 'move' && !drag.begun && drag.clickSelect) onSelect(drag.clickSelect)
+    setDrag(null)
+  }
 
   const s = view.scale
   const plotW = Math.max(0, size.w - RULER)
   const plotH = Math.max(0, size.h - RULER)
-  const cursor = drag?.kind === 'pan' ? 'grabbing' : drag?.kind === 'move' ? 'move' : 'default'
+  const cursor = drag?.kind === 'pan' && drag.moved ? 'grabbing' : drag?.kind === 'move' && drag.begun ? 'move' : 'default'
 
   return (
     <div ref={hostRef} className="relative flex-1 overflow-hidden bg-neutral-800 select-none">
@@ -140,18 +187,14 @@ export function MatCanvas({
         <g transform={`translate(${view.ox} ${view.oy}) scale(${s})`}>
           <MatBackground w={matWidthMm} h={matHeightMm} unit={unit} />
 
-          {paths && (
-            <g transform={`translate(${xOffsetMm} ${yOffsetMm}) scale(${scale})`}>
-              {paths.filter(p => p.length >= 2).map((p, i) => (
-                <polyline key={i} points={p.map(pt => `${pt[0]},${pt[1]}`).join(' ')}
-                  fill="none" stroke="#1f2937" strokeWidth={1.4} vectorEffect="non-scaling-stroke"
-                  strokeLinejoin="round" strokeLinecap="round" />
-              ))}
+          {objects.map(o => o.visible && (
+            <g key={o.id} transform={`translate(${o.x} ${o.y})`}>
+              <Shape paths={localShape(o)} selected={selSet.has(o.id)} />
             </g>
-          )}
+          ))}
 
           {previewPaths && (
-            <g transform={`translate(${xOffsetMm} ${yOffsetMm})`}>
+            <g>
               {previewPaths.filter(p => p.length >= 2).map((p, i) => (
                 <polyline key={i} points={p.map(pt => `${pt[0]},${pt[1]}`).join(' ')}
                   fill="none" stroke="#ef4444" strokeWidth={1.2} vectorEffect="non-scaling-stroke"
@@ -160,19 +203,22 @@ export function MatCanvas({
             </g>
           )}
 
-          {design && (
-            <g pointerEvents="none">
-              <rect x={design.x} y={design.y} width={design.w} height={design.h}
-                fill="none" stroke="#3b82f6" strokeWidth={1} vectorEffect="non-scaling-stroke"
-                strokeDasharray="5 4" />
-            </g>
-          )}
+          <g pointerEvents="none">
+            {selected.length > 1 && selBoxes.map((b, i) => (
+              <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill="none" stroke="#93c5fd"
+                strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="2 3" />
+            ))}
+            {selBox && (
+              <rect x={selBox.x} y={selBox.y} width={selBox.w} height={selBox.h}
+                fill="none" stroke="#3b82f6" strokeWidth={1} vectorEffect="non-scaling-stroke" strokeDasharray="5 4" />
+            )}
+          </g>
         </g>
 
-        {design && (
+        {single && (
           <rect
-            x={view.ox + (design.x + design.w) * s - 6}
-            y={view.oy + (design.y + design.h) * s - 6}
+            x={view.ox + (single.box.x + single.box.w) * s - 6}
+            y={view.oy + (single.box.y + single.box.h) * s - 6}
             width={12} height={12} rx={3}
             fill="#3b82f6" stroke="#fff" strokeWidth={2}
             style={{ cursor: 'nwse-resize' }}
@@ -187,6 +233,19 @@ export function MatCanvas({
     </div>
   )
 }
+
+/** One object's polylines; memoised so moving other objects does not redraw it. */
+const Shape = memo(function Shape({ paths, selected }: { paths: PathList; selected: boolean }) {
+  return (
+    <>
+      {paths.filter(p => p.length >= 2).map((p, i) => (
+        <polyline key={i} points={p.map(pt => `${pt[0]},${pt[1]}`).join(' ')}
+          fill="none" stroke={selected ? '#1d4ed8' : '#1f2937'} strokeWidth={1.4} vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+    </>
+  )
+})
 
 function MatBackground({ w, h, unit }: { w: number; h: number; unit: Unit }) {
   // Grid like the real mat: 1 inch squares (or 1 cm with a stronger line every 5 cm).
