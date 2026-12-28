@@ -14,6 +14,8 @@ if str(_REPO_ROOT) not in sys.path:
 
 from cutcutgo.Cutcutgo import CricutMaker, JobCancelled  # type: ignore[import]
 
+from studio.backend.serial_log import SerialTranscript
+
 
 # How far 'load' pulls the mat in so it sits under the feed rollers.
 #
@@ -71,6 +73,7 @@ class DeviceService:
         self._mat_state: str = "unknown"   # "out" | "loaded" | "unknown"
         self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
         self._cmd_log: deque[str] = deque(maxlen=1000)
+        self.transcript_path: str | None = None   # serial transcript file of this connection
 
     @contextmanager
     def _exclusive(self):
@@ -209,6 +212,10 @@ class DeviceService:
                 # CricutMaker stores the Serial object as self.dev; extract port name from it
                 dev = getattr(self._device, "dev", None)
                 self.port = getattr(dev, "port", None) if dev is not None else None
+                if dev is not None:
+                    # Record all serial traffic in studio/logs/ (see serial_log.py).
+                    self._device.dev = SerialTranscript.open_new(dev)
+                    self.transcript_path = str(self._device.dev.transcript_path)
             except (ValueError, Exception) as exc:
                 self._device = None
                 self.port = None
