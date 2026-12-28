@@ -427,3 +427,12 @@ Cleanup of Build 24 into the first release, see `firmware/RELEASE_NOTES.md`.
 ## v1.0 confirmed on the machine (2026-12-28)
 
 Data `firmware/analysis/v1.0_acceptance_log.txt`. Buttons, homing, USB fine; `$I` = `[VER:1.1h.26122724:]`; `$VG` = `[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.00,VM=1]`; `circle-test.svg` and `pen-test-mixed.svg` drawn, user: everything fits. `$POS` after both jobs: `Xerr=1 Yerr=5`. Tagged `firmware-v1.0`.
+
+## v1.1.0 release candidate (build id 26122801, 2026-12-28)
+
+User wishes: one mat logic for the up/down button and the app, mat always out at power-off, read the carriage sensor, version names X.Y.Z with the build id as build name. See `firmware/RELEASE_NOTES.md`.
+- Findings before the change: `sys_position` is never updated by the drives (only by homing), so the old mat move (system motion to X0 Y+-50 Z0 from `sys_position`) was relative in Y (50 mm each way) and the load/unload syncs G-code Y to 0; `$H` (Z and X only) does the same. The shutdown sequence already ejected the mat, but only when `sys.mat_loaded` was set, which only the button did. The `?` report printed no state name during mat moves (`<|MPos:..>`), which the app read as "unknown".
+- Changed: `grbl.h` (version, `MAT_LOAD_DEFAULT_MM` 10), `system.h` (mat feed/load/move fields), `motion_control.c/.h` (`mc_mat_move(dy)` replaces `mc_mat_load_unload()`), `protocol.c` (one toggle for button and `$MAT`, eject distance = feed + G-code Y taken before the shutdown homing resets Y), `report.c` (`[FW:]`, `Run` for mat/warm-up/shutdown, `|Mat:` field), `system.c` (`$MAT`, `$IO`). No interrupt code touched; same 49 vector symbols as v1.0.
+- Built headless (XC32 4.45, DFP 1.5.259, `-Werror -Wall`): hex sha256 `0aa061c33e527f75e41f278b72cfe2228485a78fe144770d00a3e6e2c96cefeb`, file `releases/v1.1.0_build-id-26122801_flash-me.uf2` (603 blocks, sha256 `dc4c63fd118101b3bb52f2150bfb1ceabe436aa92d51d788f8249e74b5c420c2`).
+- App side: shows "Firmware 1.1.0", loads/ejects with `$MAT` on 1.1.0+ (G-code moves stay for older firmware), takes the mat state from every `?` report, service view "Sensor / Eingänge" polls `$IO` every 0.5 s when "Sensor anzeigen" is on.
+- To test on the machine: `$I` shows `[FW:1.1.0:26122801]`; button load/unload (10 mm now) and the app's mat state follows within 2 s; app load, then power off (hold 4 s) -> mat comes out; app load, jog Y +20, power off -> mat fully out; a pen job still lands where it should; "Sensor anzeigen": cover/uncover the carriage sensor and note which value changes.

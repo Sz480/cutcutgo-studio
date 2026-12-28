@@ -154,8 +154,11 @@ typedef struct {
     float spindle_speed;
   #endif
   uint8_t mat_loaded;          // Cutting mat or support loaded
-  uint8_t pending_mat_loaded;
-  
+  uint8_t pending_mat_loaded;  // Mat state after the running load/unload
+  float mat_feed_mm;           // How far the loaded mat was pulled in (0 when out)
+  float mat_load_mm;           // Distance of the next load (0 = MAT_LOAD_DEFAULT_MM)
+  float mat_move_mm;           // Distance of the running load/unload
+
   /* Warmup */
   uint8_t wu_dir;
   volatile uint16_t wu_speed;

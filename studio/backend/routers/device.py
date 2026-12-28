@@ -22,6 +22,8 @@ def _status(svc) -> DeviceStatus:
         version=svc.version(),
         port=svc.port,
         firmware_build=fw.get("build"),
+        firmware_version=fw.get("release"),
+        mat_firmware=svc.mat_firmware,
         servo=svc.servo_firmware,
         servo_settings=svc.servo_settings,
     )
@@ -90,6 +92,20 @@ def device_tool(req: ToolRequest) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return svc.get_position()
+
+
+@router.get("/io")
+def device_io() -> dict:
+    """Read-only port and analog input dump ('$IO', firmware 1.1.0+)."""
+    svc = get_device_service()
+    if not svc.is_connected():
+        raise HTTPException(status_code=409, detail="Device not connected")
+    try:
+        return svc.read_io()
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @router.post("/mat")

@@ -372,6 +372,7 @@ void report_build_info(char *line)
   printPgmString("[VER:" GRBL_VERSION "." GRBL_VERSION_BUILD ":");
   printString(line);
   report_util_feedback_line_feed();
+  printPgmString("[FW:" CUTCUTGO_FW_VERSION ":" GRBL_VERSION_BUILD "]\r\n"); // CutcutGo release, 1.1.0+
   printPgmString("[OPT:"); // Generate compile-time build option list
   #ifdef VARIABLE_SPINDLE
     serial_write('V');
@@ -504,6 +505,11 @@ void report_realtime_status()
       }
       break;
     case STATE_SLEEP: printPgmString("Sleep"); break;
+    /* CutcutGo states (1.1.0): the machine is moving, report it as such
+     * (up to 1.0 the report had no state name here: "<|MPos:...>"). */
+    case STATE_WARMUP:
+    case STATE_SHUTDOWN:
+    case STATE_MAT_LOAD_UNLOAD: printPgmString("Run"); break;
   }
 
   float wco[N_AXIS];
@@ -651,6 +657,13 @@ void report_realtime_status()
       }  
     }
   #endif
+
+  /* Mat state (1.1.0): loaded 0|1 and how far it was pulled in, so the app
+   * sees loads/unloads done with the up/down button. */
+  printPgmString("|Mat:");
+  print_uint8_base10(sys.mat_loaded);
+  serial_write(',');
+  printFloat(sys.mat_feed_mm, 1);
 
   serial_write('>');
   report_util_line_feed();

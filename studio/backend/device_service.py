@@ -161,10 +161,35 @@ class DeviceService:
                     break
                 state = parse_grbl_status(line)
                 if state != "unknown":
+                    self._apply_mat_field(line)
                     return state
         finally:
             d.dev.timeout = prev
         return "unknown"
+
+    def _apply_mat_field(self, line: bytes) -> None:
+        """Take the mat state from a '?' report of firmware 1.1.0+.
+
+        The firmware owns the mat state there (up/down button, '$MAT', power off
+        all use it). A load or unload, also one done with the button, syncs
+        G-code Y to 0, so the tracked Y restarts at 0 when the state changes.
+        """
+        mat = gp.parse_mat_field(line)
+        if mat is None:
+            return
+        state = "loaded" if mat["loaded"] else "out"
+        feed = mat["feed_mm"] if mat["loaded"] else 0.0
+        if state != self._mat_state or abs(feed - self._mat_feed_mm) > 1e-6:
+            if self._mat_state != "unknown":
+                self._log(f"--  mat state from firmware: {state} ({feed:g} mm)")
+                self._pos_y = 0.0
+            self._mat_state = state
+            self._mat_feed_mm = feed
+
+    @property
+    def mat_firmware(self) -> bool:
+        """Firmware keeps the mat state (1.1.0+): the app uses '$MAT'."""
+        return bool(self.firmware) and gp.mat_supported(self.firmware.get("release"))
 
     def _wait_until_idle(
         self,
@@ -250,6 +275,10 @@ class DeviceService:
             if self.firmware and gp.servo_supported(self.firmware["build"]):
                 self.servo_settings = gp.find(
                     self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
+            if self.mat_firmware:
+                # The firmware knows whether the mat is in (e.g. loaded with the
+                # button before the app connected): take it from a '?' report.
+                self._query_state(d)
         except Exception as exc:
             self._log(f"--  firmware query failed: {exc}")
 
@@ -577,6 +606,9 @@ class DeviceService:
             d = self._device
             if d is None:
                 raise RuntimeError("Device not connected")
+            if self.mat_firmware:
+                self._mat_move_firmware(d, action, load_mm)
+                return
             if action == "load":
                 if self._mat_state == "loaded":
                     return
@@ -593,6 +625,37 @@ class DeviceService:
             self._mat_state = "loaded" if action == "load" else "out"
             self._mat_feed_mm = load_mm if action == "load" else 0.0
 
+    def _mat_move_firmware(self, d: "CricutMaker", action: str, load_mm: float) -> None:
+        """Load/eject with '$MAT' (firmware 1.1.0+), the state the button uses too.
+
+        '$MAT=<mm>' loads (and makes <mm> the button's distance), '$MAT=0'
+        ejects by the stored feed plus any Y moved since. The firmware answers
+        'ok' before the move starts, so wait until a '?' report shows Idle
+        with the requested state, not just Idle.
+        """
+        want_loaded = action == "load"
+        self._send_timed(d, [b"G01Z0F10"])
+        d.tool_up = True
+        self._tool_state = "up"
+        self._query_state(d)
+        if (self._mat_state == "loaded") == want_loaded:
+            return
+        cmd = f"$MAT={load_mm:g}" if want_loaded else "$MAT=0"
+        replies = self._send_raw_with_replies(d, cmd.encode("ascii"), timeout_s=10.0)
+        final = next((r for r in reversed(replies) if gp.is_final(r)), None)
+        if final != "ok":
+            raise RuntimeError(f"Firmware lehnt {cmd} ab: {final or 'keine Antwort'}")
+        deadline = time.monotonic() + 120.0
+        while time.monotonic() < deadline:
+            state = self._query_state(d)
+            if state == "ready" and (self._mat_state == "loaded") == want_loaded:
+                self._pos_y = 0.0
+                return
+            if state == "error":
+                break
+            time.sleep(0.25)
+        raise RuntimeError("Matte: Firmware meldet den neuen Zustand nicht")
+
     def send_raw(self, cmd: str) -> None:
         reason = gp.blocked_reason(cmd)
         if reason:
@@ -602,14 +665,16 @@ class DeviceService:
                 raise RuntimeError("Device not connected")
             self._send_raw_with_replies(self._device, cmd.encode("ascii"))
 
-    def _send_raw_with_replies(self, d: "CricutMaker", cmd: bytes, timeout_s: float = 15.0) -> list[str]:
+    def _send_raw_with_replies(self, d: "CricutMaker", cmd: bytes, timeout_s: float = 15.0,
+                               log: bool = True) -> list[str]:
         """Write one line and log the device's reply lines (up to 'ok' / 'error:N').
 
         Lets the raw terminal show answers such as the `$I` version line.
         Stops at the first ok/error line, an empty read (timeout) or 400 lines. The long
         timeout is for diagnostic commands that block the firmware for seconds ($PUL, $VS).
         """
-        self._log(cmd.decode("ascii", errors="replace"))
+        if log:
+            self._log(cmd.decode("ascii", errors="replace"))
         d.dev.write(cmd + b"\n")
         replies: list[str] = []
         prev = d.dev.timeout
@@ -623,12 +688,32 @@ class DeviceService:
                 if not text:
                     continue
                 replies.append(text)
-                self._log(f"<  {text}")
+                if log:
+                    self._log(f"<  {text}")
                 if text == "ok" or text.startswith("error"):
                     break
         finally:
             d.dev.timeout = prev
         return replies
+
+    def read_io(self) -> dict:
+        """'$IO' (firmware 1.1.0+): ports A..G and analog inputs, read-only.
+
+        Polled by the service view while "Sensor anzeigen" is on, so the
+        replies are not written to the command log.
+        """
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            if not self.mat_firmware:
+                raise RuntimeError("Firmware 1.1.0 oder neuer nötig für $IO")
+            replies = self._send_raw_with_replies(d, b"$IO", timeout_s=3.0, log=False)
+        io = gp.parse_io(replies)
+        if io is None:
+            final = next((r for r in reversed(replies) if gp.is_final(r)), None)
+            raise RuntimeError(f"$IO: keine Messwerte ({final or 'keine Antwort'})")
+        return io
 
     def reset_position(self) -> None:
         """Reset tracked (x, y) to (0, 0) without moving the device."""

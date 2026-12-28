@@ -72,6 +72,8 @@ class DeviceStatus(BaseModel):
     version: Optional[str] = None
     port: Optional[str] = None
     firmware_build: Optional[int] = None
+    firmware_version: Optional[str] = None  # CutcutGo release X.Y.Z (shown in the app), None if unknown
+    mat_firmware: bool = False           # firmware keeps the mat state, has $MAT and $IO (1.1.0+)
     servo: bool = False                  # firmware with servo drive (build >= 26122724)
     servo_settings: Optional[dict] = None  # parsed $VG: x/y params, speed_factor, servo_enabled
 

@@ -1,5 +1,34 @@
 # Firmware release notes
 
+Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
+
+## v1.1.0 (build id `26122801`, 2026-12-28) - to be confirmed on the machine
+
+File: `releases/v1.1.0_build-id-26122801_flash-me.uf2` (603 blocks, UF2 sha256 `dc4c63fd118101b3...`, hex sha256 `0aa061c33e527f75...`). Flash and rollback as for v1.0 (rollback to v1.0: `releases/v1.0_build-id-26122724_flash-me.uf2`).
+
+### What changed against v1.0
+
+- **One mat state for button, app and power-off.** The firmware keeps whether the mat is loaded and how far it was pulled in. The up/down button, the new `$MAT` command and the power-off sequence all use that state, so the button and the app can no longer disagree.
+  - Load distance: 10 mm by default (was 50 mm on the button); `$MAT=<mm>` sets it for later loads, button included, until power-off.
+  - Unload distance: the stored feed plus whatever Y was moved by G-code since (G-code Y is 0 at the loaded position), so a jogged mat still comes fully out.
+  - Mat moves are now a pure relative Y move; before, the move also targeted X0 Z0 absolute.
+- **Power-off ejects the mat** whenever the firmware state says loaded, also when the app loaded it (up to 1.0 only after a button load).
+- **Status report:** `?` ends with `|Mat:<0|1>,<feed mm>` (the app sees button loads), and reports `Run` while the mat moves, during warm-up and shutdown (up to 1.0 the state name was empty: `<|MPos:...>`).
+- **`$IO` diagnostics** (read-only) to find the carriage sensor: ANSEL/TRIS/PORT of ports A..G and one raw reading 0..1023 of each analog input AN0..AN27. Nothing is reconfigured; the ADC, unused elsewhere, is switched on for the reading and off again (polled, no interrupts). Inputs on pins the firmware uses as digital (buttons, motor pins: ANSEL cleared) are not sampled and print -1.
+- `$I` also prints `[FW:1.1.0:26122801]`.
+- Interrupt code unchanged.
+
+### New commands
+
+| Command | Meaning |
+|---|---|
+| `$MAT` | mat state: `[MAT:<loaded 0/1>,<feed mm>,<load distance mm>]` |
+| `$MAT=<mm>` | load by mm (0 < mm <= 50, Idle only; no move if already loaded); the distance is kept for the button |
+| `$MAT=0` | unload (no move if already out) |
+| `$IO` | `[IO:A,ANSEL=........,TRIS=........,PORT=........]` for A..G and `[AD:v0,...,v27]` (Idle only) |
+
+`$MAT=` answers `ok` before the move starts; wait for a `?` report with `Idle` and the new `Mat:` state.
+
 ## v1.0 (build id `26122724`, 2026-12-28)
 
 First official release of the CutCutGo Studio firmware for the Cricut Maker (gen 1, PIC32MX470F512L, CutcutGo UF2 bootloader). Based on CutcutGo release 1.0 (GRBL 1.1h).

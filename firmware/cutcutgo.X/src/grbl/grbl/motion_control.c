@@ -366,21 +366,24 @@ uint8_t mc_probe_cycle(float *target, plan_line_data_t *pl_data, uint8_t parser_
 #endif
 
   
-void mc_mat_load_unload(void)
+void mc_mat_move(float dy)
 {
   float target[N_AXIS];
   plan_line_data_t plan_data;
   plan_line_data_t *pl_data = &plan_data;
-  
+
   if (sys.state == STATE_MAT_LOAD_UNLOAD)
   {
     memset(pl_data,0,sizeof(plan_line_data_t));
 
     plan_data.feed_rate = 10.0;
     plan_data.condition = (PL_COND_FLAG_SYSTEM_MOTION|PL_COND_FLAG_NO_FEED_OVERRIDE);
-    target[X_AXIS] = 0.0;
-    target[Y_AXIS] = (sys.mat_loaded == 0)?50.0:-50.0;
-    target[Z_AXIS] = 0.0;
+    /* A system motion starts at sys_position, which the drives never update
+     * (it only changes on homing). Starting the target there and changing only
+     * Y makes this a pure relative Y move of dy; X and Z do not move. (Up to
+     * 1.0 the target was X0 Y+-50 Z0 absolute.) */
+    system_convert_array_steps_to_mpos(target, sys_position);
+    target[Y_AXIS] += dy;
     plan_buffer_line(target, pl_data);
     sys.step_control = STEP_CONTROL_EXECUTE_SYS_MOTION; // Set to execute homing motion and clear existing flags.
     st_prep_buffer(); // Prep and fill segment buffer from newly planned block.

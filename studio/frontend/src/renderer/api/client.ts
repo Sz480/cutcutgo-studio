@@ -2,7 +2,7 @@ import axios from 'axios'
 import type {
   CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse
 } from '../types'
-import type { ServoAxisParams, ServoInfo } from '../types'
+import type { IoReading, ServoAxisParams, ServoInfo } from '../types'
 
 const BASE = 'http://127.0.0.1:8765'
 
@@ -96,6 +96,9 @@ export const api = {
   },
 
   // ── service screen ──
+  async getIo(): Promise<IoReading> {
+    return (await axios.get(`${BASE}/api/device/io`)).data
+  },
   async getServo(): Promise<ServoInfo> {
     return (await axios.get(`${BASE}/api/service/servo`)).data
   },

@@ -127,6 +127,86 @@ void system_execute_startup(char *line)
 // the lines that are processed afterward, not necessarily real-time during a cycle,
 // since there are motions already stored in the buffer. However, this 'lag' should not
 // be an issue, since these commands are not typically used during a cycle.
+/* ---------------------------------------------------------------------------
+ * $IO (1.1.0): read-only diagnostics to find the carriage sensor.
+ * Prints ANSEL/TRIS/PORT of ports A..G and one raw reading (0..1023) of each
+ * analog input AN0..AN27. Nothing is reconfigured: pins, ANSEL and TRIS stay
+ * as they are. The ADC (not used anywhere else in this firmware) is switched
+ * on for the readings and off again; polled, no interrupts. Inputs whose pin
+ * the firmware uses as digital (ANSEL cleared: buttons, motor pins) are not
+ * sampled and print -1.
+ * ------------------------------------------------------------------------- */
+#define SYSTEM_IO_ADC_CHANNELS 28
+
+static void system_print_hex32(uint32_t v)
+{
+  int8_t i;
+  for (i = 28; i >= 0; i -= 4) {
+    uint8_t d = (uint8_t)((v >> i) & 0x0Fu);
+    serial_write((uint8_t)((d < 10u) ? ('0' + d) : ('A' + d - 10u)));
+  }
+}
+
+static void system_print_port(char name, uint32_t ansel, uint32_t tris, uint32_t port)
+{
+  printPgmString("[IO:"); serial_write((uint8_t)name);
+  printPgmString(",ANSEL="); system_print_hex32(ansel);
+  printPgmString(",TRIS="); system_print_hex32(tris);
+  printPgmString(",PORT="); system_print_hex32(port);
+  printPgmString("]\r\n");
+}
+
+/* Pin of ANx known to be used as digital by this firmware? AN0..AN15 are
+ * RB0..RB15, AN16..AN19 are RG6..RG9 (PIC32MX470F512L). */
+static bool system_adc_channel_digital(uint8_t ch)
+{
+  if (ch < 16u) { return ((ANSELB & (1u << ch)) == 0u); }
+  if (ch < 20u) { return ((ANSELG & (1u << (6u + (ch - 16u)))) == 0u); }
+  return false;
+}
+
+static int32_t system_adc_read(uint8_t ch)
+{
+  uint32_t guard = 0;
+  AD1CHS = ((uint32_t)ch << 16);      /* CH0SA = ch, negative input VREFL */
+  AD1CON1CLR = _AD1CON1_DONE_MASK;
+  AD1CON1SET = _AD1CON1_SAMP_MASK;    /* sample; auto-convert after SAMC */
+  while ((AD1CON1 & _AD1CON1_DONE_MASK) == 0u) {
+    if (++guard > 200000u) { return -2; }  /* never hang the main loop */
+  }
+  return (int32_t)(ADC1BUF0 & 0x3FFu);
+}
+
+static void system_report_io(void)
+{
+  uint8_t ch;
+  volatile uint32_t settle;
+
+  system_print_port('A', ANSELA, TRISA, PORTA);
+  system_print_port('B', ANSELB, TRISB, PORTB);
+  system_print_port('C', ANSELC, TRISC, PORTC);
+  system_print_port('D', ANSELD, TRISD, PORTD);
+  system_print_port('E', ANSELE, TRISE, PORTE);
+  system_print_port('F', ANSELF, TRISF, PORTF);
+  system_print_port('G', ANSELG, TRISG, PORTG);
+
+  AD1CON1 = 0;                                     /* off while configuring */
+  AD1CON2 = 0;                                     /* AVDD/AVSS, no scan, 1 result */
+  AD1CON3 = _AD1CON3_ADRC_MASK | (15u << _AD1CON3_SAMC_POSITION); /* internal RC clock, 15 TAD sampling */
+  AD1CON1 = (7u << _AD1CON1_SSRC_POSITION);        /* auto-convert, integer result */
+  AD1CON1SET = _AD1CON1_ON_MASK;
+  for (settle = 0; settle < 2000u; settle++) { }   /* ADC warm-up */
+
+  printPgmString("[AD:");
+  for (ch = 0; ch < SYSTEM_IO_ADC_CHANNELS; ch++) {
+    if (ch) { serial_write(','); }
+    printInteger(system_adc_channel_digital(ch) ? -1L : (long)system_adc_read(ch));
+  }
+  printPgmString("]\r\n");
+
+  AD1CON1 = 0;                                     /* ADC off again (reset state) */
+}
+
 uint8_t system_execute_line(char *line)
 {
   uint8_t char_counter = 1;
@@ -313,7 +393,34 @@ uint8_t system_execute_line(char *line)
             }
           }
           break;
+        case 'M' : // Mat (1.1.0): $MAT report, $MAT=<mm> load by mm (also the button's distance from then on), $MAT=0 unload [IDLE/ALARM]
+          {
+            float mm;
+            if ((line[2] != 'A') || (line[3] != 'T')) { return(STATUS_INVALID_STATEMENT); }
+            if (line[4] == '=') {
+              char_counter = 5;
+              if (!read_float(line, &char_counter, &mm) || (line[char_counter] != 0)) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if ((mm < 0.0f) || (mm > MAT_LOAD_MAX_MM)) { return(STATUS_INVALID_STATEMENT); }
+              if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+              if (mm > 0.0f) {
+                sys.mat_load_mm = mm;
+                if (!sys.mat_loaded) { system_set_exec_state_flag(EXEC_MAT_LOAD_UNLOAD); }
+              } else if (sys.mat_loaded) {
+                system_set_exec_state_flag(EXEC_MAT_LOAD_UNLOAD);
+              }
+            } else if (line[4] != 0) { return(STATUS_INVALID_STATEMENT); }
+            /* State before the requested move: loaded, feed, load distance. */
+            printPgmString("[MAT:"); print_uint8_base10(sys.mat_loaded);
+            serial_write(','); printFloat(sys.mat_feed_mm, 1);
+            serial_write(','); printFloat((sys.mat_load_mm > 0.0f) ? sys.mat_load_mm : MAT_LOAD_DEFAULT_MM, 1);
+            printPgmString("]\r\n");
+          }
+          break;
         case 'I' : // Print or store build info. [IDLE/ALARM]
+          if ((line[2] == 'O') && (line[3] == 0)) { // $IO (1.1.0): port and analog input diagnostics
+            system_report_io();
+            break;
+          }
           if ( line[++char_counter] == 0 ) {
             settings_read_build_info(line);
             report_build_info(line);

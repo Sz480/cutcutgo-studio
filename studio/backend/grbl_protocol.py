@@ -19,7 +19,21 @@ SPEED_FACTORS: dict[str, float] = {
     "fast": 1.2,
 }
 
+# Release names for builds that predate the [FW:] line (firmware 1.1.0+ reports
+# its own X.Y.Z). The app shows only X.Y.Z; the build id stays internal.
+KNOWN_RELEASES: dict[int, str] = {
+    26122724: "1.0.0",
+}
+
+# First release with the one mat state ($MAT, Mat field in '?'), $IO and [FW:].
+MAT_FIRMWARE = (1, 1, 0)
+
 _VER = re.compile(r"^\[VER:([^:\]]*):?[^\]]*\]$")
+_FW = re.compile(r"^\[FW:(\d+\.\d+\.\d+):(\d+)\]$")
+_MAT_FIELD = re.compile(r"\|Mat:([01]),(-?\d+(?:\.\d+)?)")
+_MAT = re.compile(r"^\[MAT:([01]),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$")
+_IO = re.compile(r"^\[IO:([A-G]),ANSEL=([0-9A-F]{8}),TRIS=([0-9A-F]{8}),PORT=([0-9A-F]{8})\]$")
+_AD = re.compile(r"^\[AD:(-?\d+(?:,-?\d+)*)\]$")
 _POS = re.compile(
     r"^\[POS:X rel=(-?\d+) th=(-?\d+) Y rel=(-?\d+) th=(-?\d+) Xerr=(-?\d+) Yerr=(-?\d+)\]$"
 )
@@ -35,11 +49,20 @@ def parse_version(replies: list[str]) -> dict | None:
     """Parse the `$I` reply. `[VER:1.1h.26122724:]` -> grbl '1.1h', build 26122724.
 
     Returns None when no VER line is present. `build` is None when the version
-    has no numeric build part (original firmware).
+    has no numeric build part (original firmware). `release` is the CutcutGo
+    firmware version X.Y.Z: from the `[FW:1.1.0:26122801]` line (1.1.0+), from
+    KNOWN_RELEASES for older builds, else None (development build or original).
     """
+    result = None
+    release = None
     for line in replies:
-        m = _VER.match(line.strip())
-        if not m:
+        s = line.strip()
+        fw = _FW.match(s)
+        if fw:
+            release = fw.group(1)
+            continue
+        m = _VER.match(s)
+        if not m or result is not None:
             continue
         text = m.group(1)
         parts = text.split(".")
@@ -49,8 +72,71 @@ def parse_version(replies: list[str]) -> dict | None:
             grbl = ".".join(parts[:-1])
         else:
             grbl = text
-        return {"version": text, "grbl": grbl, "build": build_id}
-    return None
+        result = {"version": text, "grbl": grbl, "build": build_id}
+    if result is None:
+        return None
+    if release is None and result["build"] is not None:
+        release = KNOWN_RELEASES.get(result["build"])
+    result["release"] = release
+    return result
+
+
+def release_tuple(release: str | None) -> tuple[int, ...] | None:
+    if not release:
+        return None
+    try:
+        return tuple(int(p) for p in release.split("."))
+    except ValueError:
+        return None
+
+
+def mat_supported(release: str | None) -> bool:
+    """Firmware keeps the mat state itself ($MAT, Mat field in the status report)."""
+    t = release_tuple(release)
+    return t is not None and t >= MAT_FIRMWARE
+
+
+def parse_mat_field(line: str | bytes) -> dict | None:
+    """Mat field of a '?' report (1.1.0+): `<Idle|...|Mat:1,10.0>` -> loaded, feed."""
+    if isinstance(line, bytes):
+        line = line.decode("ascii", "replace")
+    m = _MAT_FIELD.search(line)
+    if not m:
+        return None
+    return {"loaded": m.group(1) == "1", "feed_mm": float(m.group(2))}
+
+
+def parse_mat(line: str) -> dict | None:
+    """`[MAT:1,10.0,10.0]` -> loaded, feed (mm pulled in), load distance."""
+    m = _MAT.match(line.strip())
+    if not m:
+        return None
+    return {"loaded": m.group(1) == "1", "feed_mm": float(m.group(2)), "load_mm": float(m.group(3))}
+
+
+def parse_io(replies: list[str]) -> dict | None:
+    """Parse the `$IO` reply: ports A..G (ANSEL/TRIS/PORT) and analog inputs AN0..AN27.
+
+    An analog value of -1 means "not sampled" (the pin is used as digital).
+    """
+    ports: dict[str, dict] = {}
+    adc: list[int] | None = None
+    for line in replies:
+        s = line.strip()
+        m = _IO.match(s)
+        if m:
+            ports[m.group(1)] = {
+                "ansel": int(m.group(2), 16),
+                "tris": int(m.group(3), 16),
+                "port": int(m.group(4), 16),
+            }
+            continue
+        a = _AD.match(s)
+        if a:
+            adc = [int(v) for v in a.group(1).split(",")]
+    if not ports and adc is None:
+        return None
+    return {"ports": ports, "adc": adc or []}
 
 
 def servo_supported(build: int | None) -> bool:

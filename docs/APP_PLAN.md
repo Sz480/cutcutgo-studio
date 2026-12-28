@@ -78,7 +78,14 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
   - New text: pen → Hershey Sans 1, blade → Arial. A hint warns when a single-line font is used with the blade.
 - Still open in phase 3: weld/union of overlapping outline letters, text on a path, image trace improvements, path order optimisation, drag-knife compensation.
 
-## Firmware wishes that may come up (v1.1, only if needed)
+## Firmware 1.1.0 (2026-12-28, to be confirmed on the machine)
+
+- Version naming X.Y.Z plus build id; the app shows only X.Y.Z (`[FW:]` line in `$I`, build 26122724 = 1.0.0).
+- One mat state in the firmware for the up/down button, the app (`$MAT`) and power-off (always ejects when loaded); the app reads it from every `?` report, so button loads show up in the mat panel.
+- `$IO` and the service card "Sensor / Eingänge" (checkbox "Sensor anzeigen") to find the carriage sensor. Next step once it is found: a `$SN` reading of just that input and a real use (e.g. mat edge detection).
+- Open: logo/C button could start a prepared job (with confirmation in the app); pause button stays unused (`!` is forbidden).
+
+## Firmware wishes that may come up (later, only if needed)
 
 - Longer job log (`$VT` window or buffer size), live position during jobs, a real cancel (the current one lets queued moves finish), Y tracking between jobs.
 

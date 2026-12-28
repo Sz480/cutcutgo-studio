@@ -8,7 +8,7 @@ from studio.backend.device_service import DeviceService
 
 def test_parse_version_servo_build():
     r = gp.parse_version(["[VER:1.1h.26122724:]", "[OPT:ZHL,127,32768]", "ok"])
-    assert r == {"version": "1.1h.26122724", "grbl": "1.1h", "build": 26122724}
+    assert r == {"version": "1.1h.26122724", "grbl": "1.1h", "build": 26122724, "release": "1.0.0"}
     assert gp.servo_supported(r["build"])
 
 

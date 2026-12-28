@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { DeviceStatus, ServoAxisParams, ServoSettings } from '../types'
+import type { DeviceStatus, IoReading, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
 import { Segmented, btnCls, inputCls } from './ui'
 
@@ -65,6 +65,7 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
       <div className="grid gap-4 grid-cols-1 xl:grid-cols-[22rem_minmax(0,1fr)] max-w-[110rem] mx-auto">
         <div className="flex flex-col gap-4">
           <MachineCard machine={machine} disabled={!ready} />
+          <SensorCard device={device} disabled={!ready || machine.busy} />
         </div>
         <div className="flex flex-col gap-4 min-w-0">
           <TerminalCard machine={machine} disabled={!ready} />
@@ -75,7 +76,7 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
           ) : (
             <Card title="Regelung">
               <p className="text-sm text-amber-400">
-                Diese Firmware hat keinen Servoantrieb. Die Regelung braucht Firmware 26122724 oder neuer.
+                Diese Firmware hat keinen Servoantrieb. Die Regelung braucht Firmware 1.0.0 oder neuer.
               </p>
             </Card>
           )}
@@ -117,6 +118,151 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
           </div>
         </div>
       </div>
+    </Card>
+  )
+}
+
+// ── sensor / inputs ($IO) ────────────────────────────────────────────────────
+
+const SENSOR_KEY = 'cutcutgo.serviceSensor.v1'
+const PORT_NAMES = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
+/** Spread (max - min) of an analog input above which it counts as "changing". */
+const ADC_CHANGING = 24
+
+function changedBits(a: number, b: number): number[] {
+  const out: number[] = []
+  for (let i = 0; i < 32; i++) if (((a ^ b) >>> i) & 1) out.push(i)
+  return out
+}
+
+/**
+ * Live view of all port pins and analog inputs (firmware 1.1.0, '$IO'), to find
+ * the carriage sensor: switch it on, then cover / uncover the sensor or move
+ * the carriage and watch which value changes. Read-only, nothing is switched.
+ */
+function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: boolean }) {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem(SENSOR_KEY) === '1' } catch { return false } })
+  const [io, setIo] = useState<IoReading | null>(null)
+  const [base, setBase] = useState<IoReading | null>(null)
+  // Port bits that changed at any time since start (or the last reset).
+  const [toggled, setToggled] = useState<Record<string, number>>({})
+  const [range, setRange] = useState<{ min: number[]; max: number[] } | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const supported = !!device.mat_firmware
+
+  const toggle = (v: boolean) => {
+    setOn(v)
+    try { localStorage.setItem(SENSOR_KEY, v ? '1' : '0') } catch { /* ignore */ }
+  }
+  const reset = () => { setBase(null); setRange(null); setToggled({}) }
+
+  useEffect(() => {
+    if (!on || disabled || !supported) return
+    let stop = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = async () => {
+      try {
+        const r = await api.getIo()
+        if (stop) return
+        setIo(r)
+        setBase(b => {
+          if (b) {
+            setToggled(t => {
+              const n = { ...t }
+              for (const k of Object.keys(r.ports)) {
+                if (b.ports[k]) n[k] = (n[k] ?? 0) | ((b.ports[k].port ^ r.ports[k].port) >>> 0)
+              }
+              return n
+            })
+          }
+          return b ?? r
+        })
+        setRange(g => g && g.min.length === r.adc.length
+          ? { min: g.min.map((m, i) => Math.min(m, r.adc[i])), max: g.max.map((m, i) => Math.max(m, r.adc[i])) }
+          : { min: [...r.adc], max: [...r.adc] })
+        setMsg(null)
+      } catch (e: any) {
+        // 409: another command owns the port right now (jog, status); just try again.
+        if (!stop && e?.response?.status !== 409) setMsg(errorText(e))
+      }
+      if (!stop) timer = setTimeout(tick, 500)
+    }
+    tick()
+    return () => { stop = true; if (timer) clearTimeout(timer) }
+  }, [on, disabled, supported])
+
+  const toggleBox = (
+    <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
+      <input type="checkbox" checked={on} disabled={!supported} onChange={e => toggle(e.target.checked)} />
+      Sensor anzeigen
+    </label>
+  )
+
+  return (
+    <Card title="Sensor / Eingänge" right={toggleBox}>
+      {!supported ? (
+        <p className="text-xs text-amber-400">Braucht Firmware 1.1.0 oder neuer.</p>
+      ) : !on ? (
+        <p className="text-xs text-neutral-400">
+          Zeigt alle Eingänge der Maschine live an. Einschalten, dann den Sensor am Werkzeugschlitten
+          abdecken / freigeben und schauen, welcher Wert sich ändert.
+        </p>
+      ) : !io ? (
+        <p className="text-xs text-neutral-400">{disabled ? 'Wartet, bis die Maschine frei ist …' : 'Lese …'}</p>
+      ) : (
+        <>
+          <div>
+            <div className="flex items-center text-xs text-neutral-400 mb-1">
+              <span className="flex-1">Analog-Eingänge (0…1023, min–max seit Start)</span>
+              <button className="text-blue-400 hover:text-blue-300" onClick={reset}>Zurücksetzen</button>
+            </div>
+            <div className="grid grid-cols-4 gap-1 text-[11px] tabular-nums">
+              {io.adc.map((v, i) => {
+                const lo = range?.min[i] ?? v
+                const hi = range?.max[i] ?? v
+                const changing = v >= 0 && hi - lo > ADC_CHANGING
+                return (
+                  <div key={i} title={v < 0 ? 'Pin wird digital genutzt, nicht gemessen' : `min ${lo} · max ${hi}`}
+                    className={`rounded px-1.5 py-1 ${changing ? 'bg-amber-500/20 text-amber-200' : 'bg-neutral-800 text-neutral-300'}`}>
+                    <span className="text-neutral-500">AN{i}</span>{' '}
+                    {v < 0 ? <span className="text-neutral-600">–</span> : <span>{v}</span>}
+                    {changing && <span aria-hidden className="text-amber-300"> ↕</span>}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          {(() => {
+            const moving = io.adc.map((v, i) => ({ i, v, lo: range?.min[i] ?? v, hi: range?.max[i] ?? v }))
+              .filter(a => a.v >= 0 && a.hi - a.lo > ADC_CHANGING)
+            return moving.length > 0 && (
+              <p className="text-xs text-amber-300 tabular-nums -mt-1">
+                Bewegt: {moving.map(a => `AN${a.i} ${a.lo}–${a.hi}`).join(' · ')}
+              </p>
+            )
+          })()}
+          <div>
+            <div className="text-xs text-neutral-400 mb-1">Digitale Ports (geänderte Pins seit Start)</div>
+            <div className="flex flex-col gap-0.5 text-[11px] font-mono">
+              {PORT_NAMES.filter(n => io.ports[n]).map(n => {
+                const p = io.ports[n]
+                const bits = changedBits(toggled[n] ?? 0, 0)
+                return (
+                  <div key={n} className="flex gap-2" title={`ANSEL ${p.ansel.toString(16).toUpperCase()} · TRIS ${p.tris.toString(16).toUpperCase()}`}>
+                    <span className="text-neutral-500 w-10">R{n}</span>
+                    <span className="text-neutral-300">{p.port.toString(16).toUpperCase().padStart(4, '0')}</span>
+                    <span className={bits.length ? 'text-amber-300' : 'text-neutral-600'}>
+                      {bits.length ? bits.map(b => `R${n}${b}`).join(', ') : '–'}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          <Msg text={msg} />
+        </>
+      )}
+      {!io && <Msg text={msg} />}
     </Card>
   )
 }

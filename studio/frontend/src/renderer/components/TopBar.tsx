@@ -141,9 +141,10 @@ function MachineBadge({
   busy: boolean
 }) {
   const st = device.connected ? device.status : 'not_found'
+  // Only the release X.Y.Z is shown; the build id stays in the tooltip.
   const fw = device.connected
     ? device.servo
-      ? `Firmware ${device.firmware_build}`
+      ? `Firmware ${device.firmware_version ?? 'Entwicklungsstand'}`
       : 'Alte Firmware – Geschwindigkeit ohne Wirkung'
     : null
   return (

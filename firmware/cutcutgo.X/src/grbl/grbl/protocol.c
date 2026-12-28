@@ -34,6 +34,34 @@ static char line[LINE_BUFFER_SIZE]; // Line to be executed. Zero-terminated.
 
 static void protocol_exec_rt_suspend(void);
 
+/* Mat (1.1.0): one state for the up/down button, '$MAT' and power off.
+ * Distance that brings the mat back out: the feed of the load plus what Y was
+ * moved by G-code since (G-code Y is 0 at the loaded position: every load and
+ * every '$H' syncs it to sys_position, whose Y the drives never change). */
+static float protocol_mat_eject_mm(void)
+{
+  float d = sys.mat_feed_mm + gc_state.position[Y_AXIS];
+  if (d < 0.0f) { d = 0.0f; }
+  if (d > 1000.0f) { d = 1000.0f; }
+  return d;
+}
+
+/* Start the load or unload that toggles the mat state (state must be IDLE). */
+static void protocol_mat_start(void)
+{
+  float dy;
+  sys.pending_mat_loaded = sys.mat_loaded ? 0 : 1;
+  if (sys.pending_mat_loaded) {
+    sys.mat_move_mm = (sys.mat_load_mm > 0.0f) ? sys.mat_load_mm : MAT_LOAD_DEFAULT_MM;
+    dy = sys.mat_move_mm;
+  } else {
+    sys.mat_move_mm = protocol_mat_eject_mm();
+    dy = -sys.mat_move_mm;
+  }
+  sys.state = STATE_MAT_LOAD_UNLOAD;
+  if (sys.mat_move_mm > 0.0f) { mc_mat_move(dy); }
+}
+
 uint8_t line_flags = 0;
 uint8_t char_counter = 0;
 uint8_t c;
@@ -715,7 +743,10 @@ void protocol_exec_rt_system()
 
         /* Clear shutdown flag. */
         system_clear_exec_state_flag(EXEC_SHUTDOWN);
-        
+
+        /* Eject distance now: homing below resets G-code Y to 0. */
+        float eject_mm = protocol_mat_eject_mm();
+
         /* Make power LED blink. */
         led_blink_mode(LED_POWER_WHITE);
         led_set(LED_POWER_WHITE);
@@ -732,15 +763,17 @@ void protocol_exec_rt_system()
         st_select_tool(0);
         mc_homing_cycle(HOMING_CYCLE_X);
         
-        /* Unload mat if still loaded. */
-        if (sys.mat_loaded)
+        /* Unload mat if still loaded (by the button or by '$MAT', 1.1.0). */
+        if (sys.mat_loaded && eject_mm > 0.0f)
         {
             /* Unload mat. */
             sys.state = STATE_MAT_LOAD_UNLOAD;
-            mc_mat_load_unload();
-            
+            mc_mat_move(-eject_mm);
+
             /* Wait until mat is unloaded. */
             while (hal_motor_get_state(&HAL_MOTOR_Y) != HAL_MOTOR_IDLE);
+            sys.mat_loaded = 0;
+            sys.mat_feed_mm = 0.0f;
         }
         
         /* Gracefully stop our motors. */
@@ -767,28 +800,23 @@ void protocol_exec_rt_system()
       {
           case STATE_IDLE:
             {                 
-               /* Load/unload mat. */
-               sys.state = STATE_MAT_LOAD_UNLOAD;
-               mc_mat_load_unload();
+               /* Load/unload mat (toggles the one mat state). */
+               protocol_mat_start();
             }
-          
+
           case STATE_MAT_LOAD_UNLOAD:
             {
                 /* Get Y motor state. */
                 hal_motor_state_t y_state = hal_motor_get_state(&HAL_MOTOR_Y);
-                
-                if (y_state == HAL_MOTOR_IDLE)
+
+                /* The state check matters: mc_mat_move() runs this handler
+                 * again (protocol_execute_realtime) before we fall through. */
+                if ((sys.state == STATE_MAT_LOAD_UNLOAD) && (y_state == HAL_MOTOR_IDLE))
                 {
-                    /* Save mat state. */
-                    if (sys.mat_loaded == 0)
-                    {
-                        sys.mat_loaded = 1;
-                    }
-                    else
-                    {
-                        sys.mat_loaded = 0;
-                    }
-                         
+                    /* Save mat state (absolute, so running twice is harmless). */
+                    sys.mat_loaded = sys.pending_mat_loaded;
+                    sys.mat_feed_mm = sys.mat_loaded ? sys.mat_move_mm : 0.0f;
+
                     /* Clear shutdown flag. */
                     system_clear_exec_state_flag(EXEC_MAT_LOAD_UNLOAD);
 

@@ -22,6 +22,12 @@ export function MatPanel({ deviceConnected, jobBusy, jobState }: Props) {
       return
     }
     api.getPosition().then(p => setMatState(p.mat_state ?? 'unknown')).catch(() => {})
+    // Firmware 1.1.0 reports loads/unloads done with the up/down button in its
+    // status; the backend keeps that, so re-read it (no serial traffic).
+    const t = setInterval(() => {
+      api.getPosition().then(p => setMatState(p.mat_state ?? 'unknown')).catch(() => {})
+    }, 2000)
+    return () => clearInterval(t)
   }, [deviceConnected, jobState])
 
   const press = useCallback(async (action: 'load' | 'eject') => {

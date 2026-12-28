@@ -60,8 +60,9 @@ void mc_override_ctrl_update(uint8_t override_state);
 // Plans and executes the single special motion case for parking. Independent of main planner buffer.
 void mc_parking_motion(float *parking_target, plan_line_data_t *pl_data);
 
-// Load/unload the mat.
-void mc_mat_load_unload(void);
+// Move the mat by dy mm (positive = pull in) as a system motion. X and Z stay
+// where they are. Used by the mat load/unload state (button, '$MAT', power off).
+void mc_mat_move(float dy);
 
 // Move tool head to the center.
 void mc_head_center(void);
