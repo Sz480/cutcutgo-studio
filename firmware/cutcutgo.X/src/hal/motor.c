@@ -885,7 +885,7 @@ hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f, 0.0f };
 #define SERVO_VMAX          50.0f   /* mm/s */
 #define SERVO_ACC           300.0f  /* mm/s^2 */
 #define SERVO_CREEP         2.0f    /* mm/s, minimum speed while a segment is not finished */
-#define SERVO_RESYNC        40.0f   /* counts: re-base the reference when something else moved the axes */
+#define SERVO_RESYNC        hal_servo_resync   /* counts: re-base the reference when something else moved the axes ($VR) */
 
 /* One straight path segment (counts, mm). ve2 = squared speed allowed at its end. */
 typedef struct {
@@ -925,6 +925,9 @@ static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
 volatile int hal_servo_job_enabled = 1;
 volatile float hal_servo_vscale = 1.4f;   /* job speed factor on the programmed feed rate ($VF) */
+volatile float hal_servo_resync = 40.0f;   /* resync threshold in counts ($VR) */
+static volatile int rs_pend = 0;           /* 1 = start offset recorded, 2 = also re-based */
+static volatile float rs_dx = 0.0f, rs_dy = 0.0f;
 volatile int hal_servo_pulse = 0;   /* 1 = time-proportional drive below the dead band */
 
 const int16_t *hal_servo_log(int which)
@@ -1242,6 +1245,11 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         float my = (float)(-HAL_MOTOR_Y.rel_pos);
         float ddx = mx - sv.ox, ddy = my - sv.oy;
         int hi0;
+        if (sv.synced)
+        {
+            rs_dx = ddx; rs_dy = ddy;
+            rs_pend = (ddx > SERVO_RESYNC || ddx < -SERVO_RESYNC || ddy > SERVO_RESYNC || ddy < -SERVO_RESYNC) ? 2 : 1;
+        }
         if (!sv.synced || ddx > SERVO_RESYNC || ddx < -SERVO_RESYNC || ddy > SERVO_RESYNC || ddy < -SERVO_RESYNC)
         {
             sv.ox = mx;
@@ -1262,6 +1270,15 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         sv.active = true;
     }
     if (irq & 1u) __builtin_enable_interrupts();
+}
+
+/* Start offset (measured - reference, counts) of the last run start; 2 = it was re-based. 0 = none since last call. */
+int hal_servo_take_start(int *dx, int *dy)
+{
+    int k = rs_pend;
+    *dx = (int)rs_dx; *dy = (int)rs_dy;
+    rs_pend = 0;
+    return k;
 }
 
 /* Number of finished segments since the last call. */
@@ -1289,6 +1306,11 @@ void hal_servo_joblog(int on)
     sv.jlog = false;
     sv.log_n = 0; sv.jt = 0; sv.jsx = 0.0f; sv.jsy = 0.0f; sv.jmx = 0.0f; sv.jmy = 0.0f;
     sv.jlog = (on != 0);
+}
+
+bool hal_servo_joblog_on(void)
+{
+    return sv.jlog;
 }
 
 int hal_servo_log_count(void)

@@ -145,8 +145,11 @@ int hal_servo_take_done(void);      /* segments finished since the last call */
 int hal_servo_take_fault(void);     /* fault code since the last call, 0 = none */
 bool hal_servo_active(void);
 extern volatile int hal_servo_pulse;
+extern volatile float hal_servo_resync;
+int hal_servo_take_start(int *dx, int *dy);   /* 0 none, 1 start offset, 2 start offset and re-based */
 extern volatile float hal_servo_vscale;
 void hal_servo_joblog(int on);
+bool hal_servo_joblog_on(void);
 int hal_servo_log_count(void);
 void hal_servo_abort(void);
 void hal_motor_wait(hal_motor_driver_t *motor);

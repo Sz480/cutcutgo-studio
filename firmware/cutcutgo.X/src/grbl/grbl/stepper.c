@@ -761,6 +761,15 @@ void st_prep_buffer()
                 if (b->direction_bits & (1 << Y_DIRECTION_BIT)) { dyc = -dyc; }
                 hal_servo_push(dxc, dyc, rate / 60.0f * hal_servo_vscale);
                 servo_fed++;
+                {
+                    int sdx, sdy, sk = hal_servo_take_start(&sdx, &sdy);
+                    if (sk == 2 || (sk == 1 && hal_servo_joblog_on()))
+                    {
+                        printPgmString((sk == 2) ? "[SERVO:resync=" : "[SERVO:start=");
+                        printInteger((long)sdx); printPgmString(","); printInteger((long)sdy);
+                        printPgmString("]\r\n");
+                    }
+                }
             }
             if (servo_fed > 0) { return; }
         }

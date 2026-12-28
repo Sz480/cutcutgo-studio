@@ -226,7 +226,7 @@ uint8_t system_execute_line(char *line)
           {
             float v[8];
             int k;
-            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'Q' && line[2] != 'T' && line[2] != 'F' && line[2] != 'D') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
+            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'Q' && line[2] != 'T' && line[2] != 'F' && line[2] != 'D' && line[2] != 'R') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
             if (line[2] == 'D') { /* $VD=kdx,kdy: speed damping */
               float kv[2];
               char_counter = 4;
@@ -235,6 +235,15 @@ uint8_t system_execute_line(char *line)
               if (!read_float(line, &char_counter, &kv[1])) { return(STATUS_BAD_NUMBER_FORMAT); }
               HAL_SERVO_X.kd = kv[0]; HAL_SERVO_Y.kd = kv[1];
               printPgmString("[VD:"); printFloat(kv[0], 2); printPgmString(","); printFloat(kv[1], 2); printPgmString("]\r\n");
+              break;
+            }
+            if (line[2] == 'R') { /* $VR=counts: re-base threshold of the servo reference at a run start (10..100000) */
+              float rv;
+              char_counter = 4;
+              if (!read_float(line, &char_counter, &rv)) { return(STATUS_BAD_NUMBER_FORMAT); }
+              if (rv < 10.0f || rv > 100000.0f) { return(STATUS_INVALID_STATEMENT); }
+              hal_servo_resync = rv;
+              printPgmString("[VR:"); printFloat(rv, 0); printPgmString("]\r\n");
               break;
             }
             if (line[2] == 'F') { /* $VF=factor: job speed factor (0.5..2) on the programmed feed rate */
