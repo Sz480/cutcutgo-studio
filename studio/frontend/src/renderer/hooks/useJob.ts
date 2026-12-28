@@ -44,8 +44,9 @@ export function useJob() {
     setState((s) => (s === 'sending' ? s : 'idle'))
   }, [])
 
+  // Never drops a running send: its state ends when the device is done.
   const reset = useCallback(() => {
-    setState('idle')
+    setState((s) => (s === 'sending' ? s : 'idle'))
     setResult(null)
     setPreviewPaths(null)
     setError(null)

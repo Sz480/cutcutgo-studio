@@ -1,0 +1,140 @@
+import type { DeviceStatus } from '../types'
+import { btnCls } from './ui'
+
+type JobState = 'idle' | 'previewing' | 'sending' | 'done' | 'error'
+
+interface Props {
+  fileName: string | null
+  jobState: JobState
+  hasDesign: boolean
+  tool: 'pen' | 'blade'
+  device: DeviceStatus
+  deviceLoading: boolean
+  deviceError: string | null
+  onOpenFile: () => void
+  onPreview: () => void
+  onSend: () => void
+  onCancel: () => void
+  onConnect: () => void
+  onDisconnect: () => void
+}
+
+const STATE_TEXT: Record<string, string> = {
+  ready: 'Bereit',
+  moving: 'In Bewegung',
+  unloaded: 'Matte frei',
+  error: 'Fehler',
+  unknown: 'Keine Antwort',
+  not_found: 'Nicht verbunden',
+}
+
+const STATE_DOT: Record<string, string> = {
+  ready: 'bg-green-500',
+  moving: 'bg-yellow-400',
+  unloaded: 'bg-orange-400',
+  error: 'bg-red-500',
+  unknown: 'bg-neutral-500',
+  not_found: 'bg-neutral-500',
+}
+
+export function TopBar({
+  fileName, jobState, hasDesign, tool, device, deviceLoading, deviceError,
+  onOpenFile, onPreview, onSend, onCancel, onConnect, onDisconnect,
+}: Props) {
+  const busy = jobState === 'previewing' || jobState === 'sending'
+  const action = tool === 'pen' ? 'Zeichnen' : 'Schneiden'
+
+  return (
+    <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
+      <span className="font-semibold tracking-tight">CutCutGo Studio</span>
+      <span className="text-neutral-500 text-sm truncate max-w-[16rem]" title={fileName ?? undefined}>
+        {fileName ?? 'Neues Design'}
+      </span>
+
+      <button onClick={onOpenFile} className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`}>
+        Öffnen…
+      </button>
+
+      <div className="flex-1" />
+
+      {jobState === 'done' && <span className="text-sm text-green-400">Fertig</span>}
+      {jobState === 'error' && <span className="text-sm text-red-400">Fehler – siehe Hinweis</span>}
+
+      <button
+        onClick={onPreview}
+        disabled={!hasDesign || busy}
+        className={`${btnCls} bg-neutral-800 hover:bg-neutral-700`}
+        title="Zeigt die Fahrwege so, wie sie an die Maschine gehen"
+      >
+        {jobState === 'previewing' ? 'Berechne…' : 'Vorschau'}
+      </button>
+
+      {jobState === 'sending' ? (
+        <button onClick={onCancel} className={`${btnCls} bg-red-700 hover:bg-red-600`}>
+          Abbrechen
+        </button>
+      ) : (
+        <button
+          onClick={onSend}
+          disabled={!hasDesign || !device.connected || busy}
+          className={`${btnCls} bg-green-600 hover:bg-green-500 text-white`}
+          title={!device.connected ? 'Erst die Maschine verbinden' : undefined}
+        >
+          {action}
+        </button>
+      )}
+
+      <div className="w-px h-6 bg-neutral-800" />
+
+      <MachineBadge
+        device={device}
+        loading={deviceLoading}
+        error={deviceError}
+        onConnect={onConnect}
+        onDisconnect={onDisconnect}
+        busy={busy}
+      />
+    </header>
+  )
+}
+
+function MachineBadge({
+  device, loading, error, onConnect, onDisconnect, busy,
+}: {
+  device: DeviceStatus
+  loading: boolean
+  error: string | null
+  onConnect: () => void
+  onDisconnect: () => void
+  busy: boolean
+}) {
+  const st = device.connected ? device.status : 'not_found'
+  const fw = device.connected
+    ? device.servo
+      ? `Firmware ${device.firmware_build}`
+      : 'Alte Firmware – Geschwindigkeit ohne Wirkung'
+    : null
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className={`w-2.5 h-2.5 rounded-full ${STATE_DOT[st] ?? 'bg-neutral-500'}`} />
+      <div className="flex flex-col leading-tight">
+        <span>{STATE_TEXT[st] ?? st}{device.connected && device.port ? ` · ${device.port}` : ''}</span>
+        {(fw || error) && (
+          <span className={`text-[11px] ${error ? 'text-red-400' : device.servo ? 'text-neutral-500' : 'text-orange-400'}`}
+            title={device.version ?? undefined}>
+            {error ?? fw}
+          </span>
+        )}
+      </div>
+      {device.connected ? (
+        <button onClick={onDisconnect} disabled={busy}
+          className={`${btnCls} bg-neutral-800 hover:bg-neutral-700 text-xs`}>Trennen</button>
+      ) : (
+        <button onClick={onConnect} disabled={loading}
+          className={`${btnCls} bg-blue-600 hover:bg-blue-500 text-white text-xs`}>
+          {loading ? 'Verbinde…' : 'Verbinden'}
+        </button>
+      )}
+    </div>
+  )
+}

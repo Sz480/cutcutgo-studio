@@ -35,8 +35,8 @@ export function parseSvgToMmPaths(
   const result: PathList = []
 
   shapes.forEach((el) => {
-    // Skip elements inside <defs> — they are templates, not rendered content
-    if (el.closest('defs')) return
+    // Skip templates (<defs>, clip paths, ...) and hidden content (e.g. hidden Inkscape layers)
+    if (el.closest(NON_RENDERED) || isHidden(el)) return
 
     const pathData = elementToPathData(el as SVGElement)
     if (!pathData) return
@@ -66,6 +66,7 @@ export function parseSvgToMmPaths(
       ''
     ).trim()
     if (!href.startsWith('#')) return
+    if (isHidden(useEl) || useEl.closest(NON_RENDERED)) return
     const refEl = doc.getElementById(href.slice(1))
     if (!refEl) return
 
@@ -132,6 +133,29 @@ export function parseSvgToMmPaths(
   }
 
   return { paths: result, normOffsetX, normOffsetY }
+}
+
+// Containers whose children are never drawn directly.
+const NON_RENDERED = 'defs, clipPath, mask, symbol, marker, pattern, metadata'
+
+/** True if the element or one of its ancestors is display:none or visibility:hidden. */
+export function isHidden(el: Element): boolean {
+  let visibilitySeen = false
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const style = (e.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase()
+    const display = (e.getAttribute('display') || '').toLowerCase()
+    if (display === 'none' || /(^|;)display:none(;|$)/.test(style)) return true
+    // The nearest visibility value wins (a child may set visible again).
+    if (!visibilitySeen) {
+      const m = /(?:^|;)visibility:(\w+)/.exec(style)
+      const vis = m ? m[1] : (e.getAttribute('visibility') || '').toLowerCase()
+      if (vis) {
+        if (vis === 'hidden' || vis === 'collapse') return true
+        visibilitySeen = true
+      }
+    }
+  }
+  return false
 }
 
 function computeTransform(svgEl: SVGSVGElement): {

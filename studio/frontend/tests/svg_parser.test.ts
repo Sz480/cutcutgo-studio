@@ -312,3 +312,34 @@ describe('path syntax as written by Inkscape and other tools', () => {
     expect(p[p.length - 1]).toEqual([0, 10])
   })
 })
+
+describe('hidden content', () => {
+  const doc = (body: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100mm" height="100mm" viewBox="0 0 100 100">${body}</svg>`
+  const count = (body: string) => parseSvgToMmPaths(doc(body)).paths.length
+
+  it('skips hidden Inkscape layers', () => {
+    expect(count(`
+      <g style="display:inline"><path d="M0,0 L10,0"/></g>
+      <g style="display:none" id="layer2"><path d="M0,5 L10,5"/><g><path d="M0,6 L10,6"/></g></g>`)).toBe(1)
+  })
+
+  it('skips display attribute none and visibility hidden', () => {
+    expect(count(`<path d="M0,0 L10,0" display="none"/><path d="M0,1 L10,1" style="fill:none; visibility: hidden"/>
+      <path d="M0,2 L10,2"/>`)).toBe(1)
+  })
+
+  it('a visible child inside a visibility:hidden group is drawn', () => {
+    expect(count(`<g visibility="hidden"><path d="M0,0 L10,0" visibility="visible"/><path d="M0,1 L10,1"/></g>`)).toBe(1)
+  })
+
+  it('skips clip paths and masks', () => {
+    expect(count(`<clipPath id="c"><rect width="5" height="5"/></clipPath><mask id="m"><rect width="5" height="5"/></mask>
+      <path d="M0,0 L10,0"/>`)).toBe(1)
+  })
+
+  it('skips a use element inside a hidden layer', () => {
+    expect(count(`<defs><path id="p" d="M0,0 L10,0"/></defs>
+      <use xlink:href="#p"/><g style="display:none"><use xlink:href="#p"/></g>`)).toBe(1)
+  })
+})

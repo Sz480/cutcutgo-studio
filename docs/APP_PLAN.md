@@ -35,6 +35,12 @@ Status 2026-12-28 (step 0a done):
 - **Make it (job flow) as a guided dialog:** 1. mat preview (what goes on the mat, where), 2. material and tool (presets with pressure and speed), 3. load mat, start, progress (lines done / total, time left), pause-free cancel with a clear message that queued moves finish.
 - **Look:** one component set (Tailwind plus headless components), consistent spacing and icons, dark and light theme, clear error messages instead of raw exceptions.
 
+Status 2026-12-28 (step 1a done, layout skeleton):
+- New German layout: top bar (file, preview, draw/cut, machine badge with firmware), tool rail (select, open, fit; shapes/text placeholders), mat canvas (cm rulers, 1/5 cm grid, wheel zoom at cursor, pan by dragging the empty area, drag to move, corner handle to scale), right panel tabs Design / Material / Maschine, status bar (cursor mm, design size, tool, speed, zoom).
+- The canvas now draws the parsed mm paths (what goes to the machine), no longer the raw SVG; preview paths are no longer scaled twice.
+- SVG parser skips hidden content (hidden Inkscape layers, display:none, visibility:hidden, clip paths, masks): OLD/stencil-free-fonts.svg drew all three pages on top of each other.
+- Next in Phase 1: several objects with selection, undo/redo, projects, guided job dialog.
+
 ## Phase 2: manual mode (service screen)
 
 Hidden behind a switch in the settings (or a key combination); never needed for normal jobs.
