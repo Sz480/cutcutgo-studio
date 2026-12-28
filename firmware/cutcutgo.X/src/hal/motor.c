@@ -721,6 +721,7 @@ void hal_motor_update_encoder_state(hal_motor_driver_t *motor, uint8_t enc_state
         case M_ERR:
         {
             motor->error_steps++;
+            motor->error_total++;
             motor->enc_cur_state = enc_state;
 #if 0
             snprintf(dbg, 256, "err steps.: %d\r\n", motor->error_steps);
@@ -812,51 +813,40 @@ void hal_motor_update_encoder_state(hal_motor_driver_t *motor, uint8_t enc_state
  * interrupt controller in order to monitor each motor step count !
  */
 
+/* One encoder: feed the decoder only when its two pins differ from the last decoded state.
+ * Only motors whose encoder pins are enabled in CNENG are looked at. */
+static inline void hal_motor_scan_encoder(hal_motor_driver_t *motor, uint32_t portg)
+{
+    uint32_t pin = (uint32_t)(motor->encA & 0x0F);
+    uint8_t enc_state;
+
+    if ((CNENG & (0x3u << pin)) == 0u) return;
+    enc_state = (uint8_t)((portg >> pin) & 0x03u);
+    if (enc_state != motor->enc_cur_state)
+    {
+        hal_motor_update_encoder_state(motor, enc_state);
+    }
+}
+
 void hal_motor_update_callback(void)
 {
-    //int i;
-    //uint32_t portg = PORTG;
-    uint8_t enc_state;
-    
+    /* Read PORTG once for all encoders. The old code tested CNSTATG per motor and read PORTG
+     * per motor; a PORTG read clears the change status of every pin, so when X and Y changed in
+     * the same interrupt the Y edge was skipped (later seen as a double step, M_ERR, dropped).
+     * Re-read until stable so an edge during processing is not lost either. */
+    uint32_t portg = PORTG;
+    uint32_t again;
+    int n;
 
-    /* X axis */
-    if (CNSTATG & (0x3 << (HAL_MOTOR_X.encA & 0x0F)))
+    for (n = 0; n < 8; n++)
     {
-        /* Read encoder state. */
-        enc_state = (PORTG >> (HAL_MOTOR_X.encA & 0x0F)) & 0x03;
-
-        /* Update encoder state. */
-        hal_motor_update_encoder_state(&HAL_MOTOR_X, enc_state);
-    }
-    
-    /* Y axis */
-    if (CNSTATG & (0x3 << (HAL_MOTOR_Y.encA & 0x0F)))
-    {
-        /* Read encoder state. */
-        enc_state = (PORTG >> (HAL_MOTOR_Y.encA & 0x0F)) & 0x03;
-
-        /* Update encoder state. */
-        hal_motor_update_encoder_state(&HAL_MOTOR_Y, enc_state);
-    }
-    
-    /* TOOL1 */
-    if (CNSTATG & (0x3 << (HAL_MOTOR_TOOL1.encA & 0x0F)))
-    {
-        /* Read encoder state. */
-        enc_state = (PORTG >> (HAL_MOTOR_TOOL1.encA & 0x0F)) & 0x03;
-
-        /* Update encoder state. */
-        hal_motor_update_encoder_state(&HAL_MOTOR_TOOL1, enc_state);
-    }
-    
-    /* TOOL2 - TODO */
-    if (CNSTATG & (0x3 << (HAL_MOTOR_TOOL2.encA & 0x0F)))
-    {
-        /* Read encoder state. */
-        enc_state = (PORTG >> (HAL_MOTOR_TOOL2.encA & 0x0F)) & 0x03;
-
-        /* Update encoder state. */
-        hal_motor_update_encoder_state(&HAL_MOTOR_TOOL2, enc_state);
+        hal_motor_scan_encoder(&HAL_MOTOR_X, portg);
+        hal_motor_scan_encoder(&HAL_MOTOR_Y, portg);
+        hal_motor_scan_encoder(&HAL_MOTOR_TOOL1, portg);
+        hal_motor_scan_encoder(&HAL_MOTOR_TOOL2, portg);
+        again = PORTG;
+        if (again == portg) break;
+        portg = again;
     }
 }
 

@@ -82,18 +82,18 @@ void __ISR(_CHANGE_NOTICE_VECTOR, ipl1SOFT) CHANGE_NOTICE_Handler (void)
         /* Forward notification to our button controller. */
         hal_button_pressed();
 
-        /* Ack interrupt. */
-        IFS1bits.w &= ~(BTN_IFS1_MASK);
+        /* Ack interrupt (atomic: a read-modify-write of IFS1 could drop other flags). */
+        IFS1CLR = BTN_IFS1_MASK;
     }
        
     /* Motor-related interrupt. */
     if (IFS1bits.CNGIF)
     {
+        /* Ack first (atomic), then read the port: a change after the read sets the flag again. */
+        IFS1CLR = _IFS1_CNGIF_MASK;
+
         /* Forward notification to our motor controller. */
         hal_motor_update_callback();
-
-        /* Ack interrupt. */
-        IFS1bits.CNGIF = 0;        
     }
 }
 

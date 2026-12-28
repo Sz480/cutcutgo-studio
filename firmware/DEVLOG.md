@@ -380,3 +380,15 @@ Flashed Build 23: power button lit, no homing, no USB device. The bootloader is 
 - Build 23 sources reverted to Build 22, the UF2 removed from `firmware/releases/` (stays in git history only as a warning).
 - Rule for future interrupt changes: set a priority field with CLR then SET (or the bits struct) in exactly one place, declare the handler with the same level (and SRS for 7), and check the vector prologue in the disassembly before handing out a build.
 - Also from the vitro-servo review (see next steps): our encoder ISR reads PORTG separately per motor after testing `CNSTATG`, and clears the flag after the callback; both lose edges independent of the priority.
+
+## Build 24: encoder read fix, priorities unchanged (2026-12-28)
+
+Second cause of lost edges, independent of priority (found in the vitro-servo review, confirmed in our code): `hal_motor_update_callback()` tested `CNSTATG` per motor and then read `PORTG` per motor. Reading PORTG clears the change status of all pins, so when X and Y changed within the same interrupt, Y (checked after X) saw no change, its edge was skipped and the next Y edge became a double step (`M_ERR`, dropped). Burst moves X and Y alternately, so it never showed; the servo moves both at once, so Y loses edges: matches the 722 Y errors of Build 22.
+
+- Build 24 (id `26122723`), only this change, **interrupt priorities exactly as in Build 22** (encoder 1, Timer1 1, USB 4):
+  - `hal_motor_update_callback()`: read PORTG once, compare every enabled encoder (CNENG) with its last decoded state, re-read until stable (max 8 passes).
+  - Change-notification ISR: flag cleared first and atomically with `IFS1CLR` (encoder) / `IFS1CLR` after the button handler (was a read-modify-write of IFS1, which can also drop other flags, e.g. USB in IFS1 bit 2).
+  - `$POS` `Xerr`/`Yerr` now print a cumulative counter `error_total` (never reset).
+- Checked in the disassembly before release: CN handler prologue sets IPL 1 (`ori k1,k1,0x400`), `EVIC_Initialize` writes `0x400` to IPC8SET (priority 1), flag clears are single stores to IFS1CLR (`0x40000`, `0x2A000`), PORTG read at `0xBF886620`, CNENG at `0xBF886680`.
+- File `firmware/releases/24_encoder-read-fix_build-id-26122723_flash-me.uf2`, hex sha256 `37cfbbbc6e23...`.
+- Test: buttons, homing, USB first; then `$POS`, `$H`, `circle-test.svg` (servo, `$VF=1.4`), `$POS`, photo. Expected: Yerr near 0, circle touches the square at 6 o'clock. If Yerr is still large: next step is the encoder priority, done properly (one place, matching declaration).
