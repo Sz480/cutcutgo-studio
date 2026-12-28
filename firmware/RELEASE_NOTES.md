@@ -2,7 +2,7 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
-## v1.2.0 (build id `26122804`, 2026-12-28) - to be confirmed on the machine
+## v1.2.0 (build id `26122804`, 2026-12-28) - light confirmed on the machine, `$SN` still to test
 
 File: `releases/v1.2.0_build-id-26122804_flash-me.uf2` (620 blocks, UF2 sha256 `8eb3ab67ab175e15...`, hex sha256 `3b67e495cfc3e72f...`).
 

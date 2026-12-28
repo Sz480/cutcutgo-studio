@@ -463,3 +463,7 @@ User: the sensor cable is not reachable for a multimeter. Instead: Vitro-Media-L
 - v1.2.0: `$LIGHT`, `$SN` (see release notes), all in `system.c`, polled, no interrupt code touched, 49 vector symbols. Hex sha256 `3b67e495cfc3e72f385dbf4bd78fbac9a5db2136a5b090bf7977f2e6f08cc914`, `releases/v1.2.0_build-id-26122804_flash-me.uf2` (620 blocks, sha256 `8eb3ab67ab175e1503a593777931be7b3b182005776e759be8c380c42cee3f1f`).
 - App: service card "Farbsensor": red/green/blue live (0.5 s), colour swatch, light button, range fein/hell; the `$IO` view moved below as "Pins (Diagnose)", collapsed.
 - To test: `$SN` gives numbers (not `ERR=nak`); `$LIGHT=1` lights the underside; with the light on, white paper vs. black marker under the carriage changes the values clearly.
+
+## v1.2.0 on the machine (2026-12-28, evening)
+
+User: `$LIGHT=1` / `$LIGHT=0` switch the light under the carriage (confirmed). `$SN` and the "Farbsensor" card not reported yet: first thing next session. Next session also: compare with the current Vitro-Media-Lab/Cricut-Maker-Servo in detail (start prompt in `docs/NEXT_SESSION.md`).
