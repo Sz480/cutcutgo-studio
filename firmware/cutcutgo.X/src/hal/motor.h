@@ -86,9 +86,6 @@ typedef struct {
     /* Free wheel. */
     bool free;
 
-    /* Invalid encoder transitions (two states skipped) since power-on, never reset ($POS). */
-    volatile int error_total;
-
 } hal_motor_driver_t;
 
 /* Hardware motors declaration (export). */

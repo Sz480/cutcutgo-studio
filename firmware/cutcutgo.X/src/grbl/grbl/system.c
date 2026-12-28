@@ -216,8 +216,8 @@ uint8_t system_execute_line(char *line)
               printPgmString(" th="); printInteger((long)HAL_MOTOR_X.rel_pos_th);
               printPgmString(" Y rel="); printInteger((long)HAL_MOTOR_Y.rel_pos);
               printPgmString(" th="); printInteger((long)HAL_MOTOR_Y.rel_pos_th);
-              printPgmString(" Xerr="); printInteger((long)HAL_MOTOR_X.error_total);
-              printPgmString(" Yerr="); printInteger((long)HAL_MOTOR_Y.error_total);
+              printPgmString(" Xerr="); printInteger((long)HAL_MOTOR_X.error_steps);
+              printPgmString(" Yerr="); printInteger((long)HAL_MOTOR_Y.error_steps);
               printPgmString("]\r\n");
               break;
             }

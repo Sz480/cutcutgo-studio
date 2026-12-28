@@ -371,3 +371,12 @@ Data `firmware/analysis/build22_log.txt` (app transcript). Servo job (`circle-te
 - Build 23 (id `26122722`): change-notification (encoder) interrupt priority 1 -> **6** (`plib_evic.c`, `interrupts.c` `ipl6SOFT`), so it preempts the 1 ms servo tick (Timer1, 1) and USB (4); `hal_servo_push` masks only Timer1 instead of all interrupts while it changes the queue; new cumulative counter `error_total` (never reset) is what `$POS` prints as `Xerr`/`Yerr`. File `firmware/releases/23_encoder-prio_build-id-26122722_flash-me.uf2`, hex sha256 `6b3462ee3a71...`.
 - Risk: the button handler shares the change-notification vector and now also runs at priority 6 (it only reads ports and sets an exec flag). The encoder ISR can now interrupt burst-step code in Timer1; checked: no harmful ordering in `hal_motor_step()`.
 - Test: `$POS`, `$H`, `circle-test.svg` (servo, `$VF=1.4`), `$POS`, photo. Expected: Yerr stays near 0 and the circle touches the square at 6 o'clock like the burst run.
+
+## Build 23 bricked the application; withdrawn (2026-12-28)
+
+Flashed Build 23: power button lit, no homing, no USB device. The bootloader is untouched (Pause + Power still gives the CutcutGo drive); recovery = flash Build 22 (or the rollback image).
+
+- Cause: `hal/button.c:28` already sets `IPC8bits.CNIP = 1`; `EVIC_Initialize` then ORs `0x1800` into IPC8 with `IPC8SET`, so the real priority became 1 | 6 = **7**, while the handler was declared `ipl6SOFT`. Priority 7 uses the shadow register set (`FSRSSEL = PRIORITY_7`), so the prologue/epilogue do not match the hardware: the first encoder interrupt corrupts the CPU state. My mistake: I did not search for other writers of the CN priority before changing it.
+- Build 23 sources reverted to Build 22, the UF2 removed from `firmware/releases/` (stays in git history only as a warning).
+- Rule for future interrupt changes: set a priority field with CLR then SET (or the bits struct) in exactly one place, declare the handler with the same level (and SRS for 7), and check the vector prologue in the disassembly before handing out a build.
+- Also from the vitro-servo review (see next steps): our encoder ISR reads PORTG separately per motor after testing `CNSTATG`, and clears the flag after the callback; both lose edges independent of the priority.
