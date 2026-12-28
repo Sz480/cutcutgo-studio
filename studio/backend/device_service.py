@@ -720,6 +720,48 @@ class DeviceService:
             raise RuntimeError(f"$IO: keine Messwerte ({final or 'keine Antwort'})")
         return io
 
+    @property
+    def sensor_firmware(self) -> bool:
+        return bool(self.firmware) and gp.sensor_supported(self.firmware.get("release"))
+
+    def read_sensor(self, range_high: bool | None = None) -> dict:
+        """'$SN' (firmware 1.2.0+): red, green, blue of the carriage colour sensor.
+
+        range_high switches the full scale (375 / 10000 lux) before reading.
+        Polled by the service view, so not written to the command log.
+        """
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            if not self.sensor_firmware:
+                raise RuntimeError("Firmware 1.2.0 oder neuer nötig für den Farbsensor")
+            cmd = b"$SN" if range_high is None else (b"$SN=1" if range_high else b"$SN=0")
+            replies = self._send_raw_with_replies(d, cmd, timeout_s=3.0, log=range_high is not None)
+        sn = gp.parse_sn(replies)
+        if sn is None:
+            final = next((r for r in reversed(replies) if gp.is_final(r)), None)
+            raise RuntimeError(f"$SN: keine Antwort ({final or 'Zeitüberschreitung'})")
+        if "error" in sn:
+            raise RuntimeError("Farbsensor antwortet nicht" if sn["error"] == "nak"
+                               else f"Unerwarteter Sensor ({sn['error']})")
+        return sn
+
+    def set_light(self, on: bool) -> bool:
+        """'$LIGHT=1|0' (firmware 1.2.0+): the light under the carriage."""
+        with self._exclusive():
+            d = self._device
+            if d is None:
+                raise RuntimeError("Device not connected")
+            if not self.sensor_firmware:
+                raise RuntimeError("Firmware 1.2.0 oder neuer nötig für die Sensor-Lampe")
+            replies = self._send_raw_with_replies(d, b"$LIGHT=1" if on else b"$LIGHT=0", timeout_s=3.0)
+        state = gp.parse_light(replies)
+        if state is None:
+            final = next((r for r in reversed(replies) if gp.is_final(r)), None)
+            raise RuntimeError(f"$LIGHT: {final or 'keine Antwort'}")
+        return state
+
     def reset_position(self) -> None:
         """Reset tracked (x, y) to (0, 0) without moving the device."""
         with self._exclusive():

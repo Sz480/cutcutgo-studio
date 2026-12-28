@@ -2,6 +2,14 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.2.0 (build id `26122804`, 2026-12-28) - to be confirmed on the machine
+
+File: `releases/v1.2.0_build-id-26122804_flash-me.uf2` (620 blocks, UF2 sha256 `8eb3ab67ab175e15...`, hex sha256 `3b67e495cfc3e72f...`).
+
+- **Carriage light** `$LIGHT=1` / `$LIGHT=0` (report: `$LIGHT` -> `[LIGHT:0|1]`): RF2 pulled low switches it on (gate of a P-MOSFET with a pull-up), released it is off. RF2 is never driven high. Off after every power-on.
+- **Colour sensor** `$SN` -> `[SN:<red>,<green>,<blue>,<light>,<range>]` (16-bit counts) or `[SN:ERR=nak]` / `[SN:ERR=id:<hex>]`. ISL29125 RGB light sensor, I2C address 0x44, bit-banged open drain on RA2 (SCL) / RA3 (SDA) at about 100 kHz, polled in the main loop (no interrupts). Configured on first use: red, green and blue continuously, 16 bit. `$SN=0` full scale 375 lux (default), `$SN=1` 10000 lux. Idle only.
+- Pins and sensor from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, `hal/pic32mx470`), found there on a Maker 1; they match the `$IO` reading of this machine (RA2/RA3 idle high, RF2 input high). Nothing else in this firmware uses RA2, RA3 or RF2.
+
 ## v1.1.2 (build id `26122803`, 2026-12-28) - to be confirmed on the machine
 
 File: `releases/v1.1.2_build-id-26122803_flash-me.uf2` (605 blocks, UF2 sha256 `7ae07d8f45abbe2f...`, hex sha256 `1e0dd1149fe514f3...`). Only `$IO` changed:

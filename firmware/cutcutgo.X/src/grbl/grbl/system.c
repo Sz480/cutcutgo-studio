@@ -239,6 +239,189 @@ static void system_report_io(void)
   PMD1SET = _PMD1_AD1MD_MASK;                      /* and the module disabled, as at start-up */
 }
 
+/* ---------------------------------------------------------------------------
+ * Carriage light and colour sensor (1.2.0).
+ * Pins from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, hal/pic32mx470), found on
+ * a Maker 1 and matching the reverse-engineered CutcutGo schematic:
+ *   light   RF2: pulled low = on (gate of a P-MOSFET with a pull-up to 3.3 V),
+ *           released (input) = off. Never driven high.
+ *   sensor  ISL29125 RGB light sensor, I2C address 0x44, on RA2 = SCL and
+ *           RA3 = SDA (ribbon cable to the carriage). Bit-banged open drain:
+ *           the latch stays 0, a line is pulled low by making it an output
+ *           and released by making it an input. About 100 kHz, polled, no
+ *           interrupts, main loop only.
+ * ------------------------------------------------------------------------- */
+#define SN_SCL         (1u << 2)       /* RA2 */
+#define SN_SDA         (1u << 3)       /* RA3 */
+#define SN_LIGHT       (1u << 2)       /* RF2 */
+#define SN_ADDR        0x44u
+#define SN_REG_ID      0x00u
+#define SN_REG_CONFIG1 0x01u
+#define SN_REG_GREEN_L 0x09u
+#define SN_ID          0x7Du
+#define SN_HALF_BIT    240u            /* CP0 count ticks (SYSCLK/2 = 48 MHz): 5 us */
+
+static uint8_t sn_ready;               /* sensor configured since start-up */
+static uint8_t sn_range;               /* 0 = 375 lux, 1 = 10000 lux full scale */
+
+static void sn_delay(void)
+{
+  uint32_t c0 = _CP0_GET_COUNT();
+  while ((_CP0_GET_COUNT() - c0) < SN_HALF_BIT) { }
+}
+
+static void sn_scl(bool released) { if (released) { TRISASET = SN_SCL; } else { TRISACLR = SN_SCL; } }
+static void sn_sda(bool released) { if (released) { TRISASET = SN_SDA; } else { TRISACLR = SN_SDA; } }
+
+/* Release SCL and wait for it to go high (the slave may stretch the clock). */
+static bool sn_scl_high(void)
+{
+  uint32_t c0 = _CP0_GET_COUNT();
+  sn_scl(true);
+  while ((PORTA & SN_SCL) == 0u) {
+    if ((_CP0_GET_COUNT() - c0) > 48000u) { return false; }   /* 1 ms */
+  }
+  return true;
+}
+
+static void sn_bus_init(void)
+{
+  LATACLR = SN_SCL | SN_SDA;           /* low when driven, never high */
+  CNPUASET = SN_SCL | SN_SDA;          /* weak pull-ups in addition to the board's */
+  sn_scl(true);
+  sn_sda(true);
+}
+
+static bool sn_start(void)
+{
+  uint8_t i;
+  sn_sda(true);
+  if (!sn_scl_high()) { return false; }
+  sn_delay();
+  /* A slave holding SDA low after an interrupted transfer: clock it free. */
+  for (i = 0; (i < 9u) && ((PORTA & SN_SDA) == 0u); i++) {
+    sn_scl(false); sn_delay();
+    if (!sn_scl_high()) { return false; }
+    sn_delay();
+  }
+  if ((PORTA & SN_SDA) == 0u) { return false; }
+  sn_sda(false); sn_delay();
+  sn_scl(false); sn_delay();
+  return true;
+}
+
+static void sn_stop(void)
+{
+  sn_sda(false); sn_delay();
+  (void)sn_scl_high(); sn_delay();
+  sn_sda(true); sn_delay();
+}
+
+static bool sn_write_byte(uint8_t b)
+{
+  uint8_t i;
+  bool ack;
+  for (i = 0; i < 8u; i++) {
+    sn_sda((b & 0x80u) != 0u); b <<= 1;
+    sn_delay();
+    if (!sn_scl_high()) { return false; }
+    sn_delay();
+    sn_scl(false);
+  }
+  sn_sda(true); sn_delay();
+  if (!sn_scl_high()) { return false; }
+  sn_delay();
+  ack = ((PORTA & SN_SDA) == 0u);
+  sn_scl(false); sn_delay();
+  return ack;
+}
+
+static uint8_t sn_read_byte(bool ack)
+{
+  uint8_t i, b = 0;
+  sn_sda(true);
+  for (i = 0; i < 8u; i++) {
+    sn_delay();
+    (void)sn_scl_high();
+    sn_delay();
+    b = (uint8_t)((b << 1) | (((PORTA & SN_SDA) != 0u) ? 1u : 0u));
+    sn_scl(false);
+  }
+  sn_sda(!ack); sn_delay();
+  (void)sn_scl_high(); sn_delay();
+  sn_scl(false);
+  sn_sda(true); sn_delay();
+  return b;
+}
+
+static bool sn_reg_write(uint8_t reg, uint8_t val)
+{
+  bool ok = sn_start() && sn_write_byte((uint8_t)(SN_ADDR << 1)) && sn_write_byte(reg) && sn_write_byte(val);
+  sn_stop();
+  return ok;
+}
+
+static bool sn_reg_read(uint8_t reg, uint8_t *val)
+{
+  bool ok = sn_start() && sn_write_byte((uint8_t)(SN_ADDR << 1)) && sn_write_byte(reg)
+            && sn_start() && sn_write_byte((uint8_t)((SN_ADDR << 1) | 1u));
+  if (ok) { *val = sn_read_byte(false); }
+  sn_stop();
+  return ok;
+}
+
+static bool sn_read16(uint8_t reg_l, uint16_t *v)
+{
+  uint8_t lo, hi;
+  if (!sn_reg_read(reg_l, &lo) || !sn_reg_read((uint8_t)(reg_l + 1u), &hi)) { return false; }
+  *v = (uint16_t)(((uint16_t)hi << 8) | lo);
+  return true;
+}
+
+static void sn_print_hex8(uint8_t v)
+{
+  uint8_t d = (uint8_t)(v >> 4);
+  serial_write((uint8_t)((d < 10u) ? ('0' + d) : ('A' + d - 10u)));
+  d = (uint8_t)(v & 0x0Fu);
+  serial_write((uint8_t)((d < 10u) ? ('0' + d) : ('A' + d - 10u)));
+}
+
+static bool system_light_on(void) { return (TRISF & SN_LIGHT) == 0u; }
+
+static void system_light(bool on)
+{
+  LATFCLR = SN_LIGHT;                  /* only ever pulled low */
+  if (on) { TRISFCLR = SN_LIGHT; } else { TRISFSET = SN_LIGHT; }
+}
+
+/* $SN: [SN:<red>,<green>,<blue>,<light 0|1>,<range 0|1>] (16-bit counts), or
+ * [SN:ERR=nak] (no answer on the bus) / [SN:ERR=id:<hex>] (another chip). */
+static void system_report_sensor(void)
+{
+  uint8_t id;
+  uint16_t r, g, b;
+  if (!sn_ready) {
+    sn_bus_init();
+    if (!sn_reg_read(SN_REG_ID, &id)) { printPgmString("[SN:ERR=nak]\r\n"); return; }
+    if (id != SN_ID) { printPgmString("[SN:ERR=id:"); sn_print_hex8(id); printPgmString("]\r\n"); return; }
+    /* CONFIG1: mode 101 = red, green, blue continuously; 16 bit; range. */
+    if (!sn_reg_write(SN_REG_CONFIG1, (uint8_t)(0x05u | (sn_range ? 0x08u : 0u)))) { printPgmString("[SN:ERR=nak]\r\n"); return; }
+    sn_ready = 1;
+  }
+  if (!sn_read16(SN_REG_GREEN_L, &g) || !sn_read16((uint8_t)(SN_REG_GREEN_L + 2u), &r)
+      || !sn_read16((uint8_t)(SN_REG_GREEN_L + 4u), &b)) {
+    sn_ready = 0;
+    printPgmString("[SN:ERR=nak]\r\n");
+    return;
+  }
+  printPgmString("[SN:"); print_uint32_base10(r);
+  serial_write(','); print_uint32_base10(g);
+  serial_write(','); print_uint32_base10(b);
+  serial_write(','); serial_write(system_light_on() ? '1' : '0');
+  serial_write(','); serial_write(sn_range ? '1' : '0');
+  printPgmString("]\r\n");
+}
+
 uint8_t system_execute_line(char *line)
 {
   uint8_t char_counter = 1;
@@ -317,7 +500,16 @@ uint8_t system_execute_line(char *line)
             if (line[2] == 0) { system_execute_startup(line); }
           }
           break;
-        case 'S' : // Puts Grbl to sleep [IDLE/ALARM]
+        case 'S' : // Puts Grbl to sleep [IDLE/ALARM]; $SN colour sensor (1.2.0)
+          if (line[2] == 'N') { // $SN read, $SN=0|1 set range 375 / 10000 lux and read
+            if (line[3] == '=') {
+              if (((line[4] != '0') && (line[4] != '1')) || (line[5] != 0)) { return(STATUS_INVALID_STATEMENT); }
+              sn_range = (uint8_t)(line[4] - '0');
+              sn_ready = 0;                /* configure again with the new range */
+            } else if (line[3] != 0) { return(STATUS_INVALID_STATEMENT); }
+            system_report_sensor();
+            break;
+          }
           if ((line[2] != 'L') || (line[3] != 'P') || (line[4] != 0)) { return(STATUS_INVALID_STATEMENT); }
           system_set_exec_state_flag(EXEC_SLEEP); // Set to execute sleep mode immediately
           break;
@@ -424,6 +616,14 @@ uint8_t system_execute_line(char *line)
               }
             }
           }
+          break;
+        case 'L' : // Carriage light (1.2.0): $LIGHT report, $LIGHT=1 on, $LIGHT=0 off
+          if ((line[2] != 'I') || (line[3] != 'G') || (line[4] != 'H') || (line[5] != 'T')) { return(STATUS_INVALID_STATEMENT); }
+          if (line[6] == '=') {
+            if (((line[7] != '0') && (line[7] != '1')) || (line[8] != 0)) { return(STATUS_INVALID_STATEMENT); }
+            system_light(line[7] == '1');
+          } else if (line[6] != 0) { return(STATUS_INVALID_STATEMENT); }
+          printPgmString("[LIGHT:"); serial_write(system_light_on() ? '1' : '0'); printPgmString("]\r\n");
           break;
         case 'M' : // Mat (1.1.0): $MAT report, $MAT=<mm> load by mm (also the button's distance from then on), $MAT=0 unload [IDLE/ALARM]
           {

@@ -82,7 +82,7 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 
 - Version naming X.Y.Z plus build id; the app shows only X.Y.Z (`[FW:]` line in `$I`, build 26122724 = 1.0.0).
 - One mat state in the firmware for the up/down button, the app (`$MAT`) and power-off (always ejects when loaded); the app reads it from every `?` report, so button loads show up in the mat panel.
-- `$IO` and the service card "Sensor / Eingänge" (checkbox "Sensor anzeigen") to find the carriage sensor. Next step once it is found: a `$SN` reading of just that input and a real use (e.g. mat edge detection).
+- `$IO` (pin diagnostics). 1.2.0: carriage colour sensor ISL29125 (`$SN`, I2C on RA2/RA3) and its light (`$LIGHT`, RF2), service card "Farbsensor". Next: a real use, e.g. mat edge detection on load or print-then-cut registration marks.
 - Open: logo/C button could start a prepared job (with confirmation in the app); pause button stays unused (`!` is forbidden).
 
 ## Firmware wishes that may come up (later, only if needed)

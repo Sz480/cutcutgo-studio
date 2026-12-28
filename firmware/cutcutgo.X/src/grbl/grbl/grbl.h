@@ -23,13 +23,13 @@
 
 // Grbl versioning system
 #define GRBL_VERSION "1.1h"
-#define GRBL_VERSION_BUILD "26122803"
+#define GRBL_VERSION_BUILD "26122804"
 
 // CutcutGo firmware release (semantic version, X.Y.Z). '$I' reports it as
 // [FW:<version>:<build>]; the GRBL [VER:] line above stays unchanged for
 // compatibility. Bump the version for each released change, the build id for
 // every build.
-#define CUTCUTGO_FW_VERSION "1.1.2"
+#define CUTCUTGO_FW_VERSION "1.2.0"
 
 // Mat feed (1.1.0): distance a load pulls the mat in when nothing else was set
 // ('$MAT=<mm>' sets the distance for later loads, button included).

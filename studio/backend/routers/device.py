@@ -24,6 +24,7 @@ def _status(svc) -> DeviceStatus:
         firmware_build=fw.get("build"),
         firmware_version=fw.get("release"),
         mat_firmware=svc.mat_firmware,
+        sensor_firmware=svc.sensor_firmware,
         servo=svc.servo_firmware,
         servo_settings=svc.servo_settings,
     )
@@ -106,6 +107,44 @@ def device_io() -> dict:
         raise HTTPException(status_code=409, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+class SensorRequest(BaseModel):
+    range_high: bool
+
+
+class LightRequest(BaseModel):
+    on: bool
+
+
+def _call(fn, *args):
+    svc = get_device_service()
+    if not svc.is_connected():
+        raise HTTPException(status_code=409, detail="Device not connected")
+    try:
+        return fn(svc, *args)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.get("/sensor")
+def device_sensor() -> dict:
+    """Carriage colour sensor: red, green, blue counts ('$SN', firmware 1.2.0+)."""
+    return _call(lambda s: s.read_sensor())
+
+
+@router.post("/sensor")
+def device_sensor_range(req: SensorRequest) -> dict:
+    """Switch the sensor's full scale (375 / 10000 lux) and read once."""
+    return _call(lambda s: s.read_sensor(req.range_high))
+
+
+@router.post("/light")
+def device_light(req: LightRequest) -> dict:
+    """Light under the carriage on/off ('$LIGHT', firmware 1.2.0+)."""
+    return {"on": _call(lambda s: s.set_light(req.on))}
 
 
 @router.post("/mat")

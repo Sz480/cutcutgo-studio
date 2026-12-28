@@ -27,12 +27,17 @@ KNOWN_RELEASES: dict[int, str] = {
 
 # First release with the one mat state ($MAT, Mat field in '?'), $IO and [FW:].
 MAT_FIRMWARE = (1, 1, 0)
+# First release with the carriage light ($LIGHT) and colour sensor ($SN).
+SENSOR_FIRMWARE = (1, 2, 0)
 
 _VER = re.compile(r"^\[VER:([^:\]]*):?[^\]]*\]$")
 _FW = re.compile(r"^\[FW:(\d+\.\d+\.\d+):(\d+)\]$")
 _MAT_FIELD = re.compile(r"\|Mat:([01]),(-?\d+(?:\.\d+)?)")
 _MAT = re.compile(r"^\[MAT:([01]),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$")
 _IO = re.compile(r"^\[IO:([A-G]),ANSEL=([0-9A-F]{8}),TRIS=([0-9A-F]{8}),PORT=([0-9A-F]{8})\]$")
+_SN = re.compile(r"^\[SN:(\d+),(\d+),(\d+),([01]),([01])\]$")
+_SN_ERR = re.compile(r"^\[SN:ERR=([^\]]+)\]$")
+_LIGHT = re.compile(r"^\[LIGHT:([01])\]$")
 _AD = re.compile(r"^\[AD:(-?\d+(?:,-?\d+)*)\]$")
 _POS = re.compile(
     r"^\[POS:X rel=(-?\d+) th=(-?\d+) Y rel=(-?\d+) th=(-?\d+) Xerr=(-?\d+) Yerr=(-?\d+)\]$"
@@ -94,6 +99,36 @@ def mat_supported(release: str | None) -> bool:
     """Firmware keeps the mat state itself ($MAT, Mat field in the status report)."""
     t = release_tuple(release)
     return t is not None and t >= MAT_FIRMWARE
+
+
+def sensor_supported(release: str | None) -> bool:
+    """Firmware has $LIGHT and $SN (1.2.0+)."""
+    t = release_tuple(release)
+    return t is not None and t >= SENSOR_FIRMWARE
+
+
+def parse_sn(replies: list[str]) -> dict | None:
+    """`[SN:r,g,b,light,range]` -> counts (16 bit) plus light and range;
+    `[SN:ERR=nak]` -> {"error": "nak"}."""
+    for line in replies:
+        s = line.strip()
+        m = _SN.match(s)
+        if m:
+            r, g, b, light, rng = (int(v) for v in m.groups())
+            return {"red": r, "green": g, "blue": b, "light": light == 1,
+                    "range_lux": 10000 if rng == 1 else 375}
+        e = _SN_ERR.match(s)
+        if e:
+            return {"error": e.group(1)}
+    return None
+
+
+def parse_light(replies: list[str]) -> bool | None:
+    for line in replies:
+        m = _LIGHT.match(line.strip())
+        if m:
+            return m.group(1) == "1"
+    return None
 
 
 def parse_mat_field(line: str | bytes) -> dict | None:

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { DeviceStatus, IoReading, ServoAxisParams, ServoSettings } from '../types'
+import type { DeviceStatus, IoReading, SensorReading, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
 import { Segmented, btnCls, inputCls } from './ui'
 
@@ -122,7 +122,7 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
   )
 }
 
-// ── sensor / inputs ($IO) ────────────────────────────────────────────────────
+// ── colour sensor ($SN) and inputs ($IO) ────────────────────────────────────────────────────
 
 const SENSOR_KEY = 'cutcutgo.serviceSensor.v1'
 const PORT_NAMES = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
@@ -136,28 +136,20 @@ function changedBits(a: number, b: number): number[] {
 }
 
 /**
- * Live view of all port pins and analog inputs (firmware 1.1.0, '$IO'), to find
- * the carriage sensor: switch it on, then cover / uncover the sensor or move
- * the carriage and watch which value changes. Read-only, nothing is switched.
+ * Live view of all port pins and analog inputs ('$IO', firmware 1.1.0), polled
+ * while shown. Read-only, nothing is switched. Used to find the sensor pins.
  */
-function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: boolean }) {
-  const [on, setOn] = useState(() => { try { return localStorage.getItem(SENSOR_KEY) === '1' } catch { return false } })
+function IoDiagnostics({ disabled }: { disabled: boolean }) {
   const [io, setIo] = useState<IoReading | null>(null)
   const [base, setBase] = useState<IoReading | null>(null)
   // Port bits that changed at any time since start (or the last reset).
   const [toggled, setToggled] = useState<Record<string, number>>({})
   const [range, setRange] = useState<{ min: number[]; max: number[] } | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  const supported = !!device.mat_firmware
-
-  const toggle = (v: boolean) => {
-    setOn(v)
-    try { localStorage.setItem(SENSOR_KEY, v ? '1' : '0') } catch { /* ignore */ }
-  }
   const reset = () => { setBase(null); setRange(null); setToggled({}) }
 
   useEffect(() => {
-    if (!on || disabled || !supported) return
+    if (disabled) return
     let stop = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const tick = async () => {
@@ -189,25 +181,11 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
     }
     tick()
     return () => { stop = true; if (timer) clearTimeout(timer) }
-  }, [on, disabled, supported])
-
-  const toggleBox = (
-    <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
-      <input type="checkbox" checked={on} disabled={!supported} onChange={e => toggle(e.target.checked)} />
-      Sensor anzeigen
-    </label>
-  )
+  }, [disabled])
 
   return (
-    <Card title="Sensor / Eingänge" right={toggleBox}>
-      {!supported ? (
-        <p className="text-xs text-amber-400">Braucht Firmware 1.1.0 oder neuer.</p>
-      ) : !on ? (
-        <p className="text-xs text-neutral-400">
-          Zeigt alle Eingänge der Maschine live an. Einschalten, dann den Sensor am Werkzeugschlitten
-          abdecken / freigeben und schauen, welcher Wert sich ändert.
-        </p>
-      ) : !io ? (
+    <div className="flex flex-col gap-3">
+      {!io ? (
         <p className="text-xs text-neutral-400">{disabled ? 'Wartet, bis die Maschine frei ist …' : 'Lese …'}</p>
       ) : (
         <>
@@ -263,6 +241,141 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
         </>
       )}
       {!io && <Msg text={msg} />}
+    </div>
+  )
+}
+
+
+const DIAG_KEY = 'cutcutgo.serviceSensorDiag.v1'
+const SN_MAX = 65535
+
+/**
+ * Carriage colour sensor (ISL29125, firmware 1.2.0, '$SN') and the light
+ * under the carriage ('$LIGHT'). With "Sensor anzeigen" on, red / green / blue
+ * are read twice a second. The pin diagnostics ('$IO') sit below, collapsed.
+ */
+function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: boolean }) {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem(SENSOR_KEY) === '1' } catch { return false } })
+  const [diag, setDiag] = useState(() => { try { return localStorage.getItem(DIAG_KEY) === '1' } catch { return false } })
+  const [sn, setSn] = useState<SensorReading | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const sensor = !!device.sensor_firmware
+  const io = !!device.mat_firmware
+
+  const toggle = (v: boolean) => {
+    setOn(v)
+    try { localStorage.setItem(SENSOR_KEY, v ? '1' : '0') } catch { /* ignore */ }
+    // The light is only useful while the sensor is watched: switch it off with it.
+    if (!v && sn?.light) api.setLight(false).catch(() => {})
+    if (!v) setSn(null)
+  }
+  const toggleDiag = () => setDiag(o => {
+    try { localStorage.setItem(DIAG_KEY, o ? '0' : '1') } catch { /* ignore */ }
+    return !o
+  })
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setMsg(null)
+    try { await fn() } catch (e) { setMsg(errorText(e)) } finally { setBusy(false) }
+  }
+
+  useEffect(() => {
+    if (!on || disabled || !sensor) return
+    let stop = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const tick = async () => {
+      try {
+        const r = await api.getSensor()
+        if (!stop) { setSn(r); setMsg(null) }
+      } catch (e: any) {
+        if (!stop && e?.response?.status !== 409) setMsg(errorText(e))
+      }
+      if (!stop) timer = setTimeout(tick, 500)
+    }
+    tick()
+    return () => { stop = true; if (timer) clearTimeout(timer) }
+  }, [on, disabled, sensor])
+
+  const toggleBox = (
+    <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
+      <input type="checkbox" checked={on} disabled={!sensor && !io} onChange={e => toggle(e.target.checked)} />
+      Sensor anzeigen
+    </label>
+  )
+  // Colour swatch: the three channels scaled to the brightest one.
+  const peak = sn ? Math.max(sn.red, sn.green, sn.blue, 1) : 1
+  const swatch = sn ? `rgb(${Math.round(255 * sn.red / peak)},${Math.round(255 * sn.green / peak)},${Math.round(255 * sn.blue / peak)})` : 'transparent'
+  const bar = (label: string, v: number, color: string) => (
+    <div className="flex items-center gap-2 text-[11px] tabular-nums">
+      <span className="w-8 text-neutral-400">{label}</span>
+      <div className="flex-1 h-2 rounded bg-neutral-800 overflow-hidden">
+        <div className="h-full rounded" style={{ width: `${Math.min(100, 100 * v / SN_MAX)}%`, background: color }} />
+      </div>
+      <span className="w-12 text-right text-neutral-200">{v}</span>
+    </div>
+  )
+
+  return (
+    <Card title="Farbsensor" right={toggleBox}>
+      {!sensor && !io ? (
+        <p className="text-xs text-amber-400">Braucht Firmware 1.2.0 oder neuer.</p>
+      ) : !on ? (
+        <p className="text-xs text-neutral-400">
+          Zeigt den Farbsensor unter dem Werkzeugschlitten live an (Rot, Grün, Blau) und schaltet die Lampe darunter.
+        </p>
+      ) : (
+        <>
+          {!sensor ? (
+            <p className="text-xs text-amber-400">Farbsensor und Lampe brauchen Firmware 1.2.0 oder neuer.</p>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <button className={`${btnCls} text-xs ${sn?.light ? 'bg-amber-600 hover:bg-amber-500 text-white' : 'bg-neutral-700 hover:bg-neutral-600'}`}
+                  disabled={disabled || busy || !sn} onClick={() => act(async () => {
+                    const r = await api.setLight(!sn?.light)
+                    setSn(s => s ? { ...s, light: r.on } : s)
+                  })}>
+                  {sn?.light ? '💡 Lampe aus' : '💡 Lampe an'}
+                </button>
+                <div className="flex-1" />
+                <span className="text-xs text-neutral-400">Bereich</span>
+                <Segmented value={sn?.range_lux === 10000 ? 'hi' : 'lo'}
+                  options={[{ value: 'lo', label: 'fein' }, { value: 'hi', label: 'hell' }]}
+                  onChange={v => { if (!disabled && !busy) act(async () => setSn(await api.setSensorRange(v === 'hi'))) }} />
+              </div>
+              {sn ? (
+                <div className="flex gap-3 items-center">
+                  <div className="w-10 h-10 rounded border border-neutral-700 shrink-0" style={{ background: swatch }}
+                    title="Farbton (auf den hellsten Kanal skaliert)" />
+                  <div className="flex-1 flex flex-col gap-1">
+                    {bar('Rot', sn.red, '#e5484d')}
+                    {bar('Grün', sn.green, '#30a46c')}
+                    {bar('Blau', sn.blue, '#3e8ff0')}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-neutral-400">{disabled ? 'Wartet, bis die Maschine frei ist …' : 'Lese …'}</p>
+              )}
+              <p className="text-[11px] text-neutral-500">
+                0…65535 je Kanal. „fein“ = bis 375 lx (für die Lampe), „hell“ = bis 10 000 lx.
+              </p>
+            </>
+          )}
+          <Msg text={msg} />
+          {io && (
+            <div className="border-t border-neutral-800 pt-2 flex flex-col gap-2">
+              <button onClick={toggleDiag} aria-expanded={diag}
+                className="flex items-center gap-2 text-xs text-neutral-400 hover:text-neutral-200 self-start">
+                <svg viewBox="0 0 16 16" aria-hidden className={`w-3 h-3 transition-transform ${diag ? 'rotate-90' : ''}`}>
+                  <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Pins (Diagnose)
+              </button>
+              {diag && <IoDiagnostics disabled={disabled} />}
+            </div>
+          )}
+        </>
+      )}
     </Card>
   )
 }

@@ -79,6 +79,7 @@ export interface DeviceStatus {
   port?: string
   firmware_build?: number | null
   firmware_version?: string | null      // CutcutGo release X.Y.Z, the only version shown in the app
+  sensor_firmware?: boolean             // carriage light and colour sensor ($LIGHT, $SN, 1.2.0+)
   mat_firmware?: boolean                // firmware keeps the mat state, has $MAT and $IO (1.1.0+)
   servo?: boolean                       // firmware with servo drive (build >= 26122724)
   servo_settings?: ServoSettings | null
@@ -88,6 +89,15 @@ export interface DeviceStatus {
 export interface IoReading {
   ports: Record<string, { ansel: number; tris: number; port: number }>
   adc: number[]
+}
+
+/** Carriage colour sensor ('$SN', firmware 1.2.0+): 16-bit counts per channel. */
+export interface SensorReading {
+  red: number
+  green: number
+  blue: number
+  light: boolean
+  range_lux: 375 | 10000
 }
 
 export interface ServoAxisParams {
