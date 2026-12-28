@@ -23,7 +23,7 @@
 
 // Grbl versioning system
 #define GRBL_VERSION "1.1h"
-#define GRBL_VERSION_BUILD "26122723"
+#define GRBL_VERSION_BUILD "26122724"
 
 // Define standard libraries used by Grbl.
 #include <math.h>

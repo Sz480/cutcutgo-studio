@@ -864,8 +864,8 @@ int hal_motor_get_current_steps(hal_motor_driver_t *motor)
  * Servo drive (experimental)
  * ------------------------------------------------------------------------------------------ */
 
-hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.60f, 0.0f, 4.0f, 0.0f };
-hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f, 0.0f };
+hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.60f, 0.0f, 4.0f };
+hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f };
 
 #define SERVO_UMAX          45.0f   /* % drive limit */
 #define SERVO_PWM_PERIOD    2400.0f
@@ -875,7 +875,7 @@ hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f, 0.0f };
 #define SERVO_VMAX          50.0f   /* mm/s */
 #define SERVO_ACC           300.0f  /* mm/s^2 */
 #define SERVO_CREEP         2.0f    /* mm/s, minimum speed while a segment is not finished */
-#define SERVO_RESYNC        hal_servo_resync   /* counts: re-base the reference when something else moved the axes ($VR) */
+#define SERVO_RESYNC        40.0f   /* counts: re-base the reference when something else moved the axes */
 
 /* One straight path segment (counts, mm). ve2 = squared speed allowed at its end. */
 typedef struct {
@@ -902,10 +902,7 @@ typedef struct {
     int hold_x, hold_y;
     int sp_x, sp_y;
     float ux, uy;
-    float accx, accy;
     bool jlog;
-    float hx[4], hy[4];
-    int hi;
     int jt;
     float jsx, jsy, jmx, jmy;
 } servo_t;
@@ -914,35 +911,17 @@ static servo_t sv = { .a = SERVO_ACC };
 static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
 volatile int hal_servo_job_enabled = 1;
-volatile float hal_servo_vscale = 1.4f;   /* job speed factor on the programmed feed rate ($VF) */
-volatile float hal_servo_resync = 40.0f;   /* resync threshold in counts ($VR) */
-static volatile int rs_pend = 0;           /* 1 = start offset recorded, 2 = also re-based */
-static volatile float rs_dx = 0.0f, rs_dy = 0.0f;
-volatile int hal_servo_pulse = 0;   /* 1 = time-proportional drive below the dead band */
+volatile float hal_servo_vscale = 1.0f;   /* job speed factor on the programmed feed rate ($VF): 1.0 = F (25 mm/s for F1500) */
 
 const int16_t *hal_servo_log(int which)
 {
     return sv_log[which];
 }
 
-static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u, float d0, float *acc)
+static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u)
 {
     float duty = (u < 0.0f) ? -u : u;
     int dir;
-
-    /* Below the friction dead band a continuous drive would either stand still or run too fast
-     * (stick-slip, hum). Time-proportional drive instead: pulses of d0 at a 1 kHz rate whose
-     * density gives the wanted mean drive. */
-    if (hal_servo_pulse && duty >= 1.0f && duty < d0)
-    {
-        *acc += duty / d0;
-        if (*acc >= 1.0f) { *acc -= 1.0f; duty = d0; }
-        else { duty = 0.0f; }
-    }
-    else
-    {
-        *acc = 0.0f;
-    }
 
     if (duty < 1.0f)
     {
@@ -963,10 +942,9 @@ static void servo_drive(hal_motor_driver_t *m, int *last_dir, float u, float d0,
     }
 }
 
-static float servo_axis(const hal_servo_params_t *p, float vref, float err, float *integ, int *hold, float vm)
+static float servo_axis(const hal_servo_params_t *p, float vref, float err, float *integ, int *hold)
 {
     float u;
-    float damp = 0.0f;
     float ci;
     float avref = (vref < 0.0f) ? -vref : vref;
     float aerr = (err < 0.0f) ? -err : err;
@@ -975,7 +953,6 @@ static float servo_axis(const hal_servo_params_t *p, float vref, float err, floa
     {
         *hold = 0;
         u = ((vref > 0.0f) ? 1.0f : -1.0f) * (p->d0 + p->kff * avref);
-        damp = p->kd * (vref - vm);   /* speed damping against the stick-slip limit cycle */
     }
     else
     {
@@ -998,7 +975,7 @@ static float servo_axis(const hal_servo_params_t *p, float vref, float err, floa
         if (*integ > ci) *integ = ci;
         if (*integ < -ci) *integ = -ci;
     }
-    return u + damp + p->kp * err + p->ki * (*integ);
+    return u + p->kp * err + p->ki * (*integ);
 }
 
 /* Brake both axes and give the old burst drive its speed and position bookkeeping back. */
@@ -1030,7 +1007,7 @@ static void servo_finish(int result)
 
 void hal_servo_tick(void)
 {
-    float px, py, ex, ey, rx, ry, vrx, vry, rem, decel, fl, f, vmx, vmy;
+    float px, py, ex, ey, rx, ry, vrx, vry, rem, decel, fl, f;
     sv_seg_t *g;
 
     if (!sv.active) return;
@@ -1098,17 +1075,11 @@ void hal_servo_tick(void)
     py = (float)(-HAL_MOTOR_Y.rel_pos);
     ex = rx - px;
     ey = ry - py;
-    /* Measured speed over the last 4 ms (counts per ms). */
-    vmx = (px - sv.hx[sv.hi]) * 0.25f;
-    vmy = (py - sv.hy[sv.hi]) * 0.25f;
-    sv.hx[sv.hi] = px;
-    sv.hy[sv.hi] = py;
-    sv.hi = (sv.hi + 1) & 3;
 
-    sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x, vmx);
-    sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y, vmy);
-    servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux, HAL_SERVO_X.d0, &sv.accx);
-    servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy, HAL_SERVO_Y.d0, &sv.accy);
+    sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x);
+    sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y);
+    servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
+    servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
 
     if (sv.logging && ((sv.t % sv.dec) == 0) && (sv.log_n < HAL_SERVO_LOG_MAX))
     {
@@ -1234,12 +1205,6 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         float mx = (float)(-HAL_MOTOR_X.rel_pos);
         float my = (float)(-HAL_MOTOR_Y.rel_pos);
         float ddx = mx - sv.ox, ddy = my - sv.oy;
-        int hi0;
-        if (sv.synced)
-        {
-            rs_dx = ddx; rs_dy = ddy;
-            rs_pend = (ddx > SERVO_RESYNC || ddx < -SERVO_RESYNC || ddy > SERVO_RESYNC || ddy < -SERVO_RESYNC) ? 2 : 1;
-        }
         if (!sv.synced || ddx > SERVO_RESYNC || ddx < -SERVO_RESYNC || ddy > SERVO_RESYNC || ddy < -SERVO_RESYNC)
         {
             sv.ox = mx;
@@ -1250,9 +1215,6 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
         sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0;
         sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
-        sv.accx = 0.0f; sv.accy = 0.0f;
-        for (hi0 = 0; hi0 < 4; hi0++) { sv.hx[hi0] = mx; sv.hy[hi0] = my; }
-        sv.hi = 0;
         sv.unrep = 0;
         sv.sp_x = HAL_MOTOR_X.speed;
         sv.sp_y = HAL_MOTOR_Y.speed;
@@ -1260,15 +1222,6 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         sv.active = true;
     }
     if (irq & 1u) __builtin_enable_interrupts();
-}
-
-/* Start offset (measured - reference, counts) of the last run start; 2 = it was re-based. 0 = none since last call. */
-int hal_servo_take_start(int *dx, int *dy)
-{
-    int k = rs_pend;
-    *dx = (int)rs_dx; *dy = (int)rs_dy;
-    rs_pend = 0;
-    return k;
 }
 
 /* Number of finished segments since the last call. */
@@ -1296,11 +1249,6 @@ void hal_servo_joblog(int on)
     sv.jlog = false;
     sv.log_n = 0; sv.jt = 0; sv.jsx = 0.0f; sv.jsy = 0.0f; sv.jmx = 0.0f; sv.jmy = 0.0f;
     sv.jlog = (on != 0);
-}
-
-bool hal_servo_joblog_on(void)
-{
-    return sv.jlog;
 }
 
 int hal_servo_log_count(void)

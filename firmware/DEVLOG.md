@@ -412,3 +412,14 @@ Photo `firmware/analysis/Build24_pentest.JPEG`, data `build24_log.txt`. User: so
 
 Photo `firmware/analysis/Build24_pentest_vf08.JPEG`, data `build24_pentest_vf08_log.txt`. App with the 0.03 mm curve tolerance, `$VF=0.8` (path speed 20 mm/s instead of 35). User: circle looks much better (no facets). X not observed this time. `$POS`: Yerr 41 -> 42 (one invalid Y transition in the job).
 - "Original speed" means the original Cricut machine with Cricut firmware, not the CutcutGo burst drive. No published pen speed for the Maker 1 found; Cricut only gives relative figures (Maker 1 Fast Mode up to 2x; Maker 4 cuts up to 14.1 in/s = 358 mm/s and is "2x faster than the previous model"). Not measurable any more on this machine (Cricut firmware replaced). Open.
+
+## v1.0 release candidate (build id 26122724, 2026-12-28)
+
+Cleanup of Build 24 into the first release, see `firmware/RELEASE_NOTES.md`.
+- Removed (all were off or without effect): pulsed drive `$VQ`, speed damping `$VD` and the `kd` parameter with its speed measurement, re-base threshold `$VR` and the `[SERVO:resync/start]` lines (threshold fixed at 40 counts as before Build 21).
+- Default job speed factor `$VF` 1.4 -> **1.0** (user decision: 1.0 = normal, 0.8 = slow, 1.2 = fast).
+- New `$VG`: prints all servo settings in one line (for the app's manual mode).
+- Kept: `$VF $VM $VP $VS $VT $POS`.
+- Interrupt code untouched (only `grbl.h`, `stepper.c`, `system.c`, `motor.c`, `motor.h` changed); checked in the disassembly: CN and Timer1 handlers IPL 1 as in Build 24.
+- Releases folder cleaned: only `0_official-1.0_ROLLBACK`, `24_encoder-read-fix` (last tested) and `v1.0_build-id-26122724` remain; older files stay in git history.
+- To confirm on the machine before tagging: buttons, homing, USB; `$I` shows 26122724; `$VG`; `circle-test.svg` and `pen-test-mixed.svg` with `$POS` before/after.
