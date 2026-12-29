@@ -4,6 +4,14 @@ The firmware is called **Treecut** from v1.8.0 on; up to v1.7.0 it was CutcutGo 
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.8.1 (build id `26122907`, 2026-12-29) - to be tested on the machine
+
+File: `releases/treecut-v1.8.1_build-id-26122907_flash-me.uf2` (603 blocks, UF2 sha256 `060fd296a709e9d9...`, hex sha256 `eec2691d7a83a8af...`). Fallback: `treecut-v1.8.0_...`.
+
+- **X travel `$130` = 345 mm** (was 330, a CutcutGo default): carriage from home to the end stop, measured by the user on the machine. Soft limits stay off, so jobs are not affected; homing still sets X to 0 (`HOMING_FORCE_SET_ORIGIN`), only its longest search grows from 495 to 517 mm (1.5 x `$130`). With the pen (38 mm left of the blade) the 11.5 inch usable width needs up to 330.1 mm, which 330 did not cover.
+- App (no firmware needed): jogging stops X at 343 mm (2 mm before the end stop).
+- Interrupts unchanged (Timer1 IPL 1, CN IPL 2, USB IPL 4).
+
 ## v1.8.0 (build id `26122906`, 2026-12-29) - Treecut rename, to be tested on the machine
 
 File: `releases/treecut-v1.8.0_build-id-26122906_flash-me.uf2` (603 blocks, UF2 sha256 `16ef91d36ee99db8...`, hex sha256 `d8f03f40c6f3c8cf...`). Fallback: `v1.7.0_build-id-26122905_flash-me.uf2`.

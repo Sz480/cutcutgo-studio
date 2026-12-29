@@ -641,3 +641,12 @@ User: rename the project to Treecut Studio (after Cricut), everything included, 
 - Notebook: before pulling, `git restore firmware/cutcutgo.X/nbproject` (MPLAB X's local changes there would block the rename); then open `firmware/treecut.X` in MPLAB X and pick `treecut_bl`. The untracked `nbproject/private` of the old folder can be deleted.
 - Not renamed on purpose: the repository folder and the GitHub repository (`cutcutgo-studio`, the owner's choice), the bootloader and its drive name, `LICENSE-cutcutgo-MIT`, upstream links, historical log entries.
 - Test: `$I` = `[FW:1.8.0:26122906]`; Windows device manager shows "Treecut (Cricut Maker 1)" (may need re-plugging); app connects as before; one short drawing.
+
+## X travel measured: 345 mm; v1.8.1 (build id 26122907, 2026-12-29)
+
+User: after homing, X jogged to its maximum lands at 345 mm, i.e. home -> end stop = 345 mm.
+- Compared with the code: a job reaches at most 292.1 mm with the blade (offset 0) and 330.1 mm with the pen (offset 38 mm + 11.5 in usable width): 15 mm before the stop. The app's jog had no upper X limit (could run into the stop): now 0 .. 343 mm (`X_TRAVEL_MM`, `X_JOG_MAX_MM` in `device_service.py`, test added).
+- Firmware `$130` (`DEFAULT_X_MAX_TRAVEL`) was 330 (CutcutGo default), below the pen's 330.1 mm: now 345. It is used only by soft limits (off) and the homing search length (1.5 x); `HOMING_FORCE_SET_ORIGIN` keeps X = 0 after homing.
+- Consequence for the mat view: the carriage could reach the whole 12 inch mat (pen: 38 + 304.8 = 342.8 mm < 345). The hatched 0.5 inch strip on the right is Cricut's own usable-width rule (Design Space also cuts at most 11.5 in on a 12 x 12 mat), not a reach limit; whether the edge can be used is untested (the pen would come within 2 mm of the stop).
+- Built: hex sha256 `eec2691d7a83a8af977aca9577966459842fab16d51cdd01045a205931491fe2`, UF2 `releases/treecut-v1.8.1_build-id-26122907_flash-me.uf2` (603 blocks, sha256 `060fd296a709e9d9bfb4df9ef4adfae7fb1a3cca65f1303c1886715ec95494fc`). Interrupt prologues as before.
+- Test: `$$` shows `$130=345.000`; `$H` works as before; jog X to the right stops at 343 mm.

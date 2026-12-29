@@ -28,6 +28,11 @@ from studio.backend import grbl_protocol as gp
 MAT_LOAD_MM = 10.0
 
 
+# Carriage travel from home to the end stop: 345 mm (measured on the machine, 2026-12-29).
+# Jogging stops 2 mm before it.
+X_TRAVEL_MM = 345.0
+X_JOG_MAX_MM = X_TRAVEL_MM - 2.0
+
 class DeviceBusyError(RuntimeError):
     """Raised when another operation (job, jog, home, ...) owns the serial port."""
 
@@ -415,14 +420,15 @@ class DeviceService:
     def jog(self, dx_mm: float, dy_mm: float) -> None:
         """Move by relative offset. Always raises tool.
 
-        X stays >= 0 (homed carriage, X0 at the home switch). Y has no limit in
-        either direction: it moves the mat, an endless axis; Home ($H) makes the
-        current mat position Y=0 again.
+        X stays within 0 .. X_JOG_MAX_MM (homed carriage, X0 at the home switch;
+        the end stop is at 345 mm, measured 2026-12-29). Y has no limit in either
+        direction: it moves the mat, an endless axis; Home ($H) makes the current
+        mat position Y=0 again.
         """
         with self._exclusive():
             if self._device is None:
                 raise RuntimeError("Device not connected")
-            new_x = max(0.0, self._pos_x + dx_mm)
+            new_x = min(X_JOG_MAX_MM, max(0.0, self._pos_x + dx_mm))
             new_y = self._pos_y + dy_mm
             cmds = self._device.move_mm_cmd(new_y, new_x)   # note: (mmy, mmx) order
             self._send(self._device, cmds)

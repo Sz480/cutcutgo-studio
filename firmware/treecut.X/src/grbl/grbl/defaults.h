@@ -39,7 +39,7 @@
   #define DEFAULT_X_ACCELERATION (10.0*60*60) // 10*60*60 mm/min^2 = 10 mm/sec^2
   #define DEFAULT_Y_ACCELERATION (10.0*60*60) // 10*60*60 mm/min^2 = 10 mm/sec^2
   #define DEFAULT_Z_ACCELERATION (10.0*60*60) // 10*60*60 mm/min^2 = 10 mm/sec^2
-  #define DEFAULT_X_MAX_TRAVEL 330.0 // mm NOTE: Must be a positive value.
+  #define DEFAULT_X_MAX_TRAVEL 345.0 // mm NOTE: Must be a positive value. Treecut 1.8.1: carriage home -> end stop, measured (was 330)
   #define DEFAULT_Y_MAX_TRAVEL 9999.0 // mm NOTE: Must be a positive value.
   #define DEFAULT_Z_MAX_TRAVEL 100.0 // mm NOTE: Must be a positive value.
   #define DEFAULT_SPINDLE_RPM_MAX 1000.0 // rpm

@@ -100,6 +100,14 @@ def test_jog_clamps_x_to_zero_but_y_is_endless():
     svc._device.move_mm_cmd.assert_called_once_with(-7.0, 0.0)
 
 
+def test_jog_stops_x_before_the_end_stop():
+    # carriage travel home -> end stop is 345 mm (measured); jogging stops at 343 mm
+    svc = _make_svc(pos_x=340.0, pos_y=0.0)
+    svc.jog(10.0, 0.0)
+    assert svc._pos_x == 343.0
+    svc._device.move_mm_cmd.assert_called_once_with(0.0, 343.0)
+
+
 def test_jog_sets_tool_state_up():
     svc = _make_svc(tool_state="pen")
     svc.jog(1.0, 0.0)
