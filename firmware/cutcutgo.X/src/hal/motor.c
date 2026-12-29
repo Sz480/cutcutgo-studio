@@ -870,20 +870,24 @@ hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f };
 hal_servo_pid_t HAL_PID_X = { 2.2f, 10.0f, 6.0f, 3.61f, 141.7f, 6.0f, 20.0f, 3.0f };
 hal_servo_pid_t HAL_PID_Y = { 1.6f, 10.0f, 8.2f, 2.95f, 171.6f, 6.0f, 20.0f, 8.0f };
 
-#define SERVO_UMAX          45.0f   /* % drive limit */
+#define SERVO_UMAX          hal_servo_lim.umax   /* % drive limit ($VA, 1.5.0; was fixed 45) */
 #define SERVO_PWM_PERIOD    2400.0f
 #define SERVO_ERR_ABORT     300.0f  /* counts */
 #define SERVO_MAX_MS        30000
 #define SERVO_Q             16      /* queued path segments */
-#define SERVO_VMAX          50.0f   /* mm/s */
-#define SERVO_ACC           300.0f  /* mm/s^2 */
 #define SERVO_CREEP         2.0f    /* mm/s, minimum speed while a segment is not finished */
 #define SERVO_RESYNC        40.0f   /* counts: re-base the reference when something else moved the axes */
 
 /* One straight path segment (counts, mm). ve2 = squared speed allowed at its end. */
 typedef struct {
     float dx, dy, len, v, ux, uy, vj2, ve2;
+    float a;    /* path acceleration of this segment, mm/s^2 (1.5.0: from the per-axis limits) */
 } sv_seg_t;
+
+/* Speed and acceleration limits ($VA, 1.5.0). Defaults = 1.4.0 behaviour (50 mm/s, 300 mm/s^2,
+ * 45 % drive). vitro-servo runs X 200 mm/s / 800 mm/s^2 and Y 125 mm/s / 500 mm/s^2 at up to
+ * 80 % drive on the author's machine. */
+hal_servo_limits_t hal_servo_lim = { 50.0f, 50.0f, 300.0f, 300.0f, 45.0f };
 
 typedef struct {
     volatile bool active;
@@ -917,7 +921,7 @@ typedef struct {
 } pid_state_t;
 static pid_state_t pid_x, pid_y;
 
-static servo_t sv = { .a = SERVO_ACC };
+static servo_t sv;   /* sv.a > 0: acceleration override of a $VS test move */
 static sv_seg_t sv_q[SERVO_Q];
 static int16_t sv_log[4][HAL_SERVO_LOG_MAX];
 volatile int hal_servo_job_enabled = 1;
@@ -1109,16 +1113,16 @@ void hal_servo_tick(void)
     {
         g = &sv_q[sv.qt];
         rem = g->len - sv.s;
-        decel = (sv.vs * sv.vs - g->ve2) / (2.0f * sv.a);
+        decel = (sv.vs * sv.vs - g->ve2) / (2.0f * g->a);
         if ((sv.vs * sv.vs > g->ve2) && (rem <= decel))
         {
-            sv.vs -= sv.a * 0.001f;
+            sv.vs -= g->a * 0.001f;
             fl = (g->ve2 > SERVO_CREEP * SERVO_CREEP) ? sqrtf(g->ve2) : SERVO_CREEP;
             if (sv.vs < fl) sv.vs = fl;
         }
         else if (sv.vs < g->v)
         {
-            sv.vs += sv.a * 0.001f;
+            sv.vs += g->a * 0.001f;
             if (sv.vs > g->v) sv.vs = g->v;
         }
         sv.s += sv.vs * 0.001f;
@@ -1172,7 +1176,7 @@ void hal_servo_tick(void)
     if (hal_servo_job_enabled == 2)
     {
         /* Vitro PID ($VM=2); reference acceleration limited to twice the profile's */
-        float ax = 2.0f * sv.a * HAL_X_COUNTS_PER_MM * 1e-6f, ay = 2.0f * sv.a * HAL_Y_COUNTS_PER_MM * 1e-6f;
+        float ax = 2.0f * hal_servo_lim.ax * HAL_X_COUNTS_PER_MM * 1e-6f, ay = 2.0f * hal_servo_lim.ay * HAL_Y_COUNTS_PER_MM * 1e-6f;
         sv.ux = servo_axis_pid(&HAL_PID_X, &pid_x, vrx, ex, ax, &sv.hold_x);
         sv.uy = servo_axis_pid(&HAL_PID_Y, &pid_y, vry, ey, ay, &sv.hold_y);
     }
@@ -1253,14 +1257,23 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
     float lx = dx / HAL_X_COUNTS_PER_MM;
     float ly = dy / HAL_Y_COUNTS_PER_MM;
     float len = sqrtf(lx * lx + ly * ly);
-    float c, c2, c4, vm, cand;
+    float c, c2, c4, vm, cand, a_seg;
     uint8_t i, nx, h;
     sv_seg_t *g;
     sv_seg_t *p;
     uint32_t irq;
 
     if (len < 0.001f) return;
-    if (v_mm_s > SERVO_VMAX) v_mm_s = SERVO_VMAX;
+    {
+        /* 1.5.0: each axis within its own speed limit, the path within both accelerations */
+        float aux = fabsf(lx) / len, auy = fabsf(ly) / len;
+        if (aux > 1e-6f && v_mm_s * aux > hal_servo_lim.vx) v_mm_s = hal_servo_lim.vx / aux;
+        if (auy > 1e-6f && v_mm_s * auy > hal_servo_lim.vy) v_mm_s = hal_servo_lim.vy / auy;
+        a_seg = hal_servo_lim.ax + hal_servo_lim.ay;
+        if (aux > 1e-6f && hal_servo_lim.ax / aux < a_seg) a_seg = hal_servo_lim.ax / aux;
+        if (auy > 1e-6f && hal_servo_lim.ay / auy < a_seg) a_seg = hal_servo_lim.ay / auy;
+        if (sv.a > 0.0f) a_seg = sv.a;     /* $VS test move: its own acceleration */
+    }
     if (v_mm_s < SERVO_CREEP) v_mm_s = SERVO_CREEP;
     if (!sv.active)
     {
@@ -1271,7 +1284,7 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
     irq = (uint32_t)__builtin_disable_interrupts();
     h = sv.qh;
     g = &sv_q[h];
-    g->dx = dx; g->dy = dy; g->len = len; g->v = v_mm_s;
+    g->dx = dx; g->dy = dy; g->len = len; g->v = v_mm_s; g->a = a_seg;
     g->ux = lx / len; g->uy = ly / len;
     g->vj2 = 0.0f; g->ve2 = 0.0f;
     if (sv.qt != h)
@@ -1294,7 +1307,7 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         nx = h;
         for (;;)
         {
-            cand = sv_q[nx].ve2 + 2.0f * sv.a * sv_q[nx].len;
+            cand = sv_q[nx].ve2 + 2.0f * sv_q[nx].a * sv_q[nx].len;
             sv_q[i].ve2 = (sv_q[i].vj2 < cand) ? sv_q[i].vj2 : cand;
             if (i == sv.qt) break;
             nx = i;
@@ -1412,7 +1425,7 @@ int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, i
     *time_ms = (int)(timer_get_ms() - t0);
 
     sv.logging = false;
-    sv.a = SERVO_ACC;
+    sv.a = 0.0f;
     sv.done = 0;
     sv.fault = 0;
     *n_out = sv.log_n;

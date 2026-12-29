@@ -29,6 +29,18 @@ class ServoMode(BaseModel):
     drive: Optional[str] = Field(default=None, pattern="^(burst|servo|vitro)$")
 
 
+class Limits(BaseModel):
+    vx: float = Field(ge=5, le=250)
+    vy: float = Field(ge=5, le=150)
+    ax: float = Field(ge=50, le=3000)
+    ay: float = Field(ge=50, le=3000)
+    umax: float = Field(ge=20, le=80)
+
+
+class SpeedOverride(BaseModel):
+    factor: Optional[float] = Field(default=None, ge=0.5, le=8)
+
+
 class TestMove(BaseModel):
     axis: str = Field(pattern="^[xy]$")
     distance_mm: float = Field(gt=0, le=90)
@@ -70,6 +82,30 @@ def servo_set(p: ServoParams) -> dict:
 def servo_defaults() -> dict:
     svc = get_device_service()
     return {"settings": _call(svc.set_servo_params, gp.DEFAULT_SERVO["x"], gp.DEFAULT_SERVO["y"])}
+
+
+@router.get("/limits")
+def limits_get() -> dict:
+    svc = get_device_service()
+    return {**_call(svc.read_limits), "defaults": gp.DEFAULT_LIMITS, "base_speed": gp.BASE_SPEED_MM_S}
+
+
+@router.post("/limits")
+def limits_set(p: Limits) -> dict:
+    svc = get_device_service()
+    return _call(svc.set_limits, p.model_dump())
+
+
+@router.post("/limits/defaults")
+def limits_defaults() -> dict:
+    svc = get_device_service()
+    return _call(svc.set_limits, gp.DEFAULT_LIMITS)
+
+
+@router.post("/speed-override")
+def speed_override(p: SpeedOverride) -> dict:
+    svc = get_device_service()
+    return _call(svc.set_speed_override, p.factor)
 
 
 @router.post("/servo/mode")

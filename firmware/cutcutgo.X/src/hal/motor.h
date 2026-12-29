@@ -146,6 +146,14 @@ typedef struct {
     float db;    /* counts: deadband at rest, leaves it at 2 x db         ($230) */
 } hal_servo_pid_t;
 
+/* Servo speed and acceleration limits ($VA, 1.5.0). */
+typedef struct {
+    float vx, vy;    /* mm/s, per axis */
+    float ax, ay;    /* mm/s^2, per axis */
+    float umax;      /* % drive limit of both servo controllers */
+} hal_servo_limits_t;
+extern hal_servo_limits_t hal_servo_lim;
+
 extern hal_servo_pid_t HAL_PID_X;
 extern hal_servo_pid_t HAL_PID_Y;
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { DeviceStatus, IoReading, SensorReading, ServoAxisParams, ServoSettings } from '../types'
+import type { DeviceStatus, IoReading, LimitsInfo, SensorReading, ServoAxisParams, ServoLimits, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
 import { Segmented, btnCls, inputCls } from './ui'
 
@@ -72,6 +72,7 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
           {device.servo ? (
             <>
               <ServoCard disabled={!ready} />
+              <SpeedCard disabled={!ready} />
             </>
           ) : (
             <Card title="Regelung">
@@ -398,6 +399,92 @@ const PARAMS: { key: keyof ServoAxisParams; label: string; help: string }[] = [
 ]
 
 const SERVO_OPEN_KEY = 'cutcutgo.serviceServoOpen.v1'
+const SPEED_OPEN_KEY = 'cutcutgo.serviceSpeedOpen.v1'
+
+const LIMIT_FIELDS: { key: keyof ServoLimits; label: string; unit: string; step: number; help: string }[] = [
+  { key: 'vx', label: 'X max', unit: 'mm/s', step: 5, help: 'Höchstgeschwindigkeit des Schlittens (Vitro: 200)' },
+  { key: 'vy', label: 'Y max', unit: 'mm/s', step: 5, help: 'Höchstgeschwindigkeit der Matte (Vitro: 125)' },
+  { key: 'ax', label: 'X Beschl.', unit: 'mm/s²', step: 50, help: 'Beschleunigung des Schlittens (Vitro: 800)' },
+  { key: 'ay', label: 'Y Beschl.', unit: 'mm/s²', step: 50, help: 'Beschleunigung der Matte (Vitro: 500)' },
+  { key: 'umax', label: 'Antrieb max', unit: '%', step: 5, help: 'Größte Ansteuerung der Motoren (Vitro: 80)' },
+]
+
+/** Speed tests (firmware 1.5.0+): servo limits ($VA) and a test speed factor for jobs. */
+function SpeedCard({ disabled }: { disabled: boolean }) {
+  const [info, setInfo] = useState<LimitsInfo | null>(null)
+  const [edit, setEdit] = useState<ServoLimits | null>(null)
+  const [factor, setFactor] = useState(2)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(SPEED_OPEN_KEY) === '1' } catch { return false } })
+  const toggle = () => setOpen(o => {
+    try { localStorage.setItem(SPEED_OPEN_KEY, o ? '0' : '1') } catch { /* ignore */ }
+    return !o
+  })
+  const take = (r: LimitsInfo) => {
+    setInfo(i => ({ ...i, ...r, defaults: r.defaults ?? i?.defaults, base_speed: r.base_speed ?? i?.base_speed }))
+    if (r.limits) setEdit({ ...r.limits })
+  }
+  const run = useCallback(async (fn: () => Promise<LimitsInfo>) => {
+    setBusy(true); setMsg(null)
+    try { take(await fn()) } catch (e) { setMsg(errorText(e)) } finally { setBusy(false) }
+  }, [])
+  useEffect(() => { run(api.getLimits) }, [run])
+
+  const off = disabled || busy
+  const lim = info?.limits
+  const base = info?.base_speed ?? 25
+  const changed = !!(lim && edit) && LIMIT_FIELDS.some(f => edit[f.key] !== lim[f.key])
+  const override = info?.speed_override ?? null
+  const setOverride = (f: number | null) => run(async () => ({ ...(info as LimitsInfo), ...(await api.setSpeedOverride(f)) }))
+
+  return (
+    <Card title="Geschwindigkeit (Test)" collapsible open={open} onToggle={toggle} right={
+      <button className={`${smallBtn} text-xs`} disabled={off} onClick={() => run(api.getLimits)}>Neu lesen</button>
+    }>
+      {edit && lim ? (
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="flex flex-wrap gap-3">
+            {LIMIT_FIELDS.map(f => {
+              const def = info?.defaults?.[f.key]
+              const isDef = def !== undefined && Math.abs(edit[f.key] - def) < 1e-6
+              return (
+                <label key={f.key} className="flex flex-col text-xs text-neutral-400" title={f.help}>
+                  {f.label} ({f.unit})
+                  <input type="number" step={f.step} value={edit[f.key]}
+                    onChange={e => setEdit({ ...edit, [f.key]: Number(e.target.value) })}
+                    className={`${inputCls} w-24 ${isDef ? '' : 'border-amber-600'}`} />
+                </label>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <button className={primaryBtn} disabled={off || !changed} onClick={() => run(() => api.setLimits(edit))}>Übernehmen</button>
+            <button className={smallBtn} disabled={off || !changed} onClick={() => setEdit({ ...lim })}>Verwerfen</button>
+            <button className={smallBtn} disabled={off} onClick={() => run(api.limitsDefaults)}>Standardwerte</button>
+            <span className="text-xs text-neutral-500">Gilt bis zum Ausschalten. Standard: 50 mm/s, 300 mm/s², 45 %.</span>
+          </div>
+          <div className="flex flex-wrap gap-2 items-center border-t border-neutral-800 pt-3">
+            <span>Testfaktor für Jobs:</span>
+            <input type="number" step={0.25} min={0.5} max={8} value={factor}
+              onChange={e => setFactor(Number(e.target.value))} className={`${inputCls} w-20`} />
+            <span className="text-xs text-neutral-400 tabular-nums">= {(base * factor).toFixed(0)} mm/s Bahn (begrenzt durch X/Y max)</span>
+            <button className={primaryBtn} disabled={off || !(factor >= 0.5 && factor <= 8)} onClick={() => setOverride(factor)}>Für Jobs verwenden</button>
+            <button className={smallBtn} disabled={off || override === null} onClick={() => setOverride(null)}>Aus</button>
+          </div>
+          <p className={`text-xs ${override !== null ? 'text-amber-400' : 'text-neutral-500'}`}>
+            {override !== null
+              ? `Aktiv: Jobs laufen mit Faktor ${override} (${(base * override).toFixed(0)} mm/s) statt der Material-Einstellung.`
+              : 'Aus: Jobs nehmen die Geschwindigkeit aus „Material“ (Langsam/Normal/Schnell = 0,8/1,0/1,2).'}
+          </p>
+        </div>
+      ) : (
+        <Msg text={busy ? 'Lese Grenzen…' : 'Braucht Firmware 1.5.0 oder neuer.'} kind="info" />
+      )}
+      <Msg text={msg} />
+    </Card>
+  )
+}
 
 function ServoCard({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<ServoSettings | null>(null)

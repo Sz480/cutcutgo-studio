@@ -73,6 +73,7 @@ class DeviceService:
         self._tool_state: str = "up"
         self._mat_state: str = "unknown"   # "out" | "loaded" | "unknown"
         self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
+        self.speed_override: float | None = None   # $VF test factor from the service view (1.5.0+)
         self._enc: tuple[float, float] | None = None   # live encoder position (1.3.0+ '?' report)
         self._buttons: str | None = None   # buttons held down (1.3.0+), None on older firmware
         self._cmd_log: deque[str] = deque(maxlen=1000)
@@ -300,6 +301,9 @@ class DeviceService:
             self._log(f"--  speed '{speed_mode}' ignored: firmware without servo drive")
             return
         factor = gp.SPEED_FACTORS[speed_mode]
+        if self.speed_override is not None:
+            factor = self.speed_override
+            self._log(f"--  test speed factor {factor:g} instead of '{speed_mode}' (service view)")
         replies = self._send_raw_with_replies(d, b"$VF=%.2f" % factor, timeout_s=5.0)
         if not replies or replies[-1] != "ok":
             raise RuntimeError(f"Firmware rejected speed factor {factor}: {replies}")
@@ -385,6 +389,41 @@ class DeviceService:
                 raise RuntimeError(f"Firmware hat den Wechsel abgelehnt: {replies[-1] if replies else 'keine Antwort'}")
             self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
             return self.servo_settings
+
+    def _require_limits(self) -> "CricutMaker":
+        d = self._require_servo()
+        if not (self.firmware and gp.limits_supported(self.firmware.get("release"))):
+            raise RuntimeError("Firmware 1.5.0 oder neuer nötig für Geschwindigkeitsgrenzen")
+        return d
+
+    def read_limits(self) -> dict | None:
+        """$VA (1.5.0+): servo speed and acceleration limits plus the test speed factor."""
+        with self._exclusive():
+            d = self._require_limits()
+            lim = gp.find(self._send_raw_with_replies(d, b"$VA", timeout_s=5.0), gp.parse_va)
+        return {"limits": lim, "speed_override": self.speed_override}
+
+    def set_limits(self, lim: dict) -> dict | None:
+        vals = [lim["vx"], lim["vy"], lim["ax"], lim["ay"], lim["umax"]]
+        cmd = "$VA=" + ",".join(f"{v:.1f}" for v in vals)
+        with self._exclusive():
+            d = self._require_limits()
+            replies = self._send_raw_with_replies(d, cmd.encode("ascii"), timeout_s=5.0)
+            if not replies or replies[-1] != "ok":
+                raise RuntimeError(f"Firmware hat die Grenzen abgelehnt: {replies[-1] if replies else 'keine Antwort'}")
+            got = gp.find(replies, gp.parse_va)
+        return {"limits": got, "speed_override": self.speed_override}
+
+    def set_speed_override(self, factor: float | None) -> dict:
+        """Test speed factor for the next jobs instead of the material setting (None = off)."""
+        if factor is not None:
+            if not (self.firmware and gp.limits_supported(self.firmware.get("release"))):
+                raise RuntimeError("Firmware 1.5.0 oder neuer nötig für Testgeschwindigkeiten")
+            if not 0.5 <= factor <= 8.0:
+                raise ValueError("Faktor muss zwischen 0,5 und 8 liegen")
+        self.speed_override = factor
+        self._log(f"--  test speed factor {'off' if factor is None else f'{factor:g}'}")
+        return {"speed_override": factor}
 
     def read_counters(self) -> dict | None:
         with self._exclusive():

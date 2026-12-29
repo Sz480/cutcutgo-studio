@@ -179,3 +179,19 @@ export const MAT_SIZES = [
   { label: '12" × 12" (304.8 × 304.8 mm)', widthMm: 304.8, heightMm: 304.8 },
   { label: '12" × 24" (304.8 × 609.6 mm)', widthMm: 304.8, heightMm: 609.6 },
 ] as const satisfies readonly MatSize[]
+
+/** Servo speed/acceleration limits ($VA, firmware 1.5.0+). */
+export interface ServoLimits {
+  vx: number    // mm/s
+  vy: number
+  ax: number    // mm/s^2
+  ay: number
+  umax: number  // % drive
+}
+
+export interface LimitsInfo {
+  limits: ServoLimits | null
+  speed_override: number | null   // $VF test factor for jobs, null = material setting
+  defaults?: ServoLimits
+  base_speed?: number             // mm/s at factor 1
+}

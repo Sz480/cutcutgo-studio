@@ -552,3 +552,18 @@ Data `studio/logs/serial_20261229_093045.log`, same drawing twice, `$VF=1.20`, e
 | noise (user, 1 = best) | 1 | 2-3 |
 
 Reading: same speed and same result on paper, but the Vitro PID is louder and makes about 14x more invalid Y encoder transitions. With P 1.6 and D 8.2 on Y the drive changes hard from tick to tick; the Y motor most likely chatters (small back-and-forth around encoder edges), which is both the noise and the extra invalid edges. Their gains were tuned on another machine with their own planner (and their encoder decoder counts a missed edge as two steps instead of dropping it, so their machine hides this). **Decision basis: our controller stays the default.** No reason to tune the Vitro PID further unless a later problem calls for damping; the remaining real advantage of vitro-servo is speed (200 mm/s, 800 mm/s^2), a separate step.
+
+## v1.5.0: speed and acceleration settable (build id 26122903, 2026-12-29)
+
+User: "build the next step, I want to optimise my firmware perfectly". Vitro's real advantage is speed (X 200 mm/s / 800 mm/s^2, Y 125 / 500, 80 % drive); ours was fixed at 50 mm/s / 300 mm/s^2 / 45 %. This build makes the limits run-time settings, nothing else, so they can be raised step by step on the machine.
+- `hal/motor.c`: `SERVO_VMAX`/`SERVO_ACC` replaced by `hal_servo_lim` (`vx, vy, ax, ay, umax`); each segment stores its own acceleration `a` = the path acceleration both axes allow (`min(ax/|ux|, ay/|uy|)`), the speed is limited per axis (`v*|ux| <= vx`, `v*|uy| <= vy`); the profile and the backward pass use the segment's `a`; `sv.a` is now only the `$VS` test override (0 = none). `SERVO_UMAX` reads `hal_servo_lim.umax`. The Kaff clamp of the Vitro PID uses the axis accelerations.
+- `system.c`: `$VA`, `$VF` range 0.5..8.
+- App: `DeviceService.speed_override` replaces the material factor in `apply_speed()` while set (logged), `/api/service/limits*`, `/api/service/speed-override`, card "Geschwindigkeit (Test)".
+- Built: hex sha256 `b11c9a258750b543aa99f8af051e3e0869800e387f15d6518fc76e418f9746c4`, UF2 sha256 `3b820546f2fee864f35ad1f1e01d0b691f644b82f93dee258c8544a66e5770e0` (649 blocks). Disassembly: Timer1/CN IPL 1, vectors Timer1, USB_FS, CHANGE_NOTICE.
+
+Test plan (one drawing, e.g. the star, always our controller `$VM=1`; per step: noise note, photo or "same as before", `$POS` before/after, `$LOAD` after, note any `[SERVO:fault=...]`):
+1. Defaults, test factor 2 (= 50 mm/s): baseline, must look as before.
+2. `$VA` X 100, Y 75, 500, 400, 60 %; factor 4 (100 mm/s).
+3. X 150, Y 100, 700, 450, 70 %; factor 6 (150 mm/s).
+4. X 200, Y 125, 800, 500, 80 %; factor 8 (200 mm/s) = vitro-servo's values.
+Stop at the first step that draws visibly worse, sounds worse than 2-3, raises Xerr/Yerr clearly or ends with a fault; the last good step becomes the new default.

@@ -12,7 +12,9 @@ import re
 # ($VG, $VF, $VS, $VT, $POS with error counters).
 MIN_SERVO_BUILD = 26122724
 
-# Job speed choice -> $VF factor on the programmed feed (firmware accepts 0.5..2).
+# Job speed choice -> $VF factor on the programmed feed (firmware accepts 0.5..2, 1.5.0+: ..8).
+# The app sends F10, which the firmware clamps to F1500 = 25 mm/s: path speed = 25 mm/s x factor.
+BASE_SPEED_MM_S = 25.0
 SPEED_FACTORS: dict[str, float] = {
     "slow": 0.8,
     "normal": 1.0,
@@ -31,6 +33,10 @@ MAT_FIRMWARE = (1, 1, 0)
 SENSOR_FIRMWARE = (1, 2, 0)
 # First release with the Vitro PID as a second servo controller ($VM=2, $VK).
 VITRO_PID_FIRMWARE = (1, 4, 0)
+# First release with settable servo speed/acceleration limits ($VA) and $VF up to 8.
+LIMITS_FIRMWARE = (1, 5, 0)
+DEFAULT_LIMITS = {"vx": 50.0, "vy": 50.0, "ax": 300.0, "ay": 300.0, "umax": 45.0}
+_VA = re.compile(r"^\[VA:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$")
 
 _VER = re.compile(r"^\[VER:([^:\]]*):?[^\]]*\]$")
 _FW = re.compile(r"^\[FW:(\d+\.\d+\.\d+):(\d+)\]$")
@@ -117,6 +123,20 @@ def vitro_pid_supported(release: str | None) -> bool:
     """Firmware has the Vitro PID as second servo controller ($VM=2, $VK; 1.4.0+)."""
     t = release_tuple(release)
     return t is not None and t >= VITRO_PID_FIRMWARE
+
+
+def limits_supported(release: str | None) -> bool:
+    """Firmware has $VA (servo speed/acceleration limits) and $VF up to 8 (1.5.0+)."""
+    t = release_tuple(release)
+    return t is not None and t >= LIMITS_FIRMWARE
+
+
+def parse_va(line: str) -> dict | None:
+    """`[VA:50.0,50.0,300,300,45.0]` -> vx, vy (mm/s), ax, ay (mm/s^2), umax (%)."""
+    m = _VA.match(line.strip())
+    if not m:
+        return None
+    return dict(zip(("vx", "vy", "ax", "ay", "umax"), (float(g) for g in m.groups())))
 
 
 def parse_sn(replies: list[str]) -> dict | None:

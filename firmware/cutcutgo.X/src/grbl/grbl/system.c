@@ -605,7 +605,7 @@ uint8_t system_execute_line(char *line)
             return(STATUS_INVALID_STATEMENT);
           }
           break;
-        case 'V' : // Servo drive: $VG (show settings), $VF=speed factor, $VM=0|1|2 (burst/servo/servo with Vitro PID), $VK (Vitro PID gains), $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy, $VS=dx,dy,v_mm_s,acc_mm_s2 (test move with trace), $VT=1|0 (job following-error log)
+        case 'V' : // Servo drive: $VG (show settings), $VF=speed factor, $VM=0|1|2 (burst/servo/servo with Vitro PID), $VK (Vitro PID gains), $VA (speed/accel limits), $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy, $VS=dx,dy,v_mm_s,acc_mm_s2 (test move with trace), $VT=1|0 (job following-error log)
           {
             float v[8];
             int k;
@@ -618,6 +618,30 @@ uint8_t system_execute_line(char *line)
               }
               printPgmString("VF="); printFloat(hal_servo_vscale, 2);
               printPgmString(",VM="); printInteger((long)hal_servo_job_enabled);
+              printPgmString("]\r\n");
+              break;
+            }
+            if ((line[2] == 'A') && ((line[3] == 0) || (line[3] == '='))) {
+              /* $VA (1.5.0): servo limits vx,vy (mm/s), ax,ay (mm/s^2), umax (% drive); $VA=<5 values>
+               * sets them until power-off. Ranges vx 5..250, vy 5..150, ax/ay 50..3000, umax 20..80. */
+              float av[5];
+              if (line[3] == '=') {
+                if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+                char_counter = 4;
+                for (k = 0; k < 5; k++) {
+                  if (!read_float(line, &char_counter, &av[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
+                  if (line[char_counter] == ',') { char_counter++; }
+                }
+                if (line[char_counter] != 0) { return(STATUS_INVALID_STATEMENT); }
+                if (av[0] < 5.0f || av[0] > 250.0f || av[1] < 5.0f || av[1] > 150.0f ||
+                    av[2] < 50.0f || av[2] > 3000.0f || av[3] < 50.0f || av[3] > 3000.0f ||
+                    av[4] < 20.0f || av[4] > 80.0f) { return(STATUS_INVALID_STATEMENT); }
+                hal_servo_lim.vx = av[0]; hal_servo_lim.vy = av[1];
+                hal_servo_lim.ax = av[2]; hal_servo_lim.ay = av[3]; hal_servo_lim.umax = av[4];
+              }
+              printPgmString("[VA:"); printFloat(hal_servo_lim.vx, 1); serial_write(',');
+              printFloat(hal_servo_lim.vy, 1); serial_write(','); printFloat(hal_servo_lim.ax, 0); serial_write(',');
+              printFloat(hal_servo_lim.ay, 0); serial_write(','); printFloat(hal_servo_lim.umax, 1);
               printPgmString("]\r\n");
               break;
             }
@@ -651,11 +675,11 @@ uint8_t system_execute_line(char *line)
               break;
             }
             if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'T' && line[2] != 'F') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
-            if (line[2] == 'F') { /* $VF=factor: job speed factor (0.5..2) on the programmed feed rate */
+            if (line[2] == 'F') { /* $VF=factor: job speed factor (0.5..8, 1.5.0; was ..2) on the programmed feed rate (F1500 = 25 mm/s) */
               float fv;
               char_counter = 4;
               if (!read_float(line, &char_counter, &fv)) { return(STATUS_BAD_NUMBER_FORMAT); }
-              if (fv < 0.5f || fv > 2.0f) { return(STATUS_INVALID_STATEMENT); }
+              if (fv < 0.5f || fv > 8.0f) { return(STATUS_INVALID_STATEMENT); }
               hal_servo_vscale = fv;
               printPgmString("[VF:"); printFloat(fv, 2); printPgmString("]\r\n");
               break;

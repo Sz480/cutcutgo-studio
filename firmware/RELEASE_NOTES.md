@@ -2,6 +2,17 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.5.0 (build id `26122903`, 2026-12-29) - to be tested on the machine
+
+File: `releases/v1.5.0_build-id-26122903_flash-me.uf2` (649 blocks, UF2 sha256 `3b820546f2fee864...`, hex sha256 `b11c9a258750b543...`).
+
+- **Servo speed limits settable:** `$VA` shows, `$VA=vx,vy,ax,ay,umax` sets until power-off: top speed per axis (mm/s, X 5..250, Y 5..150), acceleration per axis (mm/s^2, 50..3000) and the drive limit of both servo controllers (%, 20..80). Defaults are exactly the 1.4.0 behaviour: `[VA:50.0,50.0,300,300,45.0]`. Reference values of vitro-servo on the author's machine: X 200 mm/s, 800 mm/s^2; Y 125 mm/s, 500 mm/s^2; 80 % drive.
+- Each path segment now keeps every axis within its own top speed, and gets the path acceleration both axes allow (1.4.0: one 300 mm/s^2 and 50 mm/s for the path, whatever the direction). With the defaults nothing changes on a diagonal either (both axes 50 mm/s / 300 mm/s^2, the path is at most as fast as before).
+- `$VF` accepts 0.5..8 (was ..2): the app's F10 is clamped to F1500 = 25 mm/s, so factor 8 = 200 mm/s path speed.
+- Following-error stop unchanged: an axis more than 300 counts (X 3.2 mm, Y 1.3 mm) behind ends the job with `[SERVO:fault=2]`. That is the safety net for the speed tests.
+- No interrupt setting changed; Timer1 and CN handlers IPL 1 in the disassembly, same three vectors.
+- App: new card "Geschwindigkeit (Test)" in the service view: the five limits (amber = not default) and a test speed factor that replaces the material speed for the next jobs until "Aus".
+
 ## v1.4.0 (build id `26122902`, 2026-12-29) - to be tested on the machine
 
 File: `releases/v1.4.0_build-id-26122902_flash-me.uf2` (643 blocks, UF2 sha256 `feca23b4d4a53ed5...`, hex sha256 `acf072ca36f97f6c...`).
