@@ -1,5 +1,5 @@
 # Packaging of Treecut Studio (see docs/DEVELOPMENT.md, "Distribution").
-# Before: npm run build, python scripts/build_backend.py (on the target platform).
+# Before: python scripts/build_backend.py; then npm run dist:win.
 appId: app.treecut.studio
 productName: Treecut Studio
 copyright: Treecut Studio (GPLv2), firmware Treecut (MIT)
@@ -33,17 +33,3 @@ win:
 portable:
   artifactName: Treecut-Studio-${version}-win-x64-portable.exe
 
-mac:
-  target:
-    - target: dmg
-      arch: arm64
-  icon: resources/icon.png
-  category: public.app-category.graphics-design
-  # No Apple developer certificate: ad-hoc signature only (Apple Silicon needs at least that).
-  # macOS asks once before the first start (System Settings > Privacy & Security > Open Anyway).
-  identity: "-"
-  hardenedRuntime: false
-  gatekeeperAssess: false
-
-dmg:
-  artifactName: Treecut-Studio-${version}-mac-arm64.dmg

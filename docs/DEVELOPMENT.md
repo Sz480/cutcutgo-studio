@@ -43,16 +43,9 @@ npx vitest run                                                     # frontend te
 npm run build                                                      # production build
 ```
 
-## Distribution (portable app)
+## Distribution (Windows portable)
 
-The packaged app needs neither Python nor Node on the target machine: the backend is frozen with PyInstaller and copied into the app with the user manual (`studio/frontend/electron-builder.yml`). Output in `studio/frontend/dist/` (git-ignored).
-
-| Package | Built on | File |
-|---|---|---|
-| Windows 11, portable (x64) | this PC | `Treecut-Studio-<version>-win-x64-portable.exe` (one file, no installation) |
-| macOS (Apple Silicon) | a Mac or GitHub Actions | `Treecut-Studio-<version>-mac-arm64.dmg` |
-
-Windows, from `studio/frontend`:
+The packaged app needs neither Python nor Node on the target PC: the backend is frozen with PyInstaller and copied into the app together with the user manual (`studio/frontend/electron-builder.yml`). Result: `studio/frontend/dist/Treecut-Studio-<version>-win-x64-portable.exe`, one file, no installation (git-ignored). From `studio/frontend`:
 
 ```powershell
 ..\..\.venv\Scripts\python.exe -m pip install pyinstaller==6.22.3   # once
@@ -60,13 +53,10 @@ Windows, from `studio/frontend`:
 npm run dist:win
 ```
 
-macOS: on a Mac the same with `python3.13 scripts/build_backend.py` and `npm run dist:mac`, or on GitHub: Actions › dist › Run workflow (`.github/workflows/dist.yml`, started by hand only; the DMG is attached to the run as an artifact). PyInstaller cannot build for another system, so each package is built on its own platform.
-
-Notes:
 - The app version is `version` in `studio/frontend/package.json`.
-- The packaged app writes its serial logs to the user's app data (`%APPDATA%\Treecut Studio\logs`, `~/Library/Application Support/Treecut Studio/logs`), set through `TREECUT_LOG_DIR`.
-- Windows: electron-builder's helper archive `winCodeSign` contains macOS symlinks that Windows cannot create without admin rights. If the build stops there, extract it once without the `darwin` folder into `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0` (`7za x <archive>.7z -o<that folder> -x!darwin`).
-- macOS: the app has only an ad-hoc signature (no Apple developer certificate). macOS blocks the first start; allow it once in System Settings › Privacy & Security › "Open Anyway" (or `xattr -cr "/Applications/Treecut Studio.app"`).
+- The portable app writes its serial logs to `%APPDATA%\Treecut Studio\logs` (set through `TREECUT_LOG_DIR`).
+- electron-builder's helper archive `winCodeSign` contains macOS symlinks that Windows cannot create without admin rights. If the build stops there, extract it once without the `darwin` folder into `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0` (`7za x <archive>.7z -o<that folder> -x!darwin`).
+- macOS is not packaged (the GitHub build failed, dropped 2026-12-29); the app code itself runs on macOS from source.
 
 ## Firmware
 

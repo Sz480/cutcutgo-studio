@@ -2,9 +2,8 @@
 
     python scripts/build_backend.py        (from studio/frontend, with the project's .venv Python)
 
-Writes build/backend/treecut-backend/ (treecut-backend.exe on Windows), which electron-builder
-copies into the app's resources. The target machine needs no Python. Build on the platform you
-package for (Windows on Windows, macOS on macOS): PyInstaller does not cross-compile.
+Writes build/backend/treecut-backend/ (treecut-backend.exe), which electron-builder copies into
+the app's resources (npm run dist:win). The target PC needs no Python.
 """
 from __future__ import annotations
 
