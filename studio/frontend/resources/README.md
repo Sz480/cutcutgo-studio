@@ -10,13 +10,13 @@ The app lists every `.ttf` / `.otf` below `resources/fonts` and `resources/fonts
 
 The licence text has to stay with the font files.
 
-## `fonts-local/` (NOT in git, listed in `.gitignore`)
+## `fonts-local/` (in git because the repository is private; personal-use fonts)
 
 | Font | Licence |
 |---|---|
 | Autography (Hendra Pratama Typework) | Personal use only, no commercial use, no redistribution without a licence (`HPF_Agreement.pdf`, contact hptypework@gmail.com) |
 | Afrah Regular | no licence file came with it: treated as personal use |
 
-These files exist only on the computer they were copied to. On another computer (or after a fresh clone) they are simply missing and the app lists the other fonts. To commit them anyway, first get the licence that allows it, then remove the line in `.gitignore`.
+They are in git only because the repository is private (confirmed by the owner, 2026-12-29). **Before the repository, a release or a build with this folder is ever made public or given to anyone: remove `fonts-local/` (and its history, if needed) or get a licence that allows redistribution.** The app works without the folder, it then lists the other fonts.
 
 Overlapping outlines of connected script fonts (Autography) are cut as they are; merging them is part of the open phase 3 work (weld).

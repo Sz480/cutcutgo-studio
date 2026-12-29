@@ -30,6 +30,3 @@ firmware/backup/
 
 # Serial transcripts written by the app (one file per connection)
 /studio/logs/
-
-# Personal-use fonts (not redistributable): kept on this computer only, see studio/frontend/resources/README.md
-studio/frontend/resources/fonts-local/
