@@ -4,7 +4,7 @@
 
 Treecut Studio is a desktop application for preparing vector or raster artwork and drawing or cutting it with a **Cricut Maker 1** that runs the **Treecut firmware** (a servo-driven rework of CutcutGo, see `firmware/`). It is an independent application; the name and the logo (a tree crown over the T) play on Cricut's word mark.
 
-Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.ccgproj`) still open, and the app takes over its old settings once.
+Treecut was called *CutCutGo Studio* until 2026-12-29 (repository `cutcutgo-studio`, now `treecut`). Projects of that name (`.ccgproj`) still open, and the app takes over its old settings once.
 
 ## Project layout
 

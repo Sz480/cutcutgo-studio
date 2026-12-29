@@ -1,6 +1,8 @@
 # Roadmap
 
-Open work, roughly in the order it would make sense. State: app and firmware **Treecut 1.8.1** confirmed on the machine (2026-12-29).
+Open work, roughly in the order it would make sense.
+
+State at the end of 2026 (2026-12-29): firmware **Treecut 1.8.1** confirmed on the machine; app with Python 3.13, Windows 11 portable build (`npm run dist:win`); repository renamed to `Sz480/treecut` (was `cutcutgo-studio`), firmware and app stay together in it.
 
 ## Firmware
 
