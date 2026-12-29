@@ -15,6 +15,9 @@ const smallBtn = `${btnCls} bg-neutral-700 hover:bg-neutral-600`
 const AXIS_COLOR = { x: '#338ced', y: '#e76624' } as const
 const primaryBtn = `${btnCls} bg-blue-600 hover:bg-blue-500 text-white`
 // Jog pad key: no text padding, icon centred by flexbox (emoji glyphs carry extra line height).
+// compact buttons for the narrow machine card (btnCls sets text-sm, which would win over text-xs)
+const cardBtn = 'px-2 py-1.5 rounded text-xs font-medium bg-neutral-700 hover:bg-neutral-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
+const cardPrimary = 'px-2 py-1.5 rounded text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 const padBtn = 'w-11 h-11 p-0 flex items-center justify-center rounded bg-neutral-700 hover:bg-neutral-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 const PadIcon = ({ children }: { children: string }) => (
   <span aria-hidden className="block text-[22px] leading-none select-none">{children}</span>
@@ -102,21 +105,23 @@ const MACHINE_BUTTONS: { code: string; icon: string; name: string; does: string 
 
 function MachineButtons({ pressed }: { pressed: string | null }) {
   return (
-    <div className="mt-3 pt-2 border-t border-neutral-800 flex items-center gap-2 flex-wrap">
-      <span className="text-xs text-neutral-400 mr-1"
-        title={pressed === null ? 'Diese Firmware meldet die Tasten nicht (ab 1.3.0)' : 'Leuchtet, solange die Taste gedrückt ist'}>
+    <div className="mt-3 pt-3 border-t border-neutral-800 flex flex-col gap-2">
+      <span className="text-xs text-neutral-400"
+        title={pressed === null ? 'Diese Firmware meldet die Tasten nicht (ab 1.3.0)' : 'Eine Taste leuchtet, solange sie gedrückt ist'}>
         Tasten an der Maschine
       </span>
-      {MACHINE_BUTTONS.map(b => {
-        const on = !!pressed && pressed.includes(b.code)
-        return (
-          <span key={b.code} title={`${b.name}: ${b.does}`}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
-              on ? 'border-amber-500 bg-amber-500/20 text-amber-300' : 'border-neutral-700 text-neutral-400'} ${pressed === null ? 'opacity-50' : ''}`}>
-            <span aria-hidden className="font-semibold">{b.icon}</span>{b.name}
-          </span>
-        )
-      })}
+      <div className="grid grid-cols-4 gap-1.5">
+        {MACHINE_BUTTONS.map(b => {
+          const on = !!pressed && pressed.includes(b.code)
+          return (
+            <span key={b.code} title={`${b.name}: ${b.does}`}
+              className={`flex flex-col items-center gap-0.5 rounded border py-1 text-[11px] transition-colors ${
+                on ? 'border-amber-500 bg-amber-500/20 text-amber-300' : 'border-neutral-700 text-neutral-400'} ${pressed === null ? 'opacity-50' : ''}`}>
+              <span aria-hidden className="text-base leading-none font-semibold">{b.icon}</span>{b.name}
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -158,41 +163,55 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
         </span>
       )}
     </span>}>
+      {/* 1. jog: pad left, tool right, step size below */}
       <div className="flex gap-4 items-start">
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-1 flex-shrink-0">
           <span />{pad('🔼', 0, 1, 'Y vor')}<span />
           {pad('◀️', -1, 0, 'X nach links')}
           <button className={padBtn} disabled={off} onClick={home} title="Referenzfahrt ($H)" aria-label="Home"><PadIcon>🏠</PadIcon></button>
           {pad('▶️', 1, 0, 'X nach rechts')}
           <span />{pad('🔽', 0, -1, 'Y zurück')}<span />
         </div>
-        <div className="flex flex-col gap-2 flex-1">
-          <span className="text-xs text-neutral-400">Schrittweite</span>
-          <Segmented value={String(stepMm)} options={STEP_SIZES.map(s => ({ value: String(s), label: `${s} mm` }))}
-            onChange={v => setStepMm(Number(v) as typeof stepMm)} />
-          <span className="text-xs text-neutral-400 mt-1">Position anfahren (mm)</span>
-          <form className="flex gap-1 items-center" onSubmit={e => { e.preventDefault(); if (!off) go() }}>
-            <label className="text-xs text-neutral-400">X</label>
-            <input className={`${inputCls} w-16 text-xs`} inputMode="decimal" value={target.x} placeholder="0"
-              title={`Schlitten, 0 bis ${X_JOG_MAX_MM} mm ab Home`}
-              onChange={e => setTarget({ ...target, x: e.target.value })} />
-            <label className="text-xs text-neutral-400 ml-1">Y</label>
-            <input className={`${inputCls} w-16 text-xs`} inputMode="decimal" value={target.y} placeholder="0"
-              title="Matte, ab der Position bei Home (vor = positiv)"
-              onChange={e => setTarget({ ...target, y: e.target.value })} />
-            <button type="submit" className={`${smallBtn} text-xs`} disabled={off}>Anfahren</button>
-            <button type="button" className={`${smallBtn} text-xs`} disabled={off} title="Aktuelle Position übernehmen"
-              onClick={() => { setTarget(here()); setMoveMsg(null) }}>Hier</button>
-          </form>
-          {moveMsg && <span className="text-xs text-red-400">{moveMsg}</span>}
-          <span className="text-xs text-neutral-400 mt-1">Werkzeug: {toolText}</span>
-          <div className="flex gap-1">
-            <button className={`${smallBtn} flex-1 text-xs`} disabled={off} onClick={() => setTool('up')}>Hoch</button>
-            <button className={`${smallBtn} flex-1 text-xs`} disabled={off} onClick={() => setTool('pen')}>Stift</button>
-            <button className={`${smallBtn} flex-1 text-xs`} disabled={off} onClick={() => setTool('blade')}>Messer</button>
-          </div>
+        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+          <span className="text-xs text-neutral-400">Werkzeug: {toolText}</span>
+          <button className={cardBtn} disabled={off} onClick={() => setTool('up')}>Hoch</button>
+          <button className={cardBtn} disabled={off} onClick={() => setTool('pen')}>Stift ab</button>
+          <button className={cardBtn} disabled={off} onClick={() => setTool('blade')}>Messer ab</button>
         </div>
       </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs text-neutral-400">Schrittweite beim Tippen</span>
+        <Segmented value={String(stepMm)} options={STEP_SIZES.map(s => ({ value: String(s), label: `${s} mm` }))}
+          onChange={v => setStepMm(Number(v) as typeof stepMm)} />
+      </div>
+
+      {/* 2. move to an entered position */}
+      <form className="mt-3 pt-3 border-t border-neutral-800 flex flex-col gap-2"
+        onSubmit={e => { e.preventDefault(); if (!off) go() }}>
+        <span className="text-xs text-neutral-400">Position anfahren (mm)</span>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-neutral-400">
+            X
+            <input className={`${inputCls} w-full min-w-0 text-xs`} inputMode="decimal" value={target.x} placeholder="0"
+              title={`Schlitten, 0 bis ${X_JOG_MAX_MM} mm ab Home`}
+              onChange={e => setTarget({ ...target, x: e.target.value })} />
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-neutral-400">
+            Y
+            <input className={`${inputCls} w-full min-w-0 text-xs`} inputMode="decimal" value={target.y} placeholder="0"
+              title="Matte, ab der Position bei Home (vor = positiv)"
+              onChange={e => setTarget({ ...target, y: e.target.value })} />
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="submit" className={cardPrimary} disabled={off}>Anfahren</button>
+          <button type="button" className={cardBtn} disabled={off} title="Die gemessene aktuelle Position in die Felder übernehmen"
+            onClick={() => { setTarget(here()); setMoveMsg(null) }}>Ist-Position</button>
+        </div>
+        {moveMsg && <span className="text-xs text-red-400">{moveMsg}</span>}
+      </form>
+
+      {/* 3. the buttons of the machine */}
       <MachineButtons pressed={position.buttons ?? null} />
     </Card>
   )
