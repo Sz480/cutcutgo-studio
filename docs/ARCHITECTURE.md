@@ -55,6 +55,8 @@ Treecut firmware (firmware/treecut.X)          GRBL 1.1h + servo drive on the Ma
 
 - GRBL answers `ok` when a line is **queued**, not executed. After streaming, `run_job()` keeps the port and polls `?` until Idle (the servo reports Idle only when the axes really stand).
 - Cancel stops sending, queues a tool lift behind the moves already in the planner and waits for Idle: the few queued segments still run (a real abort needs firmware work, see the roadmap). Cancel returns the mat to its start position only if the job had already homed.
+- Right after power-on the firmware runs a warm-up and answers `$I` with `error:7`; the backend then asks again at the next status poll in Idle (up to 5 times per connection).
+- Starting a job without a loaded mat asks for confirmation in the app first.
 - Speed: `$VF` 1.0 / 1.4 / 1.6 before every job (firmware 1.6.0 and newer); older firmware gets nothing and the status bar warns.
 - Mat: `$MAT` on firmware 1.1.0+, so the button and the app share one state; the app takes the state from every `?` report. Older firmware: relative G-code Y moves.
 - `?` contains GRBL's own `Pn:` on old firmware; the app reads only the `Pn:` after `Enc:`.

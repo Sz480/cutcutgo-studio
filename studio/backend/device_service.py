@@ -75,6 +75,7 @@ class DeviceService:
         self._pos_y: float = 0.0
         self._tool_state: str = "up"
         self._mat_state: str = "unknown"   # "out" | "loaded" | "unknown"
+        self._fw_retries: int = 0           # $I retries left when the first one failed (warm-up)
         self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
         self._enc: tuple[float, float] | None = None   # live encoder position (1.3.0+ '?' report)
         self._buttons: str | None = None   # buttons held down (1.3.0+), None on older firmware
@@ -256,6 +257,7 @@ class DeviceService:
                 self._device = None
                 self.port = None
                 raise RuntimeError(f"Keine Maschine gefunden (Cricut Maker mit Treecut-Firmware): {exc}") from exc
+            self._fw_retries = 5
             self._read_firmware_info(self._device)
 
     def _read_firmware_info(self, d: "CricutMaker") -> None:
@@ -391,9 +393,16 @@ class DeviceService:
             if d is None:
                 return "not_found"
             try:
-                return self._query_state(d)
+                state = self._query_state(d)
             except Exception:
                 return "error"
+            if state == "ready" and self.firmware is None and self._fw_retries > 0:
+                # Right after power-on the firmware runs its warm-up and answers $I with
+                # an error; ask again once the machine is idle.
+                self._fw_retries -= 1
+                self._log("--  firmware unknown, asking again now that the machine is idle")
+                self._read_firmware_info(d)
+            return state
         finally:
             self._lock.release()
 

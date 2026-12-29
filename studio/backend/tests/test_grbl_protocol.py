@@ -61,6 +61,25 @@ def test_read_firmware_info_on_old_firmware_skips_vg():
     assert [c.args[0] for c in dev.dev.write.call_args_list] == [b"$I\n"]
 
 
+def test_firmware_read_again_after_warm_up():
+    # Right after power-on the firmware warms up and answers $I with an error; the
+    # first status poll in Idle asks again (seen on the machine, 2026-12-29).
+    idle = "<Idle|MPos:0.000,0.000,0.000|FS:0,0|Mat:0,0.0|Enc:0.000,0.000>"
+    svc, dev = _svc_with_replies([
+        "error:7",
+        idle,
+        "[VER:1.1h.26122907:]", "[FW:1.8.1:26122907]", "ok",
+        "[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.00]", "ok",
+        idle,
+    ])
+    svc._fw_retries = 5
+    svc._read_firmware_info(dev)
+    assert svc.firmware is None
+    assert svc.status() == "ready"
+    assert svc.firmware["release"] == "1.8.1" and svc.servo_firmware
+    assert svc._fw_retries == 4
+
+
 @pytest.mark.parametrize("mode,cmd", [("slow", b"$VF=0.80\n"), ("normal", b"$VF=1.00\n"), ("fast", b"$VF=1.20\n")])
 def test_apply_speed_sends_factor(mode, cmd):
     svc, dev = _svc_with_replies(["[VF:1.00]", "ok"])

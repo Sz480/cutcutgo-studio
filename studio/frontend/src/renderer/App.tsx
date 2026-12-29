@@ -204,7 +204,13 @@ export default function App() {
   }), [doc.objects, settings])
 
   const handlePreview = useCallback(() => { preview(job()) }, [job, preview])
-  const handleSend = useCallback(() => { send(job()) }, [job, send])
+  const handleSend = useCallback(async () => {
+    // Without a loaded mat the job draws on the rollers: ask first.
+    const mat = await api.getPosition().then(p => p.mat_state ?? 'unknown').catch(() => null)
+    if (mat !== null && mat !== 'loaded'
+      && !window.confirm('Die Matte ist nicht eingezogen.\n\nWirklich ohne eingezogene Matte starten?')) return
+    send(job())
+  }, [job, send])
 
   const update = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches }), [])
   const liveUpdate = useCallback((patches: Record<string, ObjectPatch>) => dispatch({ type: 'update', patches, record: false }), [])

@@ -15,10 +15,11 @@ def device_status() -> DeviceStatus:
 
 
 def _status(svc) -> DeviceStatus:
+    state = svc.status()   # first: it may read the firmware info again (after the warm-up)
     fw = svc.firmware or {}
     return DeviceStatus(
         connected=True,
-        status=svc.status(),
+        status=state,
         version=svc.version(),
         port=svc.port,
         firmware_build=fw.get("build"),
