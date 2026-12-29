@@ -237,13 +237,13 @@ USB_DEVICE_CONFIGURATION_DESCRIPTORS_TABLE fullSpeedConfigDescSet[1] =
     {
         uint8_t bLength;                                    // Size of this descriptor in bytes
         uint8_t bDscType;                                   // STRING descriptor type
-        uint16_t string[25];                                // String
+        uint16_t string[7];                                 // String
     }
     sd001 =
     {
         sizeof(sd001),
         USB_DESCRIPTOR_STRING,
-        {'M','i','c','r','o','c','h','i','p',' ','T','e','c','h','n','o','l','o','g','y',' ','I','n','c','.'}
+        {'T','r','e','e','c','u','t'}                       // 1.8.0, was "Microchip Technology Inc." (demo)
 		
     };
 
@@ -254,13 +254,13 @@ USB_DEVICE_CONFIGURATION_DESCRIPTORS_TABLE fullSpeedConfigDescSet[1] =
     {
         uint8_t bLength;                                    // Size of this descriptor in bytes
         uint8_t bDscType;                                   // STRING descriptor type
-        uint16_t string[22];                                // String
+        uint16_t string[24];                                // String
     }
     sd002 =
     {
         sizeof(sd002),
         USB_DESCRIPTOR_STRING,
-		{'S','i','m','p','l','e',' ','C','D','C',' ','D','e','v','i','c','e',' ','D','e','m','o'}
+		{'T','r','e','e','c','u','t',' ','(','C','r','i','c','u','t',' ','M','a','k','e','r',' ','1',')'}   // 1.8.0, was "Simple CDC Device Demo"
     }; 
 
 /***************************************

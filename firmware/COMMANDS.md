@@ -1,6 +1,6 @@
-# Firmware commands (CutcutGo 1.7.0)
+# Firmware commands (Treecut 1.8.0)
 
-Everything the firmware understands over USB since the 1.7.0 cleanup, and what each part is for. Details and history: `RELEASE_NOTES.md`, `DEVLOG.md`.
+Everything the Treecut firmware understands over USB since the 1.7.0 cleanup (1.8.0 only renamed it), and what each part is for. The machine shows up on USB as "Treecut (Cricut Maker 1)" (VID 0x04D8, PID 0x000A, as CutcutGo). Details and history: `RELEASE_NOTES.md`, `DEVLOG.md`.
 
 **Never send** Ctrl-X (0x18), `!` or `$X` to this firmware: Ctrl-X and `!` leave GRBL in a state only a power cycle clears (red LED). The app's terminal blocks them.
 
@@ -22,7 +22,7 @@ GRBL's own `Pn:` (probe and limit pins of the AVR original) is switched off sinc
 
 | Command | Reply | For |
 |---|---|---|
-| `$I` | `[VER:1.1h.<build>:]`, `[FW:1.7.0:<build>]` | version; the app shows X.Y.Z |
+| `$I` | `[VER:1.1h.<build>:]`, `[FW:1.8.0:<build>]` | version; the app shows X.Y.Z |
 | `$H` | `ok` | home Z and X; the current Y becomes Y=0 |
 | `$MAT`, `$MAT=<mm>`, `$MAT=0` | `[MAT:<loaded>,<feed>,<load mm>]` | mat state; load by mm (also the button's distance until power-off); unload |
 | `$SLP` | | lift tools and switch off (as the power button) |

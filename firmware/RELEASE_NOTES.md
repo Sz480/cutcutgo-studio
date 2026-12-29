@@ -1,6 +1,19 @@
 # Firmware release notes
 
+The firmware is called **Treecut** from v1.8.0 on; up to v1.7.0 it was CutcutGo (the upstream name). Older entries keep the name they had.
+
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
+
+## v1.8.0 (build id `26122906`, 2026-12-29) - Treecut rename, to be tested on the machine
+
+File: `releases/treecut-v1.8.0_build-id-26122906_flash-me.uf2` (603 blocks, UF2 sha256 `16ef91d36ee99db8...`, hex sha256 `d8f03f40c6f3c8cf...`). Fallback: `v1.7.0_build-id-26122905_flash-me.uf2`.
+
+Rename only, no change in behaviour:
+- **Name:** Treecut firmware; `$I` reports `[FW:1.8.0:26122906]` (format unchanged, the app reads it as before).
+- **USB names:** manufacturer "Treecut", product "Treecut (Cricut Maker 1)" (were Microchip's demo strings "Microchip Technology Inc." / "Simple CDC Device Demo"). VID 0x04D8 / PID 0x000A unchanged, so the app and the COM port stay the same.
+- **Project:** MPLAB X project `firmware/treecut.X` (was `cutcutgo.X`), Harmony configuration `src/config/treecut`, build configurations `treecut` / `treecut_bl`. Renaming alone gave a byte-identical build (hex sha256 `2bd0f75d...` = v1.7.0).
+- Not renamed: the bootloader (CutcutGo's, its USB drive is still called "CutcutGo"), the licence file `LICENSE-cutcutgo-MIT`, the GRBL banner and `[VER:1.1h...]` (senders rely on them).
+- Interrupts unchanged, checked in the disassembly (Timer1 IPL 1, CN IPL 2, USB IPL 4).
 
 ## v1.7.0 (build id `26122905`, 2026-12-29) - cleanup release, to be tested on the machine
 

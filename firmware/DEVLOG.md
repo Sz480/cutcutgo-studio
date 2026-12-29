@@ -630,3 +630,14 @@ Test on the machine: buttons, homing, USB, `$I` = `[FW:1.7.0:26122905]`, `$VA` =
 
 User: at "Schnell" (50 mm/s) the quality already drops. App only (no new firmware): Langsam / Normal / Schnell = 25 / 35 / 40 mm/s (`$VF` 1.0 / 1.4 / 1.6) from firmware 1.6.0 on. The firmware limit stays 50 mm/s as the ceiling for the terminal (`$VF`, `$VA`).
 - Confirmed: the heart with "Schnell" at 40 mm/s looks good (user). Speeds 25 / 35 / 40 mm/s stay.
+
+## Rebranding to Treecut, v1.8.0 (build id 26122906, 2026-12-29)
+
+User: rename the project to Treecut Studio (after Cricut), everything included, with a logo (a tree crown over the T, like Cricut's antennas over its c).
+- App: word mark in the top bar, icon for window and task bar, Help > Über Treecut Studio with credits; `.tcproj` project files (`.ccgproj` still open); settings keys `treecut.*` (old `cutcutgo.*` values copied once); light/dark scheme unaffected. Logo sources: `studio/frontend/scripts/brand.mjs`, `brand_raster.py`.
+- Python driver package `cutcutgo/` -> `treecut/` (`Cutcutgo.py` -> `Treecut.py`).
+- Firmware project `cutcutgo.X` -> `treecut.X`, Harmony config `cutcutgo` -> `treecut`, configurations `treecut` / `treecut_bl`: the build stayed byte-identical (hex sha256 `2bd0f75d...`, v1.7.0) before any branding change.
+- v1.8.0: `TREECUT_FW_VERSION`, USB manufacturer "Treecut" and product "Treecut (Cricut Maker 1)" (were Microchip's demo strings). Hex sha256 `d8f03f40c6f3c8cf8420c0dbe46c36b1705451ccbc997bfbc674d41b5a078178`, UF2 `releases/treecut-v1.8.0_build-id-26122906_flash-me.uf2` (603 blocks, sha256 `16ef91d36ee99db840830688f04ffa0addf1a288f7eb3b29a7cc073dbcd002c7`). Interrupt prologues as in 1.7.0.
+- Notebook: before pulling, `git restore firmware/cutcutgo.X/nbproject` (MPLAB X's local changes there would block the rename); then open `firmware/treecut.X` in MPLAB X and pick `treecut_bl`. The untracked `nbproject/private` of the old folder can be deleted.
+- Not renamed on purpose: the repository folder and the GitHub repository (`cutcutgo-studio`, the owner's choice), the bootloader and its drive name, `LICENSE-cutcutgo-MIT`, upstream links, historical log entries.
+- Test: `$I` = `[FW:1.8.0:26122906]`; Windows device manager shows "Treecut (Cricut Maker 1)" (may need re-plugging); app connects as before; one short drawing.

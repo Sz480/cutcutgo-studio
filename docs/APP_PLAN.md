@@ -68,6 +68,8 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 
 **Status 2d (2026-12-29): bundled outline fonts.** The font list of the text tool now also contains the fonts that come with the app (`studio/frontend/resources/`, see its README): Montserrat in 18 static styles (OFL, licence text next to the files) and Autography and Afrah Regular (`resources/fonts-local/`: personal-use licence / no licence file, in git only because the repository is private; remove before anything is made public). Variable fonts are skipped (the parser draws only the default weight). Autography is a connected script: its overlapping outlines are cut as they are until the weld function of phase 3 exists.
 
+**Status 2e (2026-12-29): rebranding to Treecut Studio.** Word mark in the top bar, app icon, Help > Über Treecut Studio (versions, credits), `.tcproj` files (`.ccgproj` still open), settings keys `treecut.*` with a one-time copy of the old ones (`storageMigration.ts`).
+
 ## Phase 3: design features
 
 - Text for pens with single-line fonts (Hershey); outline fonts for cutting.

@@ -372,7 +372,7 @@ void report_build_info(char *line)
   printPgmString("[VER:" GRBL_VERSION "." GRBL_VERSION_BUILD ":");
   printString(line);
   report_util_feedback_line_feed();
-  printPgmString("[FW:" CUTCUTGO_FW_VERSION ":" GRBL_VERSION_BUILD "]\r\n"); // CutcutGo release, 1.1.0+
+  printPgmString("[FW:" TREECUT_FW_VERSION ":" GRBL_VERSION_BUILD "]\r\n"); // Treecut firmware release, 1.1.0+
   printPgmString("[OPT:"); // Generate compile-time build option list
   #ifdef VARIABLE_SPINDLE
     serial_write('V');
@@ -505,7 +505,7 @@ void report_realtime_status()
       }
       break;
     case STATE_SLEEP: printPgmString("Sleep"); break;
-    /* CutcutGo states (1.1.0): the machine is moving, report it as such
+    /* Firmware states (1.1.0): the machine is moving, report it as such
      * (up to 1.0 the report had no state name here: "<|MPos:...>"). */
     case STATE_WARMUP:
     case STATE_SHUTDOWN:

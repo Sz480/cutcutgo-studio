@@ -1,12 +1,14 @@
-# CutCutGo Studio — User Guide
+# Treecut Studio — User Guide
 
-CutCutGo Studio is a standalone desktop application for sending cut and draw jobs to a **Cricut Maker Gen 1** running the **CutCutGo firmware** (v1.0, Build 972f570). It replaces the Inkscape extension workflow with a self-contained app that requires no Inkscape installation.
+(Until 2026-12-29 the app was called CutCutGo Studio.)
+
+Treecut Studio is a standalone desktop application for sending cut and draw jobs to a **Cricut Maker Gen 1** running the **Treecut firmware** (v1.0, Build 972f570). It replaces the Inkscape extension workflow with a self-contained app that requires no Inkscape installation.
 
 ---
 
 ## Requirements
 
-- Cricut Maker Gen 1 with CutCutGo firmware flashed
+- Cricut Maker Gen 1 with Treecut firmware flashed
 - USB cable connected to PC
 - Windows 10/11 (macOS support planned)
 - No Inkscape required
@@ -15,7 +17,7 @@ CutCutGo Studio is a standalone desktop application for sending cut and draw job
 
 ## Starting the App
 
-Launch **CutCutGo Studio**. The app starts a small Python backend automatically in the background — this takes a few seconds on first launch. You will see the main window with:
+Launch **Treecut Studio**. The app starts a small Python backend automatically in the background — this takes a few seconds on first launch. You will see the main window with:
 
 - **Toolbar** across the top (Open SVG, Preview Cut, Cut Now)
 - **Canvas** in the center (shows your design)
@@ -153,7 +155,7 @@ Use the **X Offset** and **Y Offset** fields to shift the cut area. Positive X s
 
 ## Mat and Media Setup
 
-The default mat size is **304.8 × 609.6 mm** (12 × 24 in). Place your material in the upper-left corner of the mat, aligned with the registration marks. Load the mat into the machine as you would normally for CutCutGo.
+The default mat size is **304.8 × 609.6 mm** (12 × 24 in). Place your material in the upper-left corner of the mat, aligned with the registration marks. Load the mat into the machine as usual (mat button or the mat panel).
 
 **Mat buttons.** The sidebar has a *Matte* panel. *Einziehen* pulls the mat in by the *Einzug* distance (default 10 mm) so it sits under the feed rollers; *Ausfahren* moves it back out by the same distance so you can take it out. A finished job returns the mat to where it was when the job started (still pulled in), so press *Ausfahren* afterwards. The job position is corrected automatically for the pulled-in distance. Please use either these buttons or the physical one on the machine, not both in a row: the machine's own button moves the mat by a fixed 50 mm without telling the app.
 
@@ -173,7 +175,7 @@ The canvas in the app represents this mat. Your design is positioned relative to
 
 1. USB cable is firmly connected at both ends
 2. Cricut is powered on and shows its startup state
-3. CutCutGo firmware is flashed (not original Cricut firmware)
+3. Treecut firmware is flashed (not original Cricut firmware)
 4. No other software is using the COM port
 5. App backend has had a few seconds to start (wait for sidebar to populate)
 6. Device Status shows **Connect** button (grey dot = not yet connected)

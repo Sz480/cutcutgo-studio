@@ -1,13 +1,17 @@
-# CutCutGo Studio
+<p align="center"><img src="studio/frontend/resources/brand/treecut-logo.svg" alt="Treecut" width="360"></p>
 
-CutCutGo Studio is a desktop application for preparing vector or raster artwork and sending paths to a Cricut Maker running CutCutGo firmware. It is an independent application built around the existing CutCutGo Python driver and path-processing code.
+# Treecut Studio
+
+Treecut Studio is a desktop application for preparing vector or raster artwork and drawing or cutting it with a **Cricut Maker 1** that runs the **Treecut firmware** (a servo-driven rework of CutcutGo, see `firmware/`). It is an independent application; the name and the logo (a tree crown over the T) play on Cricut's word mark.
+
+Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.ccgproj`) still open, and the app takes over its old settings once.
 
 ## Project layout
 
-- `studio/frontend/` — Electron, React and TypeScript desktop interface.
+- `studio/frontend/` — Electron, React and TypeScript desktop interface. Logo and icon: `studio/frontend/resources/brand/` (made by `scripts/brand.mjs` and `scripts/brand_raster.py`).
 - `studio/backend/` — FastAPI service for device control, image tracing and cut jobs.
-- `cutcutgo/` — Python device driver and path strategies used by the backend.
-- `firmware/` — CutCutGo firmware for the Cricut Maker (vendored from upstream, MIT), build and flashing notes: see [`firmware/README.md`](firmware/README.md).
+- `treecut/` — Python device driver and path strategies used by the backend (from inkscape-cutcutgo, GPLv2).
+- `firmware/` — Treecut firmware for the Cricut Maker 1 (based on CutcutGo, MIT), MPLAB X project `firmware/treecut.X`; build and flashing: [`firmware/README.md`](firmware/README.md), commands: [`firmware/COMMANDS.md`](firmware/COMMANDS.md).
 - `Inkscape-Extension/` — the related Inkscape extension, retained as a reference implementation.
 - `references/` — local snapshots of upstream projects. These are intentionally excluded from Git; see [`references/README.md`](references/README.md).
 - [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) — architecture notes, known integration risks and handover context.
@@ -30,12 +34,16 @@ npm ci
 
 After the one-time setup, start the desktop app with `npm run dev` from `studio/frontend`, or use `.\run.ps1` from the project root. Electron starts the backend using `.venv` automatically.
 
-
 ## Device
 
-The current target is the first-generation Cricut Maker with CutCutGo firmware. The project README previously recorded firmware version 1.0, build `972f570`; the local firmware source snapshot is the upstream `main` archive and may differ from that release. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
+The target is the first-generation Cricut Maker (model CXPL301) with CutcutGo's UF2 bootloader and the Treecut firmware from `firmware/releases/`. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
 
-## Upstream projects
+## Credits and upstream projects
 
-- Firmware: <https://github.com/virtualabs/cutcutgo>
-- Inkscape extension: <https://github.com/virtualabs/inkscape-cutcutgo>
+- CutcutGo by Damien Cauquil (virtualabs): firmware and bootloader, MIT — <https://github.com/virtualabs/cutcutgo>
+- inkscape-cutcutgo (driver, Inkscape extension), GPLv2 — <https://github.com/virtualabs/inkscape-cutcutgo>
+- GRBL 1.1 (in the firmware), GPLv3
+- Vitro-Media-Lab/Cricut-Maker-Servo (ideas and pins taken over in the firmware), MIT
+- Fonts: Hershey / EMS single-line fonts, Montserrat (SIL OFL); see `studio/frontend/resources/README.md`
+
+Not affiliated with or endorsed by Cricut, Inc. "Cricut" and "Cricut Maker" are trademarks of their owner.
