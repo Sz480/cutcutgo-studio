@@ -27,7 +27,7 @@
 #define __INC_HAL_CONFIG_H
 
 #include <stdint.h>
-#include "config/cutcutgo/peripheral/gpio/plib_gpio.h"
+#include "config/treecut/peripheral/gpio/plib_gpio.h"
 
 #define SYS_FREQ                 96000000
 

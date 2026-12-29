@@ -22,7 +22,7 @@
 #ifndef serial_h
 #define serial_h
 
-#include "config/cutcutgo/osal/osal.h"
+#include "config/treecut/osal/osal.h"
 
 
 #ifndef RX_BUFFER_SIZE

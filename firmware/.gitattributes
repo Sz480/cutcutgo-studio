@@ -1,5 +1,5 @@
 # Vendored upstream sources: keep the bytes exactly as upstream (Makefiles need LF).
-cutcutgo.X/** -text
+treecut.X/** -text
 LICENSE-cutcutgo-MIT -text
 tools/uf2conv.py -text
 tools/uf2families.json -text

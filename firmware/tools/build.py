@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless build of the CutCutGo firmware (configuration `cutcutgo_bl`).
+"""Headless build of the Treecut firmware (configuration `treecut_bl`).
 
 Replays the exact compiler and linker command lines that MPLAB X issues for the
 production build (taken from a real MPLAB X build log), without the IDE and
@@ -22,30 +22,30 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.normpath(os.path.join(HERE, "..", "cutcutgo.X"))
+PROJECT = os.path.normpath(os.path.join(HERE, "..", "treecut.X"))
 DEFAULT_OUT = os.path.normpath(os.path.join(HERE, "..", "build"))
 
 PROCESSOR = "32MX470F512L"
-LINKER_SCRIPT = "src/config/cutcutgo/p32MX470F512H.bl.ld"
+LINKER_SCRIPT = "src/config/treecut/p32MX470F512H.bl.ld"
 
 # Link order matters for the binary layout: it is the order MPLAB X uses.
 SOURCES = [
-    "src/config/cutcutgo/bsp/bsp",
-    "src/config/cutcutgo/driver/usb/usbfs/src/drv_usbfs",
-    "src/config/cutcutgo/driver/usb/usbfs/src/drv_usbfs_device",
-    "src/config/cutcutgo/peripheral/clk/plib_clk",
-    "src/config/cutcutgo/peripheral/evic/plib_evic",
-    "src/config/cutcutgo/peripheral/gpio/plib_gpio",
-    "src/config/cutcutgo/stdio/xc32_monitor",
-    "src/config/cutcutgo/system/int/src/sys_int",
-    "src/config/cutcutgo/usb/src/usb_device",
-    "src/config/cutcutgo/usb/src/usb_device_cdc",
-    "src/config/cutcutgo/usb/src/usb_device_cdc_acm",
-    "src/config/cutcutgo/initialization",
-    "src/config/cutcutgo/interrupts",
-    "src/config/cutcutgo/exceptions",
-    "src/config/cutcutgo/usb_device_init_data",
-    "src/config/cutcutgo/tasks",
+    "src/config/treecut/bsp/bsp",
+    "src/config/treecut/driver/usb/usbfs/src/drv_usbfs",
+    "src/config/treecut/driver/usb/usbfs/src/drv_usbfs_device",
+    "src/config/treecut/peripheral/clk/plib_clk",
+    "src/config/treecut/peripheral/evic/plib_evic",
+    "src/config/treecut/peripheral/gpio/plib_gpio",
+    "src/config/treecut/stdio/xc32_monitor",
+    "src/config/treecut/system/int/src/sys_int",
+    "src/config/treecut/usb/src/usb_device",
+    "src/config/treecut/usb/src/usb_device_cdc",
+    "src/config/treecut/usb/src/usb_device_cdc_acm",
+    "src/config/treecut/initialization",
+    "src/config/treecut/interrupts",
+    "src/config/treecut/exceptions",
+    "src/config/treecut/usb_device_init_data",
+    "src/config/treecut/tasks",
     "src/grbl/grbl/settings",
     "src/grbl/grbl/gcode",
     "src/grbl/grbl/coolant_control",
@@ -77,11 +77,11 @@ SOURCES = [
 COMPILE_FLAGS = [
     "-g", "-x", "c", "-c", f"-mprocessor={PROCESSOR}",
     "-ffunction-sections", "-fno-common",
-    "-Isrc", "-Isrc/config/cutcutgo",
+    "-Isrc", "-Isrc/config/treecut",
     "-Werror", "-Wall",
 ]
 DEFINE_AND_WARN_FLAGS = [
-    "-DXPRJ_cutcutgo_bl=cutcutgo_bl",
+    "-DXPRJ_treecut_bl=treecut_bl",
     "-Wundef", "-Wshadow", "-Wpointer-arith", "-Wbad-function-cast",
     "-Wwrite-strings", "-Waggregate-return", "-Wstrict-prototypes",
     "-Wno-deprecated-declarations", "-Wredundant-decls", "-Wnested-externs",
@@ -107,12 +107,12 @@ def compile_cmd(gcc: str, dfp: str, out: str, src: str) -> list[str]:
 
 
 def link_cmd(gcc: str, dfp: str, out: str) -> list[str]:
-    elf = os.path.join(out, "cutcutgo.X.production.elf")
-    mapf = os.path.join(out, "cutcutgo.X.production.map")
+    elf = os.path.join(out, "treecut.X.production.elf")
+    mapf = os.path.join(out, "treecut.X.production.map")
     mem = os.path.join(out, "memoryfile.xml")
     return ([gcc, f"-mprocessor={PROCESSOR}", "-o", elf]
             + [object_path(out, s) for s in SOURCES]
-            + ["-DXPRJ_cutcutgo_bl=cutcutgo_bl",
+            + ["-DXPRJ_treecut_bl=treecut_bl",
                f"-Wl,--defsym=__MPLAB_BUILD=1,--script={LINKER_SCRIPT},"
                f"--defsym=_min_heap_size=512,--gc-sections,--no-code-in-dinit,"
                f"--no-dinit-in-serial-mem,-Map={mapf},--memorysummary,{mem}",
@@ -158,13 +158,13 @@ def build(xc32_root: str, dfp: str, out: str, jobs: int) -> int:
     if rc:
         print(f"{text}\nBUILD FAILED (link)", file=sys.stderr)
         return 1
-    elf = os.path.join(out, "cutcutgo.X.production.elf")
+    elf = os.path.join(out, "treecut.X.production.elf")
     rc, text2 = run([bin2hex, elf], PROJECT)
     if rc:
         print(f"{text2}\nBUILD FAILED (bin2hex)", file=sys.stderr)
         return 1
 
-    hex_path = os.path.join(out, "cutcutgo.X.production.hex")
+    hex_path = os.path.join(out, "treecut.X.production.hex")
     with open(hex_path, "rb") as fh:
         digest = hashlib.sha256(fh.read()).hexdigest()
     print("BUILD SUCCESSFUL")

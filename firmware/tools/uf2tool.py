@@ -9,7 +9,7 @@ hex2uf2 mirrors the upstream CI pipeline: `objcopy -I ihex -O binary` (gaps
 filled with 0x00) followed by `uf2conv.py -c -f 0x4d414b52 -b 0x1d010000`.
 The UF2 itself is written by the unmodified upstream uf2conv.py in this folder.
 
-Only the *bootloader* variant (build configuration `cutcutgo_bl`, linked at
+Only the *bootloader* variant (build configuration `treecut_bl`, linked at
 0x1d010000) may be converted and copied to the "CutcutGo" drive. The standalone
 hex is for a hardware programmer and would overwrite the bootloader.
 """
@@ -182,7 +182,7 @@ def cmd_hex2uf2(hex_path: str, out_path: str) -> int:
         lo, blob = image_to_bin(parse_hex(fh.read()))
     if lo != APP_BASE_ADDR:
         print(f"refusing: image starts at {lo:#010x}, the bootloader application must "
-              f"start at {APP_BASE_ADDR:#010x}.\nIs this the 'cutcutgo_bl' configuration "
+              f"start at {APP_BASE_ADDR:#010x}.\nIs this the 'treecut_bl' configuration "
               "(not the standalone one)?", file=sys.stderr)
         return 2
     with tempfile.TemporaryDirectory() as tmp:

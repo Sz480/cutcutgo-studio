@@ -24,14 +24,14 @@ CLEAN_SUBPROJECTS=${CLEAN_SUBPROJECTS_${SUBPROJECTS}}
 
 
 # Project Name
-PROJECTNAME=cutcutgo.X
+PROJECTNAME=treecut.X
 
 # Active Configuration
-DEFAULTCONF=cutcutgo_bl
+DEFAULTCONF=treecut_bl
 CONF=${DEFAULTCONF}
 
 # All Configurations
-ALLCONFS=cutcutgo cutcutgo_bl 
+ALLCONFS=treecut treecut_bl 
 
 
 # build
@@ -45,15 +45,15 @@ ALLCONFS=cutcutgo cutcutgo_bl
 
 # clobber
 .clobber-impl: .clobber-pre .depcheck-impl
-	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=cutcutgo clean
-	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=cutcutgo_bl clean
+	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=treecut clean
+	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=treecut_bl clean
 
 
 
 # all
 .all-impl: .all-pre .depcheck-impl
-	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=cutcutgo build
-	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=cutcutgo_bl build
+	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=treecut build
+	    ${MAKE} SUBPROJECTS=${SUBPROJECTS} CONF=treecut_bl build
 
 
 

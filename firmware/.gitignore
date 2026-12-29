@@ -1,10 +1,10 @@
 # MPLAB X build output and per-user state
-cutcutgo.X/build/
-cutcutgo.X/dist/
-cutcutgo.X/debug/
-cutcutgo.X/nbproject/private/
-cutcutgo.X/.generated_files/
-cutcutgo.X/.vscode/
+treecut.X/build/
+treecut.X/dist/
+treecut.X/debug/
+treecut.X/nbproject/private/
+treecut.X/.generated_files/
+treecut.X/.vscode/
 *.o
 *.d
 *.pre

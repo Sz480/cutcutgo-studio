@@ -3,7 +3,7 @@
     <type>com.microchip.mplab.nbide.embedded.makeproject</type>
     <configuration>
         <data xmlns="http://www.netbeans.org/ns/make-project/1">
-            <name>CutcutGo</name>
+            <name>Treecut</name>
             <creation-uuid>e54023e9-3948-44ef-bf6f-29d8b223e555</creation-uuid>
             <make-project-type>0</make-project-type>
             <c-extensions>c</c-extensions>
@@ -14,15 +14,15 @@
             <make-dep-projects/>
             <sourceRootList>
                 <sourceRootElem>src</sourceRootElem>
-                <sourceRootElem>../../cutcutgo-bl/cutcutgo_bl.X/src</sourceRootElem>
+                <sourceRootElem>../../treecut-bl/treecut_bl.X/src</sourceRootElem>
             </sourceRootList>
             <confList>
                 <confElem>
-                    <name>cutcutgo</name>
+                    <name>treecut</name>
                     <type>2</type>
                 </confElem>
                 <confElem>
-                    <name>cutcutgo_bl</name>
+                    <name>treecut_bl</name>
                     <type>2</type>
                 </confElem>
             </confList>

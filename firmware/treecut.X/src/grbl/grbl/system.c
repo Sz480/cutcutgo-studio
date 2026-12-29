@@ -19,7 +19,7 @@
 */
 
 #include "grbl.h"
-#include "config/cutcutgo/peripheral/evic/plib_evic.h"
+#include "config/treecut/peripheral/evic/plib_evic.h"
 
 
 void system_init()

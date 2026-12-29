@@ -26,7 +26,7 @@ class BuildDefinition(unittest.TestCase):
         cc = b.compile_cmd("gcc", "C:/dfp", "out", "src/hal/motor")
         for flag in ("-Werror", "-Wall", "-DBOOTLOADER_MODE", "-mprocessor=32MX470F512L",
                      "-ffunction-sections", "-fno-common", "-mdfp=C:/dfp",
-                     "-DXPRJ_cutcutgo_bl=cutcutgo_bl"):
+                     "-DXPRJ_treecut_bl=treecut_bl"):
             self.assertIn(flag, cc)
         self.assertEqual(cc[cc.index("-o") + 2], "src/hal/motor.c")
 
