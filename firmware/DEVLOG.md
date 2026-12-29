@@ -582,3 +582,15 @@ Data `studio/logs/serial_20261229_095035.log`, the star, our controller, backend
 User: the controller itself copes with every speed (no fault, no alarm); quality drops slightly from run 3 on.
 
 Reading: the quality drop goes with the invalid Y transitions (6 -> 46 -> 663). Each one is a lost encoder edge, so the servo's idea of Y drifts from the real Y: that is a drawing error, not a control problem. Y has 233 counts/mm: at 100 mm/s the edges come every 43 us. The change-notification (encoder) interrupt has the **same priority (1) as Timer1**, whose tick takes up to about 200 us (`$LOAD` peak 18-20 %); during a tick the encoder interrupt waits, and two edges of the same channel in that time lose one. vitro-servo runs the encoder interrupt at priority 7 for exactly this reason ("never late, or edges are lost"). So the next limit is not the controller but the encoder interrupt priority (the Build 23 topic, to be done the careful way), or a shorter tick.
+
+## v1.6.0: encoder interrupt above the servo tick, faster defaults (build id 26122904, 2026-12-29)
+
+User: "no risk no fun", build both: new defaults (run 2) and the encoder priority.
+
+Before changing the priority, every writer and the shared data were checked (rule from Build 23):
+- Writers of the CN priority: `EVIC_Initialize` (`IPC8SET`, ORs, runs first in `SYS_Initialize`), `button_init` (`IPC8bits.CNIP =`, exact, runs later in `app.c`), declaration `ipl1SOFT` in `config/cutcutgo/interrupts.c`. No other IPC writer except Timer1 (`IPC1SET 0x5` = priority 1, sub 1), Timer2 (`IPC2SET`) and USB (`IPC7SET`, 4). All three CN places now say 2.
+- What the CN handler may now do in the middle of a Timer1 tick: decode encoders (`rel_pos`, `current_steps`, `error_*`, read as single words by the tick), and in the burst drive stop a motor whose `current_steps >= command_steps`. Timer1 starts burst steps (`hal_motor_step`: counters reset before `state = DRIVEN`, then `set_direction`); a stop there needs 8 counted edges first, so it cannot hit a step that is being set up; GPIO writes are LATSET/LATCLR. The servo only drives motors that are IDLE (`hal_servo_can_push`), so the CN handler never touches them. The stall detection (which writes `g_hard_limits` like the CN handler) is not called (`watchdog_callback` commented out in `Timer1Handler`). Critical sections of GRBL (`system_set_exec_*`) disable all interrupts. So no new race found.
+- Defaults `hal_servo_lim = {100, 75, 500, 400, 55}`.
+- Built: hex sha256 `c29bf266e500096f56e3209af9f22ee312efdb1ba1af76501ac1ff8808894462`, UF2 sha256 `d98688d66ef64068b9fc7d0854d1fa2d1900de0cc4fc8709c25436dd324546d5` (649 blocks). Disassembly as in the release notes.
+
+Test: (1) buttons (all four, mat button loads/ejects), homing, USB, `$I` = `[FW:1.6.0:26122904]`, `$VA` = `[VA:100.0,75.0,500,400,55.0]`; (2) the star with "Normal" (75 mm/s) and "Schnell" (100 mm/s), `$POS` before/after each: expected Yerr per job near 0-10 instead of 46; (3) optional: run 3 again (`$VA` 150, 100, 700, 450, 70, test factor 6) and compare with 663. If the machine hangs or USB fails: flash `v1.5.0_build-id-26122903_flash-me.uf2`.

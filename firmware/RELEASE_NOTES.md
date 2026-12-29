@@ -2,6 +2,15 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.6.0 (build id `26122904`, 2026-12-29) - to be tested on the machine
+
+File: `releases/v1.6.0_build-id-26122904_flash-me.uf2` (649 blocks, UF2 sha256 `d98688d66ef64068...`, hex sha256 `c29bf266e5000...`). Fallback: `v1.5.0_build-id-26122903_flash-me.uf2`.
+
+- **Encoder interrupt priority 2** (was 1, the same as the Timer1 servo tick): the change-notification interrupt (encoders and buttons) now pre-empts the 1 ms tick, which takes up to about 200 us, so encoder edges are no longer held back at speed (1.5.0 speed test: Y lost 46 edges in the star at 100 mm/s and 663 at 150 mm/s). The same value in all three places: `EVIC_Initialize` (`IPC8SET 0x800`), `button_init` (`CNIP = 2`) and the handler declaration (`ipl2SOFT`). Not 7: no shadow register set (Build 23). Timer1 stays 1, USB 4. Idea from vitro-servo, which runs its encoder interrupt above its control loop (MIT).
+- **New default limits** = run 2 of the 1.5.0 speed test: `[VA:100.0,75.0,500,400,55.0]` (X 100 mm/s, Y 75 mm/s, 500 / 400 mm/s^2, 55 % drive).
+- App: on 1.6.0+ the job speeds are Langsam / Normal / Schnell = 50 / 75 / 100 mm/s (`$VF` 2 / 3 / 4); older firmware keeps 0.8 / 1.0 / 1.2. "Standardwerte" in the speed card follows the firmware.
+- Checked in the disassembly: prologues Timer1 `ori k1,k1,0x400` (IPL 1), CHANGE_NOTICE `0x800` (IPL 2), USB `0x1000` (IPL 4), all `rdpgpr` (software context save, no shadow set); `EVIC_Initialize` stores 0x800 to IPC8SET; `button_init` inserts 2 into IPC8 bits 10..12.
+
 ## v1.5.0 (build id `26122903`, 2026-12-29) - to be tested on the machine
 
 File: `releases/v1.5.0_build-id-26122903_flash-me.uf2` (649 blocks, UF2 sha256 `3b820546f2fee864...`, hex sha256 `b11c9a258750b543...`).

@@ -24,8 +24,10 @@ void button_init(void)
     CNPUF &= ~(1 << (BTN_POWER & 0x0F));
     CNENF |= (1 << (BTN_POWER & 0x0F));
     
-    /* Set Change Notification priority to 1. */
-    IPC8bits.CNIP = 1;
+    /* Change Notification priority 2 (1.6.0, was 1): above Timer1 (1), below USB (4). The same value
+     * as EVIC_Initialize (IPC8SET 0x800, ORed in earlier) and the ipl2SOFT of CHANGE_NOTICE_Handler
+     * in config/cutcutgo/interrupts.c. Never 7 (shadow register set, Build 23). */
+    IPC8bits.CNIP = 2;
     
     /* Enable change notification on port B. */
     IEC1bits.CNBIE = 1;

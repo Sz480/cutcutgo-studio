@@ -1,6 +1,13 @@
 import type { CutSettings, MediaPreset } from '../types'
 import { useState, type ReactNode } from 'react'
 import { DEFAULT_SETTINGS, MAT_SIZES, SPEED_MODES } from '../types'
+
+// Path speed per choice: firmware 1.6.0+ / older firmware (factor x 25 mm/s).
+const SPEED_HINT: Record<string, string> = {
+  slow: '50 mm/s (ältere Firmware: 20 mm/s)',
+  normal: '75 mm/s (ältere Firmware: 25 mm/s)',
+  fast: '100 mm/s (ältere Firmware: 30 mm/s)',
+}
 import { Field, Section, Segmented, inputCls } from './ui'
 
 interface Props {
@@ -60,7 +67,7 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
       <Section title="Geschwindigkeit">
         <Segmented
           value={settings.speed_mode}
-          options={SPEED_MODES.map(m => ({ value: m.value, label: SPEED_LABEL[m.value], title: `Faktor ${m.factor.toFixed(1)}` }))}
+          options={SPEED_MODES.map(m => ({ value: m.value, label: SPEED_LABEL[m.value], title: SPEED_HINT[m.value] }))}
           onChange={v => set('speed_mode', v as CutSettings['speed_mode'])}
         />
       </Section>

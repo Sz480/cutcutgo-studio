@@ -38,3 +38,15 @@ def test_speed_override_needs_150_and_range():
         _svc("1.4.0").set_speed_override(2.0)
     with pytest.raises(ValueError):
         _svc().set_speed_override(9.0)
+
+
+def test_speed_factors_160():
+    assert gp.speed_factor("normal", "1.6.0") == 3.0
+    assert gp.speed_factor("fast", "1.6.0") == 4.0
+    assert gp.speed_factor("fast", "1.5.0") == 1.2
+    assert gp.speed_factor("slow", None) == 0.8
+    svc = _svc("1.6.0")
+    sent = []
+    svc._send_raw_with_replies = lambda d, cmd, timeout_s=5.0, **kw: (sent.append(cmd), ["ok"])[1]
+    svc.apply_speed(svc._device, "slow")
+    assert sent[-1] == b"$VF=2.00"

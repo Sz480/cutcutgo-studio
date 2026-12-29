@@ -300,7 +300,7 @@ class DeviceService:
         if not self.servo_firmware:
             self._log(f"--  speed '{speed_mode}' ignored: firmware without servo drive")
             return
-        factor = gp.SPEED_FACTORS[speed_mode]
+        factor = gp.speed_factor(speed_mode, self.firmware.get("release") if self.firmware else None)
         if self.speed_override is not None:
             factor = self.speed_override
             self._log(f"--  test speed factor {factor:g} instead of '{speed_mode}' (service view)")

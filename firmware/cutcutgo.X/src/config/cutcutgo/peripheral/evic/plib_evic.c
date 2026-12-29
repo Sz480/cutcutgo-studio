@@ -56,7 +56,9 @@ void EVIC_Initialize( void )
 
     /* Set up priority and subpriority of enabled interrupts */
     IPC7SET = 0x1000 | 0x0;  /* USB_1:  Priority 4 / Subpriority 0 */
-    IPC8SET = 0x400 | 0x0;   /* Change notification Port G Priority 1 / Subpriority 0 */
+    IPC8SET = 0x800 | 0x0;   /* Change notification Priority 2 / Subpriority 0 (1.6.0: above Timer1 = 1, so
+                              * encoder edges are never held back by the 1 ms servo tick; was 1). Must match
+                              * hal/button.c (CNIP = 2) and the ipl2SOFT of CHANGE_NOTICE_Handler. */
 
 }
 

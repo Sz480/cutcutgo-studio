@@ -462,7 +462,7 @@ function SpeedCard({ disabled }: { disabled: boolean }) {
             <button className={primaryBtn} disabled={off || !changed} onClick={() => run(() => api.setLimits(edit))}>Übernehmen</button>
             <button className={smallBtn} disabled={off || !changed} onClick={() => setEdit({ ...lim })}>Verwerfen</button>
             <button className={smallBtn} disabled={off} onClick={() => run(api.limitsDefaults)}>Standardwerte</button>
-            <span className="text-xs text-neutral-500">Gilt bis zum Ausschalten. Standard: 50 mm/s, 300 mm/s², 45 %.</span>
+            <span className="text-xs text-neutral-500">Gilt bis zum Ausschalten. Standard ab 1.6.0: X 100 / Y 75 mm/s, 500 / 400 mm/s², 55 %.</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center border-t border-neutral-800 pt-3">
             <span>Testfaktor für Jobs:</span>
@@ -475,7 +475,7 @@ function SpeedCard({ disabled }: { disabled: boolean }) {
           <p className={`text-xs ${override !== null ? 'text-amber-400' : 'text-neutral-500'}`}>
             {override !== null
               ? `Aktiv: Jobs laufen mit Faktor ${override} (${(base * override).toFixed(0)} mm/s) statt der Material-Einstellung.`
-              : 'Aus: Jobs nehmen die Geschwindigkeit aus „Material“ (Langsam/Normal/Schnell = 0,8/1,0/1,2).'}
+              : 'Aus: Jobs nehmen die Geschwindigkeit aus „Material“ (ab 1.6.0: Langsam/Normal/Schnell = 50/75/100 mm/s).'}
           </p>
         </div>
       ) : (

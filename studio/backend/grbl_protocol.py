@@ -15,6 +15,11 @@ MIN_SERVO_BUILD = 26122724
 # Job speed choice -> $VF factor on the programmed feed (firmware accepts 0.5..2, 1.5.0+: ..8).
 # The app sends F10, which the firmware clamps to F1500 = 25 mm/s: path speed = 25 mm/s x factor.
 BASE_SPEED_MM_S = 25.0
+# 1.6.0+: the encoder interrupt pre-empts the servo tick and the limits default to 100/75 mm/s,
+# so the choices are 50 / 75 / 100 mm/s path speed (2 / 3 / 4 x 25 mm/s).
+FAST_SPEED_FIRMWARE = (1, 6, 0)
+SPEED_FACTORS_FAST: dict[str, float] = {"slow": 2.0, "normal": 3.0, "fast": 4.0}
+
 SPEED_FACTORS: dict[str, float] = {
     "slow": 0.8,
     "normal": 1.0,
@@ -35,7 +40,14 @@ SENSOR_FIRMWARE = (1, 2, 0)
 VITRO_PID_FIRMWARE = (1, 4, 0)
 # First release with settable servo speed/acceleration limits ($VA) and $VF up to 8.
 LIMITS_FIRMWARE = (1, 5, 0)
-DEFAULT_LIMITS = {"vx": 50.0, "vy": 50.0, "ax": 300.0, "ay": 300.0, "umax": 45.0}
+DEFAULT_LIMITS_150 = {"vx": 50.0, "vy": 50.0, "ax": 300.0, "ay": 300.0, "umax": 45.0}
+DEFAULT_LIMITS_160 = {"vx": 100.0, "vy": 75.0, "ax": 500.0, "ay": 400.0, "umax": 55.0}
+
+
+def default_limits(release: str | None) -> dict:
+    """Firmware defaults of $VA: 1.6.0 raised them (run 2 of the 1.5.0 speed test)."""
+    t = release_tuple(release)
+    return dict(DEFAULT_LIMITS_160 if (t is not None and t >= (1, 6, 0)) else DEFAULT_LIMITS_150)
 _VA = re.compile(r"^\[VA:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$")
 
 _VER = re.compile(r"^\[VER:([^:\]]*):?[^\]]*\]$")
@@ -129,6 +141,13 @@ def limits_supported(release: str | None) -> bool:
     """Firmware has $VA (servo speed/acceleration limits) and $VF up to 8 (1.5.0+)."""
     t = release_tuple(release)
     return t is not None and t >= LIMITS_FIRMWARE
+
+
+def speed_factor(speed_mode: str, release: str | None) -> float:
+    """$VF for a speed choice: 50/75/100 mm/s on 1.6.0+, 20/25/30 mm/s before."""
+    t = release_tuple(release)
+    table = SPEED_FACTORS_FAST if (t is not None and t >= FAST_SPEED_FIRMWARE) else SPEED_FACTORS
+    return table[speed_mode]
 
 
 def parse_va(line: str) -> dict | None:

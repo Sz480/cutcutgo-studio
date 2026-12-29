@@ -74,7 +74,9 @@ void __ISR(_USB_1_VECTOR, ipl4SOFT) USB_FS_Handler (void)
 }
 
 
-void __ISR(_CHANGE_NOTICE_VECTOR, ipl1SOFT) CHANGE_NOTICE_Handler (void)
+/* Priority 2 (1.6.0, was 1): pre-empts the Timer1 servo tick so encoder edges are not lost at speed.
+ * Must match IPC8 CNIP = 2 (plib_evic.c, hal/button.c). */
+void __ISR(_CHANGE_NOTICE_VECTOR, ipl2SOFT) CHANGE_NOTICE_Handler (void)
 {   
     /* Handle buttons interrupts. */
     if (IFS1bits.w & BTN_IFS1_MASK)

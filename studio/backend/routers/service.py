@@ -87,7 +87,8 @@ def servo_defaults() -> dict:
 @router.get("/limits")
 def limits_get() -> dict:
     svc = get_device_service()
-    return {**_call(svc.read_limits), "defaults": gp.DEFAULT_LIMITS, "base_speed": gp.BASE_SPEED_MM_S}
+    rel = svc.firmware.get("release") if svc.firmware else None
+    return {**_call(svc.read_limits), "defaults": gp.default_limits(rel), "base_speed": gp.BASE_SPEED_MM_S}
 
 
 @router.post("/limits")
@@ -99,7 +100,8 @@ def limits_set(p: Limits) -> dict:
 @router.post("/limits/defaults")
 def limits_defaults() -> dict:
     svc = get_device_service()
-    return _call(svc.set_limits, gp.DEFAULT_LIMITS)
+    rel = svc.firmware.get("release") if svc.firmware else None
+    return _call(svc.set_limits, gp.default_limits(rel))
 
 
 @router.post("/speed-override")

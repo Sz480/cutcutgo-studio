@@ -887,7 +887,8 @@ typedef struct {
 /* Speed and acceleration limits ($VA, 1.5.0). Defaults = 1.4.0 behaviour (50 mm/s, 300 mm/s^2,
  * 45 % drive). vitro-servo runs X 200 mm/s / 800 mm/s^2 and Y 125 mm/s / 500 mm/s^2 at up to
  * 80 % drive on the author's machine. */
-hal_servo_limits_t hal_servo_lim = { 50.0f, 50.0f, 300.0f, 300.0f, 45.0f };
+hal_servo_limits_t hal_servo_lim = { 100.0f, 75.0f, 500.0f, 400.0f, 55.0f };   /* 1.6.0 defaults: run 2 of the
+                                                                                      1.5.0 speed test (1.5.0: 50, 50, 300, 300, 45) */
 
 typedef struct {
     volatile bool active;
