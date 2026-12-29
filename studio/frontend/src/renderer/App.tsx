@@ -400,8 +400,6 @@ export default function App() {
         mode={mode}
         onModeChange={setMode}
         serviceEnabled={serviceEnabled}
-        theme={theme}
-        onThemeChange={setTheme}
       />
 
       {(svgWarning || jobError) && (

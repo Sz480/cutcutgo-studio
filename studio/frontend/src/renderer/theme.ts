@@ -10,12 +10,6 @@ export type ThemeMode = 'dark' | 'light' | 'system'
 export type EffectiveTheme = 'dark' | 'light'
 
 export const THEME_KEY = 'cutcutgo.theme.v1'
-export const THEME_MODES: { value: ThemeMode; label: string; icon: string }[] = [
-  { value: 'dark', label: 'Dunkel', icon: '☾' },
-  { value: 'light', label: 'Hell', icon: '☀' },
-  { value: 'system', label: 'Wie System', icon: '◐' },
-]
-
 export function isThemeMode(v: unknown): v is ThemeMode {
   return v === 'dark' || v === 'light' || v === 'system'
 }
@@ -39,11 +33,6 @@ export function systemPrefersLight(): boolean {
 export function resolveTheme(mode: ThemeMode, systemLight: boolean): EffectiveTheme {
   if (mode === 'system') return systemLight ? 'light' : 'dark'
   return mode
-}
-
-/** The next mode when the button in the top bar is pressed: dark -> light -> system -> dark. */
-export function nextThemeMode(mode: ThemeMode): ThemeMode {
-  return mode === 'dark' ? 'light' : mode === 'light' ? 'system' : 'dark'
 }
 
 export function applyTheme(mode: ThemeMode): EffectiveTheme {
