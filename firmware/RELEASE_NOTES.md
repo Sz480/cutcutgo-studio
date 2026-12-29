@@ -2,6 +2,16 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.4.0 (build id `26122902`, 2026-12-29) - to be tested on the machine
+
+File: `releases/v1.4.0_build-id-26122902_flash-me.uf2` (643 blocks, UF2 sha256 `feca23b4d4a53ed5...`, hex sha256 `acf072ca36f97f6c...`).
+
+- **Second servo controller for A/B tests:** `$VM=2` runs jobs with the position loop of Vitro-Media-Lab/Cricut-Maker-Servo (`core/servo.c`, MIT, Elijah Davis), ported to float: PID with filtered D, velocity, acceleration and friction feed-forward, integrator with anti-windup, deadband with hysteresis and "let go" after 300 ms at rest. `$VM=1` is our controller as before, `$VM=0` the old burst drive. Only the controller changes: path, speed (`$VF`, max 50 mm/s), acceleration (300 mm/s^2) and corners stay ours, so the comparison is fair. Switch only when idle.
+- **`$VK`** shows the gains of the Vitro PID, `$VK=<16 values>` sets them until power-off: X then Y, each `kp,ki,kd,kff,kaff,kfc,imax,db` in vitro-servo's units (`$150..$230`). Defaults = the author's machine (`settings/author-maker1.txt`): X `2.2,10,6,3.61,141.7,6,20,3`, Y `1.6,10,8.2,2.95,171.6,6,20,8`.
+- One deviation from the original: the acceleration fed to `Kaff` is limited to twice the profile's acceleration, because our path stops at sharp corners and turns at creep speed there; the step in the reference speed would kick the motor for one tick.
+- No interrupt setting changed; Timer1 and CN handlers IPL 1 in the disassembly, same three vectors.
+- App: the service card's drive switch has three positions: "Servo (eigener Regler)", "Servo (Vitro-Regler)", "Alt (Burst)".
+
 ## v1.3.0 (build id `26122901`, 2026-12-29) - confirmed on the machine (sensor, bus, encoder position, buttons, load)
 
 File: `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, UF2 sha256 `fad98b2f8bcef1b0...`, hex sha256 `8ceb469b33c9f99d...`). First things taken over from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, Elijah Davis; comparison in `docs/VITRO_COMPARISON.md`). Report and diagnostics only: no motion code, no interrupt setting changed.

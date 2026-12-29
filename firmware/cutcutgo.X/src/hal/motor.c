@@ -867,6 +867,9 @@ int hal_motor_get_current_steps(hal_motor_driver_t *motor)
 hal_servo_params_t HAL_SERVO_X = { 10.0f, 1.69f, 0.60f, 0.0f, 4.0f };
 hal_servo_params_t HAL_SERVO_Y = { 9.0f, 1.58f, 0.60f, 0.0f, 8.0f };
 
+hal_servo_pid_t HAL_PID_X = { 2.2f, 10.0f, 6.0f, 3.61f, 141.7f, 6.0f, 20.0f, 3.0f };
+hal_servo_pid_t HAL_PID_Y = { 1.6f, 10.0f, 8.2f, 2.95f, 171.6f, 6.0f, 20.0f, 8.0f };
+
 #define SERVO_UMAX          45.0f   /* % drive limit */
 #define SERVO_PWM_PERIOD    2400.0f
 #define SERVO_ERR_ABORT     300.0f  /* counts */
@@ -906,6 +909,13 @@ typedef struct {
     int jt;
     float jsx, jsy, jmx, jmy;
 } servo_t;
+
+/* State of the Vitro PID per axis ($VM=2). */
+typedef struct {
+    float integ, e_prev, d_filt, v_prev, e_let;
+    int primed, in_db, let_go, rest_ticks;
+} pid_state_t;
+static pid_state_t pid_x, pid_y;
 
 static servo_t sv = { .a = SERVO_ACC };
 static sv_seg_t sv_q[SERVO_Q];
@@ -976,6 +986,89 @@ static float servo_axis(const hal_servo_params_t *p, float vref, float err, floa
         if (*integ < -ci) *integ = -ci;
     }
     return u + p->kp * err + p->ki * (*integ);
+}
+
+/*
+ * The position loop of Vitro-Media-Lab/Cricut-Maker-Servo, core/servo.c servo_update() (MIT,
+ * Copyright (c) Elijah Davis), ported to float with the same units and the same rules:
+ *   u = Kp e + I + Kd de(filtered) + Kff v + Kaff a + Kfc sgn(v)
+ *   I += Ki e dt, limited to +-Imax, frozen while the output is saturated the way e pushes;
+ *   at rest (v = 0) a deadband with hysteresis (in at db when also still, out at 2 db) gives
+ *   0 = brake and clears I; at rest outside it for 300 ms it lets go until the error changes
+ *   by more than 2 db + 1 count (a motor held by friction a few counts short stops hunting).
+ * Differences: Kfc ramps in over the first 1/16 count/ms as there, but in float; the
+ * acceleration used for Kaff is limited to twice the profile's acceleration, because our
+ * path turns sharp corners at creep speed and the step in the reference speed there would
+ * kick the motor for one tick (vitro-servo limits corners with its junction deviation).
+ */
+static float servo_axis_pid(const hal_servo_pid_t *g, pid_state_t *s, float vref, float err,
+                            float amax, int *hold)
+{
+    float de, acc, u, total, lim, ae;
+    int at_rest = (vref == 0.0f);
+
+    if (!s->primed) { s->e_prev = err; s->v_prev = vref; s->primed = 1; }
+    de = err - s->e_prev;
+    s->e_prev = err;
+    s->d_filt += (de - s->d_filt) * 0.25f;
+    acc = vref - s->v_prev;
+    s->v_prev = vref;
+    if (acc > amax) acc = amax;
+    if (acc < -amax) acc = -amax;
+
+    ae = (err < 0.0f) ? -err : err;
+    if (at_rest && g->db > 0.0f)
+    {
+        if (s->in_db) { if (ae > 2.0f * g->db) s->in_db = 0; }
+        else if (ae <= g->db && ((de < 0.0f) ? -de : de) <= g->db) s->in_db = 1;
+    }
+    else
+    {
+        s->in_db = 0;
+    }
+    if (!at_rest)
+    {
+        s->let_go = 0;
+        s->rest_ticks = 0;
+    }
+    else if (s->let_go)
+    {
+        float d = err - s->e_let;
+        if (((d < 0.0f) ? -d : d) > 2.0f * g->db + 1.0f) { s->let_go = 0; s->rest_ticks = 0; }
+    }
+    else if (s->in_db)
+    {
+        s->rest_ticks = 0;
+    }
+    else if (++s->rest_ticks >= 300)
+    {
+        s->let_go = 1;
+        s->e_let = err;
+    }
+    *hold = (s->in_db || s->let_go) ? 1 : 0;
+    if (*hold)
+    {
+        s->integ = 0.0f;
+        return 0.0f;
+    }
+
+    u = g->kp * err + g->kd * s->d_filt + g->kff * vref + g->kaff * acc;
+    if (!at_rest && g->kfc > 0.0f)
+    {
+        float r = vref * 16.0f;           /* full friction from 1/16 count/ms on */
+        if (r > 1.0f) r = 1.0f;
+        if (r < -1.0f) r = -1.0f;
+        u += g->kfc * r;
+    }
+    total = u + s->integ;
+    if (!((total > SERVO_UMAX && err > 0.0f) || (total < -SERVO_UMAX && err < 0.0f)))
+    {
+        s->integ += g->ki * err * 0.001f;
+        lim = g->imax;
+        if (s->integ > lim) s->integ = lim;
+        if (s->integ < -lim) s->integ = -lim;
+    }
+    return total;
 }
 
 /* Brake both axes and give the old burst drive its speed and position bookkeeping back. */
@@ -1076,8 +1169,18 @@ void hal_servo_tick(void)
     ex = rx - px;
     ey = ry - py;
 
-    sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x);
-    sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y);
+    if (hal_servo_job_enabled == 2)
+    {
+        /* Vitro PID ($VM=2); reference acceleration limited to twice the profile's */
+        float ax = 2.0f * sv.a * HAL_X_COUNTS_PER_MM * 1e-6f, ay = 2.0f * sv.a * HAL_Y_COUNTS_PER_MM * 1e-6f;
+        sv.ux = servo_axis_pid(&HAL_PID_X, &pid_x, vrx, ex, ax, &sv.hold_x);
+        sv.uy = servo_axis_pid(&HAL_PID_Y, &pid_y, vry, ey, ay, &sv.hold_y);
+    }
+    else
+    {
+        sv.ux = servo_axis(&HAL_SERVO_X, vrx, ex, &sv.ix, &sv.hold_x);
+        sv.uy = servo_axis(&HAL_SERVO_Y, vry, ey, &sv.iy, &sv.hold_y);
+    }
     servo_drive(&HAL_MOTOR_X, &sv.dir_x, sv.ux);
     servo_drive(&HAL_MOTOR_Y, &sv.dir_y, sv.uy);
 
@@ -1213,6 +1316,8 @@ void hal_servo_push(float dx, float dy, float v_mm_s)
         }
         sv.lx0 = sv.ox; sv.ly0 = sv.oy;
         sv.s = 0.0f; sv.vs = 0.0f; sv.ix = 0.0f; sv.iy = 0.0f;
+        memset(&pid_x, 0, sizeof pid_x);
+        memset(&pid_y, 0, sizeof pid_y);
         sv.t = 0; sv.ok_ticks = 0; sv.hold_ticks = 0;
         sv.dir_x = 0; sv.dir_y = 0; sv.hold_x = 0; sv.hold_y = 0; sv.ux = 0.0f; sv.uy = 0.0f;
         sv.unrep = 0;

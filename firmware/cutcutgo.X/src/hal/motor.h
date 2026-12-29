@@ -132,6 +132,23 @@ typedef struct {
 extern hal_servo_params_t HAL_SERVO_X;
 extern hal_servo_params_t HAL_SERVO_Y;
 
+/* Second controller for A/B tests (1.4.0, $VM=2): the PID of Vitro-Media-Lab/Cricut-Maker-Servo
+ * core/servo.c (MIT, Elijah Davis), in float, same units as there ($150-$233 of vitro-servo).
+ * Defaults = the settings of the author's Maker 1 (settings/author-maker1.txt). */
+typedef struct {
+    float kp;    /* % per count of error                                  ($150) */
+    float ki;    /* % per count per second                                ($160) */
+    float kd;    /* % per count/ms of error rate, filtered (alpha 1/4)    ($170) */
+    float kff;   /* % per count/ms of reference speed                     ($180) */
+    float kaff;  /* % per count/ms^2 of reference acceleration            ($190) */
+    float kfc;   /* % friction feed-forward in the direction of motion    ($200) */
+    float imax;  /* % integrator limit                                    ($210) */
+    float db;    /* counts: deadband at rest, leaves it at 2 x db         ($230) */
+} hal_servo_pid_t;
+
+extern hal_servo_pid_t HAL_PID_X;
+extern hal_servo_pid_t HAL_PID_Y;
+
 /* Run a move of dx, dy counts at v mm/s path speed with acc mm/s^2. Blocks until done.
  * Returns the result code (1 done, 2 following error, 3 stuck, 4 timeout) or -1 (not started). */
 int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, int *dec_out, int *time_ms);
@@ -140,7 +157,7 @@ const int16_t *hal_servo_log(int which);
 void hal_servo_tick(void);          /* call every 1 ms (timer interrupt) */
 /* Streaming use by the stepper (X/Y blocks of a job): queue segments, the reference runs on
  * continuously across them. */
-extern volatile int hal_servo_job_enabled;   /* 1 = jobs use the servo drive, 0 = old burst drive ($VM) */
+extern volatile int hal_servo_job_enabled;   /* $VM: 0 = old burst drive, 1 = servo with our controller, 2 = servo with the Vitro PID (1.4.0) */
 bool hal_servo_can_push(void);
 void hal_servo_push(float dx_counts, float dy_counts, float v_mm_s);
 int hal_servo_take_done(void);      /* segments finished since the last call */

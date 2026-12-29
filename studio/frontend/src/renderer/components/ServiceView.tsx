@@ -483,9 +483,9 @@ function ServoCard({ disabled }: { disabled: boolean }) {
               <span className="text-neutral-500 text-xs"> (wird vor jedem Job aus „Material → Geschwindigkeit“ gesetzt)</span></span>
             <span className="flex items-center gap-2">
               Antrieb für Jobs:
-              <Segmented value={settings.servo_enabled ? 'servo' : 'burst'}
-                options={[{ value: 'servo', label: 'Servo' }, { value: 'burst', label: 'Alt (Burst)' }]}
-                onChange={v => !off && run(() => api.setServoMode(v === 'servo'))} />
+              <Segmented value={settings.drive ?? (settings.servo_enabled ? 'servo' : 'burst')}
+                options={[{ value: 'servo', label: 'Servo (eigener Regler)' }, { value: 'vitro', label: 'Servo (Vitro-Regler)' }, { value: 'burst', label: 'Alt (Burst)' }]}
+                onChange={v => !off && run(() => api.setDrive(v as 'burst' | 'servo' | 'vitro'))} />
             </span>
           </div>
         </>

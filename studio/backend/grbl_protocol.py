@@ -29,6 +29,8 @@ KNOWN_RELEASES: dict[int, str] = {
 MAT_FIRMWARE = (1, 1, 0)
 # First release with the carriage light ($LIGHT) and colour sensor ($SN).
 SENSOR_FIRMWARE = (1, 2, 0)
+# First release with the Vitro PID as a second servo controller ($VM=2, $VK).
+VITRO_PID_FIRMWARE = (1, 4, 0)
 
 _VER = re.compile(r"^\[VER:([^:\]]*):?[^\]]*\]$")
 _FW = re.compile(r"^\[FW:(\d+\.\d+\.\d+):(\d+)\]$")
@@ -109,6 +111,12 @@ def sensor_supported(release: str | None) -> bool:
     """Firmware has $LIGHT and $SN (1.2.0+)."""
     t = release_tuple(release)
     return t is not None and t >= SENSOR_FIRMWARE
+
+
+def vitro_pid_supported(release: str | None) -> bool:
+    """Firmware has the Vitro PID as second servo controller ($VM=2, $VK; 1.4.0+)."""
+    t = release_tuple(release)
+    return t is not None and t >= VITRO_PID_FIRMWARE
 
 
 def parse_sn(replies: list[str]) -> dict | None:
@@ -219,7 +227,9 @@ def parse_vg(line: str) -> dict | None:
         "x": dict(zip(_SERVO_KEYS, nums[:4])),
         "y": dict(zip(_SERVO_KEYS, nums[4:])),
         "speed_factor": vf,
-        "servo_enabled": vm == 1,
+        "servo_enabled": vm >= 1,
+        # job drive ($VM): burst (0), servo with our controller (1), servo with the Vitro PID (2, 1.4.0+)
+        "drive": {0: "burst", 1: "servo", 2: "vitro"}.get(vm, "servo"),
     }
 
 

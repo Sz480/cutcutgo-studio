@@ -605,7 +605,7 @@ uint8_t system_execute_line(char *line)
             return(STATUS_INVALID_STATEMENT);
           }
           break;
-        case 'V' : // Servo drive: $VG (show settings), $VF=speed factor, $VM=0|1 (burst/servo), $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy, $VS=dx,dy,v_mm_s,acc_mm_s2 (test move with trace), $VT=1|0 (job following-error log)
+        case 'V' : // Servo drive: $VG (show settings), $VF=speed factor, $VM=0|1|2 (burst/servo/servo with Vitro PID), $VK (Vitro PID gains), $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy, $VS=dx,dy,v_mm_s,acc_mm_s2 (test move with trace), $VT=1|0 (job following-error log)
           {
             float v[8];
             int k;
@@ -619,6 +619,35 @@ uint8_t system_execute_line(char *line)
               printPgmString("VF="); printFloat(hal_servo_vscale, 2);
               printPgmString(",VM="); printInteger((long)hal_servo_job_enabled);
               printPgmString("]\r\n");
+              break;
+            }
+            if ((line[2] == 'K') && ((line[3] == 0) || (line[3] == '='))) {
+              /* $VK (1.4.0): gains of the Vitro PID ($VM=2), X then Y, each kp,ki,kd,kff,kaff,kfc,imax,db
+               * (units as vitro-servo $150..$230). $VK=<16 values> sets them until power-off. */
+              hal_servo_pid_t *pp[2] = { &HAL_PID_X, &HAL_PID_Y };
+              float kv[16];
+              if (line[3] == '=') {
+                if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+                char_counter = 4;
+                for (k = 0; k < 16; k++) {
+                  if (!read_float(line, &char_counter, &kv[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
+                  if (kv[k] < 0.0f || kv[k] > 1000.0f) { return(STATUS_INVALID_STATEMENT); }
+                  if (line[char_counter] == ',') { char_counter++; }
+                }
+                if (line[char_counter] != 0) { return(STATUS_INVALID_STATEMENT); }
+                for (k = 0; k < 2; k++) {
+                  pp[k]->kp = kv[8*k+0]; pp[k]->ki = kv[8*k+1]; pp[k]->kd = kv[8*k+2]; pp[k]->kff = kv[8*k+3];
+                  pp[k]->kaff = kv[8*k+4]; pp[k]->kfc = kv[8*k+5]; pp[k]->imax = kv[8*k+6]; pp[k]->db = kv[8*k+7];
+                }
+              }
+              printPgmString("[VK:");
+              for (k = 0; k < 2; k++) {
+                printFloat(pp[k]->kp, 3); serial_write(','); printFloat(pp[k]->ki, 3); serial_write(',');
+                printFloat(pp[k]->kd, 3); serial_write(','); printFloat(pp[k]->kff, 3); serial_write(',');
+                printFloat(pp[k]->kaff, 3); serial_write(','); printFloat(pp[k]->kfc, 3); serial_write(',');
+                printFloat(pp[k]->imax, 3); serial_write(','); printFloat(pp[k]->db, 3);
+                printPgmString((k == 0) ? "," : "]\r\n");
+              }
               break;
             }
             if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'T' && line[2] != 'F') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
@@ -651,8 +680,10 @@ uint8_t system_execute_line(char *line)
               }
               break;
             }
-            if (line[2] == 'M') { /* $VM=0|1: jobs use the servo drive (1) or the old burst drive (0) */
-              hal_servo_job_enabled = (line[4] == '0') ? 0 : 1;
+            if (line[2] == 'M') { /* $VM=0|1|2: old burst drive (0), servo with our controller (1), servo with the Vitro PID (2, 1.4.0) */
+              if (((line[4] < '0') || (line[4] > '2')) || (line[5] != 0)) { return(STATUS_INVALID_STATEMENT); }
+              if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
+              hal_servo_job_enabled = line[4] - '0';
               printPgmString("[VM:"); printInteger((long)hal_servo_job_enabled); printPgmString("]\r\n");
               break;
             }

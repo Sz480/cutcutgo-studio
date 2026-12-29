@@ -118,6 +118,7 @@ export interface ServoSettings {
   y: ServoAxisParams
   speed_factor: number
   servo_enabled: boolean
+  drive?: 'burst' | 'servo' | 'vitro'   // $VM 0/1/2 (vitro = Vitro PID, firmware 1.4.0+)
 }
 
 export interface MediaPreset {

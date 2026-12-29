@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from typing import Optional
+
 from pydantic import BaseModel, Field
 
 from studio.backend import grbl_protocol as gp
@@ -23,7 +25,8 @@ class ServoParams(BaseModel):
 
 
 class ServoMode(BaseModel):
-    servo: bool
+    servo: bool = True
+    drive: Optional[str] = Field(default=None, pattern="^(burst|servo|vitro)$")
 
 
 class TestMove(BaseModel):
@@ -72,7 +75,7 @@ def servo_defaults() -> dict:
 @router.post("/servo/mode")
 def servo_mode(m: ServoMode) -> dict:
     svc = get_device_service()
-    return {"settings": _call(svc.set_servo_mode, m.servo)}
+    return {"settings": _call(svc.set_servo_mode, m.servo, m.drive)}
 
 
 @router.post("/test-move")

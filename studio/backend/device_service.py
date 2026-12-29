@@ -369,10 +369,20 @@ class DeviceService:
             self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
             return self.servo_settings
 
-    def set_servo_mode(self, servo: bool) -> dict | None:
+    def set_servo_mode(self, servo: bool, drive: str | None = None) -> dict | None:
+        """$VM: drive "burst" (0), "servo" (1, our controller) or "vitro" (2, the Vitro PID, 1.4.0+).
+        Without `drive` the old switch: servo True -> "servo", False -> "burst"."""
+        drive = drive or ("servo" if servo else "burst")
+        codes = {"burst": b"$VM=0", "servo": b"$VM=1", "vitro": b"$VM=2"}
+        if drive not in codes:
+            raise ValueError(f"Unbekannter Antrieb: {drive}")
+        if drive == "vitro" and not (self.firmware and gp.vitro_pid_supported(self.firmware.get("release"))):
+            raise RuntimeError("Firmware 1.4.0 oder neuer nötig für den Vitro-Regler")
         with self._exclusive():
             d = self._require_servo()
-            self._send_raw_with_replies(d, b"$VM=1" if servo else b"$VM=0", timeout_s=5.0)
+            replies = self._send_raw_with_replies(d, codes[drive], timeout_s=5.0)
+            if not replies or replies[-1] != "ok":
+                raise RuntimeError(f"Firmware hat den Wechsel abgelehnt: {replies[-1] if replies else 'keine Antwort'}")
             self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
             return self.servo_settings
 

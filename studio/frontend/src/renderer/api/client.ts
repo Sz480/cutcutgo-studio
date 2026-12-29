@@ -120,6 +120,10 @@ export const api = {
   async setServoMode(servo: boolean): Promise<ServoInfo> {
     return (await axios.post(`${BASE}/api/service/servo/mode`, { servo })).data
   },
+  /** Job drive: burst, servo with our controller, or servo with the Vitro PID (firmware 1.4.0+). */
+  async setDrive(drive: 'burst' | 'servo' | 'vitro'): Promise<ServoInfo> {
+    return (await axios.post(`${BASE}/api/service/servo/mode`, { drive })).data
+  },
 }
 
 /** The backend's German error message, or a fallback. */

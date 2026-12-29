@@ -514,3 +514,28 @@ Data `studio/logs/serial_20261229_085805.log`. User: tests 1-4 fine (buttons/hom
 - Buttons confirmed after the app fix: pause shows `Pn:H`, logo (C) shows `Pn:S`, nothing without a press. So pause and logo are active high, as read (`hal/button.c`, Vitro).
 - `$LOAD` around jobs (`studio/logs/serial_20261229_091443.log`): before the heart `[LOAD:tick=3,peak=203]` (peak since 09:09, star job included), after the heart `[LOAD:tick=3,peak=177]`. **The Timer1 tick takes at most about 18-20 % of 1 ms while drawing, 0.3 % at rest**: no need to move the servo maths to integers for now.
 - **v1.3.0 confirmed on the machine.**
+
+## Controllers compared, v1.4.0 with the Vitro PID as `$VM=2` (build id 26122902, 2026-12-29)
+
+User question: is Vitro's control better than ours, and can we switch between them in the app like servo/burst?
+
+Side by side (X; units % drive, counts, ms):
+
+| | ours (`$VM=1`) | Vitro (author's machine) |
+|---|---|---|
+| P | 0.6 per count | 2.2 per count (Y 1.6) |
+| I | 0 | 10 per count*s, limit 20 %, anti-windup |
+| D | none | 6 per count/ms, filtered (Y 8.2); 11 rang at 85 Hz |
+| velocity FF | 1.69 per count/ms (measured) | 3.61 (Y 2.95), model value never changed on the machine |
+| acceleration FF | none | 141.7 per count/ms^2 |
+| friction FF | 10 % (`d0`) full as soon as the reference moves | 6 %, full from 1/16 count/ms |
+| at rest | dead zone 4 counts, out at 2.5x | deadband 3 counts (Y 8), out at 2x, lets go after 300 ms |
+| profile | 16 segments, one acceleration 300 mm/s^2, max 50 mm/s, corners by cos^8 (90 deg = stop) | 127 blocks, per-axis rate and acceleration (X 12000 mm/min, 800 mm/s^2; Y 7500, 500), junction deviation 0.02 mm |
+
+Reading: our feed-forward is identified on the machine and matches Vitro's own measurement (X about 40 % at 200 mm/s = 6 % + 1.8 per count/ms), Vitro's Kff is about twice that and the strong P pulls it back. Our feedback is weak (P 0.6, no D): the slow X axis below about 32 mm/s is mostly driven by d0 + feed-forward, which is where the stick-slip shows. Vitro has 3.7x the P gain, damping (D) and an integrator; that is the part most likely to help, but Vitro itself still reports X wobbling where it reverses slowly. So no clear winner on paper: A/B on the machine.
+
+Speeds: vitro-servo draws up to 200 mm/s on X with 800 mm/s^2; ours is limited to 50 mm/s and 300 mm/s^2 (`SERVO_VMAX`, `SERVO_ACC`) and the GRBL feed clamp 1500..5000 mm/min. Speed is a separate step after the controller comparison.
+
+v1.4.0: `servo_axis_pid()` in `hal/motor.c` (float port of vitro `servo_update()`, holder-only parts left out), selected in `hal_servo_tick()` by `hal_servo_job_enabled == 2`; gains `HAL_PID_X/Y`, `$VK`, `$VM=0|1|2` (idle only, strict). State cleared at every servo start. Hex sha256 `acf072ca36f97f6cea03f3fbb8336756ece075d489c582211a9643a2a158b543`, UF2 sha256 `feca23b4d4a53ed52f9c80dfc2402904ff02e8909733431a8295af6bbfc7c379` (643 blocks). Disassembly: Timer1 and CN handlers `ori k1,k1,0x400` (IPL 1), vectors Timer1, USB_FS, CHANGE_NOTICE only.
+
+Test plan: same drawing (e.g. `pen-test-mixed.svg` or the star), same `$VF`, once with "Servo (eigener Regler)" and once with "Servo (Vitro-Regler)"; listen (note 1-5), photo, `$POS` before/after (Xerr/Yerr), `$LOAD` after. Watch for buzzing at rest and ringing at corners with the Vitro PID; if it rings: lower Kd with `$VK`.
