@@ -38,7 +38,9 @@ _IO = re.compile(r"^\[IO:([A-G]),ANSEL=([0-9A-F]{8}),TRIS=([0-9A-F]{8}),PORT=([0
 _SN = re.compile(r"^\[SN:(\d+),(\d+),(\d+),([01]),([01])\]$")
 _SN_ERR = re.compile(r"^\[SN:ERR=([^\]]+)\]$")
 _ENC_FIELD = re.compile(r"\|Enc:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
-_PN_FIELD = re.compile(r"\|Pn:([A-Z]*)")
+# Our buttons field follows |Enc:. GRBL's own |Pn: earlier in the report (probe/limit pins of
+# the AVR original, always "P" here) is ignored.
+_PN_FIELD = re.compile(r"\|Enc:[^|>]*\|Pn:([A-Z]*)")
 _LIGHT = re.compile(r"^\[LIGHT:([01])\]$")
 _AD = re.compile(r"^\[AD:(-?\d+(?:,-?\d+)*)\]$")
 _POS = re.compile(
