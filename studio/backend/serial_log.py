@@ -12,9 +12,12 @@ every line, so it can be read while the app is still running.
 from __future__ import annotations
 
 import datetime
+import os
 from pathlib import Path
 
-LOG_DIR = Path(__file__).parent.parent / "logs"
+# studio/logs in the source tree; the packaged app sets TREECUT_LOG_DIR to a writable
+# folder in the user's app data (the program folder may be read-only).
+LOG_DIR = Path(os.environ.get("TREECUT_LOG_DIR") or Path(__file__).parent.parent / "logs")
 
 
 def _now() -> str:

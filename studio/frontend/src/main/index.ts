@@ -151,6 +151,19 @@ app.whenReady().then(async () => {
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
+      // macOS: the first menu is always the app menu (named after the app)
+      ...(process.platform === 'darwin' ? [{
+        label: app.name,
+        submenu: [
+          { role: 'about' as const, label: 'Über Treecut Studio' },
+          { type: 'separator' as const },
+          { role: 'hide' as const, label: 'Treecut Studio ausblenden' },
+          { role: 'hideOthers' as const, label: 'Andere ausblenden' },
+          { role: 'unhide' as const, label: 'Alle einblenden' },
+          { type: 'separator' as const },
+          { role: 'quit' as const, label: 'Treecut Studio beenden' },
+        ],
+      }] : []),
       {
         label: 'Datei',
         submenu: [
@@ -246,5 +259,6 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   stopPythonBackend()
-  if (process.platform !== 'darwin') app.quit()
+  // Also on macOS: one window, and the backend is gone once it closes.
+  app.quit()
 })

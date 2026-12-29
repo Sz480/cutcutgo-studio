@@ -1,3 +1,4 @@
+import { app } from 'electron'
 import { ChildProcess, spawn } from 'child_process'
 import { existsSync } from 'fs'
 import { join } from 'path'
@@ -44,18 +45,30 @@ async function shutdownRunningBackend(): Promise<void> {
 export async function startPythonBackend(): Promise<void> {
   await shutdownRunningBackend()
 
-  const root = repoRoot()
-  const venvPython = process.platform === 'win32'
-    ? join(root, '.venv', 'Scripts', 'python.exe')
-    : join(root, '.venv', 'bin', 'python')
-  const pythonExecutable = existsSync(venvPython) ? venvPython : 'python'
-
   let exited = false
-  proc = spawn(pythonExecutable, ['-m', 'studio.backend.main'], {
-    cwd: root,
-    env: { ...process.env, PYTHONPATH: root },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  if (app.isPackaged) {
+    // Packaged app: the frozen backend (scripts/build_backend.py) in resources/backend,
+    // serial logs in the user's app data (the program folder may be read-only).
+    const dir = join(process.resourcesPath, 'backend')
+    const exe = join(dir, process.platform === 'win32' ? 'treecut-backend.exe' : 'treecut-backend')
+    proc = spawn(exe, [], {
+      cwd: dir,
+      env: { ...process.env, TREECUT_LOG_DIR: join(app.getPath('userData'), 'logs') },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    })
+  } else {
+    const root = repoRoot()
+    const venvPython = process.platform === 'win32'
+      ? join(root, '.venv', 'Scripts', 'python.exe')
+      : join(root, '.venv', 'bin', 'python')
+    const pythonExecutable = existsSync(venvPython) ? venvPython : 'python'
+    proc = spawn(pythonExecutable, ['-m', 'studio.backend.main'], {
+      cwd: root,
+      env: { ...process.env, PYTHONPATH: root },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  }
 
   proc.stdout?.on('data', (d: Buffer) =>
     console.log('[backend]', d.toString().trim())

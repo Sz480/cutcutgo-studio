@@ -22,3 +22,7 @@ firmware/backup/
 
 # Serial transcripts written by the app (one file per connection)
 /studio/logs/
+
+# Packaging output (studio/frontend: frozen backend, installers)
+studio/frontend/build/
+studio/frontend/dist/

@@ -1,0 +1,49 @@
+# Packaging of Treecut Studio (see docs/DEVELOPMENT.md, "Distribution").
+# Before: npm run build, python scripts/build_backend.py (on the target platform).
+appId: app.treecut.studio
+productName: Treecut Studio
+copyright: Treecut Studio (GPLv2), firmware Treecut (MIT)
+
+directories:
+  output: dist
+
+# Use the Electron that npm already installed (no second download).
+electronDist: node_modules/electron/dist
+
+files:
+  - out/**
+  - resources/**
+  - package.json
+
+extraResources:
+  - from: build/backend/treecut-backend
+    to: backend
+  - from: ../../docs/manual
+    to: manual
+    filter:
+      - "**/*"
+      - "!_source/**"
+
+win:
+  target:
+    - target: portable
+      arch: x64
+  icon: resources/icon.ico
+
+portable:
+  artifactName: Treecut-Studio-${version}-win-x64-portable.exe
+
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  icon: resources/icon.png
+  category: public.app-category.graphics-design
+  # No Apple developer certificate: ad-hoc signature only (Apple Silicon needs at least that).
+  # macOS asks once before the first start (System Settings > Privacy & Security > Open Anyway).
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+
+dmg:
+  artifactName: Treecut-Studio-${version}-mac-arm64.dmg

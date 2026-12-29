@@ -1,11 +1,14 @@
 // Help > Handbuch: the Treecut handbook (docs/manual, plain HTML) in its own window. Links to the
 // web open in the default browser, never inside the handbook window.
-import { BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 
-// Compiled output: studio/frontend/out/main -> 4 levels up to the repository root
-const HANDBOOK_DIR = join(__dirname, '..', '..', '..', '..', 'docs', 'manual')
+// Packaged app: resources/manual (copied by electron-builder). Development: the compiled output
+// is studio/frontend/out/main -> 4 levels up to the repository root.
+const HANDBOOK_DIR = app.isPackaged
+  ? join(process.resourcesPath, 'manual')
+  : join(__dirname, '..', '..', '..', '..', 'docs', 'manual')
 const ICON = join(__dirname, '../../resources', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
 
 let win: BrowserWindow | null = null
