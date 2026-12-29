@@ -98,10 +98,15 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
   )
   return (
     <Card title="Maschine" right={<span className="text-xs text-neutral-400 tabular-nums">
-      X {position.x_mm.toFixed(1)} · Y {position.y_mm.toFixed(1)} mm
-      {position.enc_x_mm != null && position.enc_y_mm != null && (
-        <span title="Live-Position aus den Encodern (Firmware 1.3.0+)">
-          {' '}· Encoder X {position.enc_x_mm.toFixed(2)} · Y {position.enc_y_mm.toFixed(2)}
+      {position.enc_x_mm != null && position.enc_y_mm != null ? (
+        // measured: the encoders of the motors (firmware 1.3.0+)
+        <span title="Gemessene Position aus den Encodern der Motoren">
+          X {position.enc_x_mm.toFixed(2)} · Y {position.enc_y_mm.toFixed(2)} mm
+        </span>
+      ) : (
+        // older firmware: only what the app added up from its own moves
+        <span title="Geschätzt aus den gesendeten Fahrbefehlen (diese Firmware meldet keine Encoder-Position)">
+          X ≈ {position.x_mm.toFixed(1)} · Y ≈ {position.y_mm.toFixed(1)} mm
         </span>
       )}
       {position.buttons ? <span className="text-amber-500" title="Gedrückte Tasten: H Pause, S Logo, U Matte, O Power"> · Taste {position.buttons}</span> : null}
