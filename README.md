@@ -12,8 +12,6 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 - `studio/backend/` — FastAPI service for device control, image tracing and cut jobs.
 - `treecut/` — Python device driver and path strategies used by the backend (from inkscape-cutcutgo, GPLv2).
 - `firmware/` — Treecut firmware for the Cricut Maker 1 (based on CutcutGo, MIT), MPLAB X project `firmware/treecut.X`; build and flashing: [`firmware/README.md`](firmware/README.md), commands: [`firmware/COMMANDS.md`](firmware/COMMANDS.md).
-- `Inkscape-Extension/` — the related Inkscape extension, retained as a reference implementation.
-- `references/` — local snapshots of upstream projects. These are intentionally excluded from Git; see [`references/README.md`](references/README.md).
 - [`docs/handbuch/`](docs/handbuch/index.html) — the user handbook in German (installation of bootloader and firmware, the app, first drawing, problems); in the app under Hilfe › Handbuch (F1). Built from `docs/handbuch/_quelle/`.
 - [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) — architecture notes, known integration risks and handover context.
 

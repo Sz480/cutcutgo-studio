@@ -1,12 +1,12 @@
 *.pyc
-*.mo
-/distribute/deb/files/
-/distribute/out/
 .venv/
 .vscode/
 
 # Worktrees
 .worktrees/
+
+# Local Claude Code settings (per machine)
+.claude/settings.local.json
 
 # Frontend dependencies
 studio/frontend/node_modules/
@@ -16,14 +16,6 @@ studio/frontend/out/
 studio/frontend/src/renderer/out_test/
 studio/frontend/src/renderer/out_verify/
 studio/frontend/*.tsbuildinfo
-
-# Test artifact locally
-silhouette.log
-testcut_square_triangle_o.cmd
-
-# Local upstream snapshots and their download archives
-/references/*
-!/references/README.md
 
 # Firmware release downloads and rollback images (large, re-downloadable from GitHub releases)
 firmware/backup/

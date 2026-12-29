@@ -4,6 +4,8 @@ The firmware is called **Treecut** from v1.8.0 on; up to v1.7.0 it was CutcutGo 
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+`releases/` keeps only the current release, its predecessor and the CutcutGo 1.0 rollback image. The UF2 files of the older entries below are in the Git history (cleanup of 2026-12-29), the source of every release is its tagged commit.
+
 ## v1.8.1 (build id `26122907`, 2026-12-29) - confirmed on the machine
 
 File: `releases/treecut-v1.8.1_build-id-26122907_flash-me.uf2` (603 blocks, UF2 sha256 `060fd296a709e9d9...`, hex sha256 `eec2691d7a83a8af...`). Fallback: `treecut-v1.8.0_...`.

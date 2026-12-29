@@ -7,8 +7,6 @@ export const PROJECT_FORMAT = 'treecut-studio-project'
 /** Format name of the files written before the rebranding (CutCutGo Studio): read as the same format. */
 export const LEGACY_PROJECT_FORMAT = 'cutcutgo-studio-project'
 export const PROJECT_VERSION = 1
-export const PROJECT_EXT = 'tcproj'
-export const LEGACY_PROJECT_EXT = 'ccgproj'
 
 interface ProjectFile {
   format: string

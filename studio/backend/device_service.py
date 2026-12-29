@@ -323,13 +323,6 @@ class DeviceService:
             self.servo_settings = gp.find(self._send_raw_with_replies(d, b"$VG", timeout_s=5.0), gp.parse_vg)
             return self.servo_settings
 
-    def query(self, cmd: str, timeout_s: float = 15.0) -> list[str]:
-        """Send one command and return all reply lines up to ok/error."""
-        with self._exclusive():
-            if self._device is None:
-                raise RuntimeError("Device not connected")
-            return self._send_raw_with_replies(self._device, cmd.encode("ascii"), timeout_s)
-
     def _send(self, d: "CricutMaker", cmds: list) -> None:
         ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
         for cmd in cmds:
@@ -696,9 +689,6 @@ class DeviceService:
             "enc_y_mm": self._enc[1] if self._enc else None,
             "buttons": self._buttons,
         }
-
-    def get_raw(self) -> CricutMaker | None:
-        return self._device
 
 
 _instance: DeviceService | None = None
