@@ -707,7 +707,7 @@ class CricutMaker:
               self.pressure = selected_media['pressure']
 
     if pressure is not None:
-      # CutCutGo's GRBL Z axis uses this value as the tool lowering position
+      # The firmware's GRBL Z axis uses this value as the tool lowering position
       # in millimetres. Keep the selected media's clearance as a separate value.
       self.pressure = float(pressure)
 

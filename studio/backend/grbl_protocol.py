@@ -1,4 +1,4 @@
-"""Parsing of the CutcutGo firmware's reply lines.
+"""Parsing of the Treecut firmware's reply lines (CutcutGo up to 1.7.0).
 
 The firmware answers GRBL commands with zero or more `[...]` report lines
 followed by `ok` or `error:N`. This module only turns those lines into data;
@@ -60,7 +60,7 @@ def parse_version(replies: list[str]) -> dict | None:
     """Parse the `$I` reply. `[VER:1.1h.26122724:]` -> grbl '1.1h', build 26122724.
 
     Returns None when no VER line is present. `build` is None when the version
-    has no numeric build part (original firmware). `release` is the CutcutGo
+    has no numeric build part (original firmware). `release` is the Treecut
     firmware version X.Y.Z: from the `[FW:1.1.0:26122801]` line (1.1.0+), from
     KNOWN_RELEASES for older builds, else None (development build or original).
     """

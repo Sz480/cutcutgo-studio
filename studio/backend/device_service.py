@@ -479,7 +479,7 @@ class DeviceService:
                 d.tool_up = True
             elif action == "pen":
                 # Pen = T0 (Clamp B, left holder). Blade = T1. T2 does NOT exist
-                # in the CutCutGo firmware — st_select_tool() only handles case 0
+                # in the firmware — st_select_tool() only handles case 0
                 # and case 1. Sending T2 leaves Z steps/mm undefined and hangs the
                 # firmware (confirmed: white LED, requires power reset).
                 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Helpers for building and checking CutcutGo firmware images (stdlib only).
+"""Helpers for building and checking Treecut firmware images for the CutcutGo bootloader (stdlib only).
 
   uf2tool.py info    FILE.uf2
   uf2tool.py compare A.uf2 B.uf2

@@ -35,7 +35,7 @@ class TraceResult(BaseModel):
 class CutSettings(BaseModel):
     media: int = Field(default=1, ge=1, le=11, description="Media preset ID (1–11)")
     tool: str = Field(default="blade", description="'blade' or 'pen'")
-    speed: int = Field(default=3, ge=0, le=10, description="Unused by the CutcutGo firmware; kept for old saved settings")
+    speed: int = Field(default=3, ge=0, le=10, description="Unused by the firmware; kept for old saved settings")
     speed_mode: Literal["slow", "normal", "fast"] = Field(default="normal", description="Job speed: $VF 0.8 / 1.0 / 1.2")
     pressure: float = Field(default=0.0, ge=0, le=18, description="Tool lowering position on GRBL Z axis in mm; 0 = media default")
     lift: float = Field(default=4.0, ge=0.5, le=8, description="Tool lift above the lowered position while travelling, mm (driver 'clearance', was 2)")
@@ -72,7 +72,7 @@ class DeviceStatus(BaseModel):
     version: Optional[str] = None
     port: Optional[str] = None
     firmware_build: Optional[int] = None
-    firmware_version: Optional[str] = None  # CutcutGo release X.Y.Z (shown in the app), None if unknown
+    firmware_version: Optional[str] = None  # firmware release X.Y.Z (shown in the app), None if unknown
     sensor_firmware: bool = False        # carriage light and colour sensor ($LIGHT, $SN, 1.2.0+)
     mat_firmware: bool = False           # firmware keeps the mat state, has $MAT and $IO (1.1.0+)
     servo: bool = False                  # firmware with servo drive (build >= 26122724)
