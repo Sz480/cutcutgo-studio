@@ -2,7 +2,7 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
-## v1.3.0 (build id `26122901`, 2026-12-29) - to be confirmed on the machine
+## v1.3.0 (build id `26122901`, 2026-12-29) - confirmed on the machine (sensor, bus, encoder position, buttons, load)
 
 File: `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, UF2 sha256 `fad98b2f8bcef1b0...`, hex sha256 `8ceb469b33c9f99d...`). First things taken over from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, Elijah Davis; comparison in `docs/VITRO_COMPARISON.md`). Report and diagnostics only: no motion code, no interrupt setting changed.
 
