@@ -108,6 +108,6 @@ ISL29125 RGB sensor on a bit-banged I2C bus (SCL RA2, SDA RA3, address 0x44), li
 ## Testing on the machine
 
 - Always first: buttons, homing, USB connect, `$I`.
-- Geometry: `examples/test-patterns/circle-in-square.svg` (circle must touch the square at all four sides and close) and `pen-lines-mixed-directions.svg`; `$POS` before and after (`Xerr`/`Yerr` per job).
+- Geometry: `examples/circle-in-square.svg` (circle must touch the square at all four sides and close) and `examples/pen-lines.svg`; `$POS` before and after (`Xerr`/`Yerr` per job).
 - Noise is rated by ear, 1 (sounds like a healthy axis) to 5 (rattling). Single ratings scatter by about +-2: repeat and compare medians. Raw-terminal moves for listening (tool up, no material, start each at X0 Y0 with single-axis moves): `G01X100F5000` (X alone), `G01Y30F1500` (Y alone), `G01X100Y5F1500`, `G01X100Y30F1500`, `G01X5Y30F1500` (X minor, the original problem case).
 - Motor changes can drive the carriage into its end stops: tool raised, no material, hand near the power button, short moves first.

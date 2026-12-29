@@ -13,7 +13,7 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 - `treecut/` — Python device driver and path strategies used by the backend (from inkscape-cutcutgo, GPLv2).
 - `firmware/` — Treecut firmware for the Cricut Maker 1 (based on CutcutGo, MIT), MPLAB X project `firmware/treecut.X`; build and flashing: [`firmware/README.md`](firmware/README.md), commands: [`firmware/COMMANDS.md`](firmware/COMMANDS.md).
 - [`docs/handbuch/`](docs/handbuch/index.html) — the user handbook in German (installation of bootloader and firmware, the app, first drawing, problems); in the app under Hilfe › Handbuch (F1). Built from `docs/handbuch/_quelle/`.
-- `examples/` — test patterns for the machine and legacy sample artwork ([`examples/README.md`](examples/README.md)).
+- `examples/` — a few SVGs to try: pen test, line and circle tests, and sample motifs.
 
 ## Documentation
 
@@ -28,10 +28,10 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 
 ## Development setup
 
-The backend dependencies are pinned for Python 3.11. Create a project-local environment and install them from the repository root:
+The backend dependencies are pinned and tested for Python 3.13. Create a project-local environment and install them from the repository root:
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r studio\backend\requirements.txt
 ```
 

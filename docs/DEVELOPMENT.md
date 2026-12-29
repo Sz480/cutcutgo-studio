@@ -13,10 +13,10 @@ Setup, everyday commands and the rules of this project. Architecture: [`ARCHITEC
 
 ## Setup (Windows)
 
-Backend (Python 3.11; the pinned Pydantic has no wheels for newer Pythons without a C++ toolchain):
+Backend (Python 3.13; the versions in `requirements.txt` are tested with it):
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r studio\backend\requirements.txt
 ```
 
@@ -86,4 +86,4 @@ The handbook copies the logo, so rebuild it afterwards.
 | `treecut/` | Python driver and path strategies (from inkscape-cutcutgo, GPLv2) |
 | `firmware/` | Treecut firmware (MPLAB X project `treecut.X`, `releases/`, `tools/`) |
 | `docs/` | these documents and the handbook |
-| `examples/` | test patterns for the machine and legacy sample artwork (see its README) |
+| `examples/` | a few SVGs to try (pen test, line/circle tests, sample motifs) |

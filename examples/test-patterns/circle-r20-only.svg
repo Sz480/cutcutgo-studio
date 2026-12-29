@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Only the big circle (r = 20 mm, start/end at the right, x = 45, y = 25), for following-error logs. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">
-  <g fill="none" stroke="black" stroke-width="0.2">
-    <circle cx="25" cy="25" r="20" />
-  </g>
-</svg>
