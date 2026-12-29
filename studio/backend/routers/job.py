@@ -3,7 +3,8 @@ import threading
 from fastapi import APIRouter, HTTPException, Query
 
 from studio.backend.models import CutJob, JobResponse
-from studio.backend.device_service import get_device_service, DeviceBusyError, X_JOG_MAX_MM
+from studio.backend.device_service import get_device_service, DeviceBusyError
+from studio.backend.geometry import TOOL_HOME_OFFSET_MM as _TOOL_HOME_OFFSET_MM, usable_width_mm
 from treecut.Treecut import JobCancelled
 from studio.backend.optimizer_service import optimize_paths
 
@@ -13,20 +14,7 @@ _cancel_event = threading.Event()
 # Held for the whole duration of a device job; also tells /cancel whether one runs.
 _job_guard = threading.Lock()
 
-# Physical distance from GRBL home to the top-left corner of the paper/mat.
-# Applied on top of the user's x/y_offset (which is paper-relative, 0 = paper corner).
-_TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
-    'blade': (0.0, 44.0),
-    'pen':   (38.0, 44.0),
-}
-
-# Usable width on the paper: the part of the mat the tool reaches, i.e. the carriage's range
-# (0 .. X_JOG_MAX_MM = 343 mm, end stop at 345 mm, measured 2026-12-29) minus the tool's offset.
-# Blade (offset 0): 343 mm, pen (sits 38 mm left of the blade): 305 mm; both cover the whole
-# 12 inch (304.8 mm) mat. Until 2026-12-29 this was Cricut's 11.5 inch (292.1 mm).
-def usable_width_mm(tool: str, media_width_mm: float) -> float:
-    home_x = _TOOL_HOME_OFFSET_MM.get(tool, (0.0, 0.0))[0]
-    return min(media_width_mm, X_JOG_MAX_MM - home_x)
+# Tool offsets, travel and usable width: studio/backend/geometry.py (one place for the geometry).
 
 
 def _clip_box(tool: str, media_width_mm: float, media_height_mm: float,

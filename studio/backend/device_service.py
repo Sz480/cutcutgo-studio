@@ -28,12 +28,8 @@ from studio.backend import grbl_protocol as gp
 MAT_LOAD_MM = 10.0
 
 
-# Carriage travel from home to the end stop: 345 mm (measured on the machine, 2026-12-29).
-# Jogging stops 2 mm before it.
-X_TRAVEL_MM = 345.0
-X_JOG_MAX_MM = X_TRAVEL_MM - 2.0
-# Absolute Y moves (service view): the mat is endless, this only catches typing errors.
-Y_MOVE_MAX_MM = 700.0
+# travel limits: see studio/backend/geometry.py
+from studio.backend.geometry import X_JOG_MAX_MM, X_TRAVEL_MM, Y_MOVE_MAX_MM  # noqa: E402,F401
 
 class DeviceBusyError(RuntimeError):
     """Raised when another operation (job, jog, home, ...) owns the serial port."""

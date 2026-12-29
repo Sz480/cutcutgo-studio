@@ -173,3 +173,13 @@ export const MAT_SIZES = [
   { label: '12" × 24" (304.8 × 609.6 mm)', widthMm: 304.8, heightMm: 609.6 },
 ] as const satisfies readonly MatSize[]
 
+
+/** Machine geometry (backend studio/backend/geometry.py, GET /api/service/geometry). */
+export interface GeometryInfo {
+  x_travel_mm: number
+  x_jog_max_mm: number
+  tools: Record<'blade' | 'pen', { x_mm: number; y_mm: number; usable_width_mm: number }>
+  pen_to_blade_mm: number
+  sensor: { x_mm: number; y_mm: number | null; measured: boolean; source: string }
+  sensor_to_blade_mm: number
+}

@@ -2,7 +2,7 @@ import axios from 'axios'
 import type {
   CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse
 } from '../types'
-import type { SensorReading, ServoAxisParams, ServoInfo } from '../types'
+import type { GeometryInfo, SensorReading, ServoAxisParams, ServoInfo } from '../types'
 
 const BASE = 'http://127.0.0.1:8765'
 
@@ -109,6 +109,9 @@ export const api = {
   },
   async setLight(on: boolean): Promise<{ on: boolean }> {
     return (await axios.post(`${BASE}/api/device/light`, { on })).data
+  },
+  async getGeometry(): Promise<GeometryInfo> {
+    return (await axios.get(`${BASE}/api/service/geometry`)).data
   },
   async getServo(): Promise<ServoInfo> {
     return (await axios.get(`${BASE}/api/service/servo`)).data

@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from pydantic import BaseModel, Field
 
+from studio.backend import geometry
 from studio.backend import grbl_protocol as gp
 from studio.backend.device_service import DeviceBusyError, get_device_service
 
@@ -55,3 +56,9 @@ def servo_defaults() -> dict:
     return {"settings": _call(svc.set_servo_params, gp.DEFAULT_SERVO["x"], gp.DEFAULT_SERVO["y"])}
 
 
+
+
+@router.get("/geometry")
+def machine_geometry() -> dict:
+    """Travel, tool and sensor offsets (studio/backend/geometry.py); needs no connection."""
+    return geometry.summary()

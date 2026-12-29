@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { DeviceStatus, SensorReading, ServoAxisParams, ServoSettings } from '../types'
+import type { DeviceStatus, GeometryInfo, SensorReading, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
 import { X_JOG_MAX_MM } from '../view/units'
 import { Segmented, btnCls, inputCls } from './ui'
@@ -69,6 +69,7 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
       <div className="grid gap-4 grid-cols-1 xl:grid-cols-[22rem_minmax(0,1fr)] max-w-[110rem] mx-auto">
         <div className="flex flex-col gap-4">
           <MachineCard machine={machine} disabled={!ready} />
+          <GeometryCard />
           <SensorCard device={device} disabled={!ready || machine.busy} />
         </div>
         <div className="flex flex-col gap-4 min-w-0">
@@ -213,6 +214,61 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
 
       {/* 3. the buttons of the machine */}
       <MachineButtons pressed={position.buttons ?? null} />
+    </Card>
+  )
+}
+
+// ── geometry: offsets and travel ─────────────────────────────────────────────
+
+const mm1 = (v: number) => v.toFixed(1)
+
+/** Where the tools and the colour sensor sit, from studio/backend/geometry.py (read only). */
+function GeometryCard() {
+  const [g, setG] = useState<GeometryInfo | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => { api.getGeometry().then(setG).catch(e => setMsg(errorText(e))) }, [])
+  const row = (name: string, sub: string, x: string, y: string, note?: string) => (
+    <tr className="border-t border-neutral-800">
+      <td className="py-1.5 pr-2"><div className="text-neutral-200">{name}</div><div className="text-[11px] text-neutral-500">{sub}</div></td>
+      <td className="py-1.5 px-2 text-right tabular-nums text-neutral-200">{x}{note && <sup className="text-amber-400">{note}</sup>}</td>
+      <td className="py-1.5 pl-2 text-right tabular-nums text-neutral-200">{y}</td>
+    </tr>
+  )
+  return (
+    <Card title="Offsets und Fahrweg">
+      {!g ? <Msg text={msg ?? 'Lese Werte…'} kind={msg ? 'error' : 'info'} /> : (
+        <div className="flex flex-col gap-3 text-xs">
+          <p className="text-neutral-400">
+            Position von Schlitten (X) und Matte (Y) ab Home, bei der ein Werkzeug über der Ecke oben links der Matte steht.
+          </p>
+          <table className="w-full">
+            <thead>
+              <tr className="text-neutral-500"><th className="text-left font-normal pb-1">mm</th><th className="text-right font-normal px-2 pb-1">X</th><th className="text-right font-normal pl-2 pb-1">Y</th></tr>
+            </thead>
+            <tbody>
+              {row('Messer', 'rechter Halter', mm1(g.tools.blade.x_mm), mm1(g.tools.blade.y_mm))}
+              {row('Stift', 'linker Halter', mm1(g.tools.pen.x_mm), mm1(g.tools.pen.y_mm))}
+              {row('Farbsensor', 'am Schlitten', mm1(g.sensor.x_mm), g.sensor.y_mm == null ? '–' : mm1(g.sensor.y_mm), g.sensor.measured ? undefined : '*')}
+            </tbody>
+          </table>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt className="text-neutral-400">Stift → Messer</dt>
+            <dd className="text-neutral-200">{mm1(g.pen_to_blade_mm)} mm, der Stift sitzt links vom Messer</dd>
+            <dt className="text-neutral-400">Messer → Sensor</dt>
+            <dd className="text-neutral-200">≈ {mm1(g.sensor_to_blade_mm)} mm, der Sensor sitzt rechts vom Messer</dd>
+            <dt className="text-neutral-400">Fahrweg X</dt>
+            <dd className="text-neutral-200">0 … {mm1(g.x_travel_mm)} mm bis zum Anschlag, genutzt bis {mm1(g.x_jog_max_mm)} mm</dd>
+            <dt className="text-neutral-400">Arbeitsbreite</dt>
+            <dd className="text-neutral-200">{mm1(Math.min(g.tools.blade.usable_width_mm, g.tools.pen.usable_width_mm))} mm (ganze 12-Zoll-Matte, Stift und Messer)</dd>
+          </dl>
+          {!g.sensor.measured && (
+            <p className="text-amber-400/90">
+              * Sensor: Wert von {g.sensor.source}, an dieser Maschine noch nicht gemessen; Y unbekannt.
+              Er erreicht die Matte erst ab {mm1(-g.sensor.x_mm)} mm vom linken Rand.
+            </p>
+          )}
+        </div>
+      )}
     </Card>
   )
 }

@@ -659,3 +659,11 @@ User: use the whole 12 inch mat width; the blade at X 343 is right of the mat (i
 - Machine buttons: instead of "Taste HS" in the header, a row "Tasten an der Maschine" with Power, Matte, Logo (C) and Pause as on the panel; a held button lights up; tooltips say what each does (Logo and Pause: no function yet).
 - No firmware change needed (soft limits off; `$130` = 345 since 1.8.1).
 - Test: draw a rectangle over the full width with the pen, slowly; jog/move X to 343 and beyond (refused above 343).
+
+## Geometry in one place, offsets in the service view (app, 2026-12-29)
+
+User: show the offsets between the tools, from zero to the mat, and the light sensor's offset in the service view.
+- `studio/backend/geometry.py` is now the one place for the geometry: X travel 345 / jog 343 mm, Y move bound, tool offsets (blade 0 / 44 mm, pen 38 / 44 mm: tool over the mat's top-left corner), usable width, colour sensor offset. `routers/job.py` and `device_service.py` import from it. `GET /api/service/geometry` (no connection needed), test in `test_health.py`.
+- Colour sensor: about 23 mm right of the blade, i.e. offset X -23 mm (it reaches the mat only from 23 mm on). Source: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by cutting rings around printed discs (README, "Print then cut"); Y not measured (their simulator assumes 0.6 mm). Marked as not measured on this machine.
+- Service view: card "Offsets und Fahrweg" under "Maschine" (read only): blade, pen, sensor X/Y, pen -> blade 38 mm, blade -> sensor ~23 mm, X travel, usable width 304.8 mm.
+- To measure the sensor offset here later: draw a small cross with the pen, move the sensor over it with the light on and find the darkest green reading (both directions, as for registration marks).

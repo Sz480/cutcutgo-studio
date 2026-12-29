@@ -41,3 +41,14 @@ def test_shutdown_disconnects_then_exits(monkeypatch):
     assert len(timers) == 1 and not exits
     timers[0]()
     assert calls == ["disconnect"] and exits == [0]
+
+
+
+def test_geometry_endpoint_reports_offsets():
+    from fastapi.testclient import TestClient
+    from studio.backend import main
+    g = TestClient(main.app).get("/api/service/geometry").json()
+    assert g["tools"]["pen"]["x_mm"] - g["tools"]["blade"]["x_mm"] == g["pen_to_blade_mm"] == 38.0
+    assert g["x_jog_max_mm"] == 343.0 and g["x_travel_mm"] == 345.0
+    assert g["tools"]["pen"]["usable_width_mm"] == g["tools"]["blade"]["usable_width_mm"] == 304.8
+    assert g["sensor"]["x_mm"] == -23.0 and g["sensor_to_blade_mm"] == 23.0 and g["sensor"]["measured"] is False
