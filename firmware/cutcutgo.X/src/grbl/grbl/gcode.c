@@ -55,6 +55,7 @@ void gc_init()
 void gc_sync_position()
 {
   system_convert_array_steps_to_mpos(gc_state.position,sys_position);
+  system_enc_sync(gc_state.position); // 1.3.0: origin of the live encoder position
 }
 
 

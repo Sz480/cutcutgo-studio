@@ -259,10 +259,13 @@ static void system_report_io(void)
 #define SN_REG_CONFIG1 0x01u
 #define SN_REG_GREEN_L 0x09u
 #define SN_ID          0x7Du
-#define SN_HALF_BIT    240u            /* CP0 count ticks (SYSCLK/2 = 48 MHz): 5 us */
+#define SN_HALF_BIT    480u            /* CP0 count ticks (SYSCLK/2 = 48 MHz): 10 us = 50 kHz (1.3.0, as
+                                          Vitro's core/i2c.c: slow enough for the long ribbon cable) */
 
 static uint8_t sn_ready;               /* sensor configured since start-up */
-static uint8_t sn_range;               /* 0 = 375 lux, 1 = 10000 lux full scale */
+static uint8_t sn_range = 1;           /* 0 = 375 lux, 1 = 10000 lux full scale. 1.3.0: default 1;
+                                          with the light on the sensor reads above 20000 in this
+                                          range (Vitro), so 375 lux would saturate */
 
 static void sn_delay(void)
 {
@@ -370,12 +373,49 @@ static bool sn_reg_read(uint8_t reg, uint8_t *val)
   return ok;
 }
 
-static bool sn_read16(uint8_t reg_l, uint16_t *v)
+static void sn_print_hex8(uint8_t v);
+
+/* 1.3.0: n bytes from reg on in one transaction (the sensor increments the register address),
+ * as Vitro-Media-Lab/Cricut-Maker-Servo core/i2c.c i2c_read_reg() (MIT, Elijah Davis): green,
+ * red and blue come from the same conversion instead of 12 separate reads. */
+static bool sn_reg_read_n(uint8_t reg, uint8_t *buf, uint8_t n)
 {
-  uint8_t lo, hi;
-  if (!sn_reg_read(reg_l, &lo) || !sn_reg_read((uint8_t)(reg_l + 1u), &hi)) { return false; }
-  *v = (uint16_t)(((uint16_t)hi << 8) | lo);
-  return true;
+  uint8_t i;
+  bool ok = sn_start() && sn_write_byte((uint8_t)(SN_ADDR << 1)) && sn_write_byte(reg)
+            && sn_start() && sn_write_byte((uint8_t)((SN_ADDR << 1) | 1u));
+  for (i = 0; ok && (i < n); i++) { buf[i] = sn_read_byte(i < (uint8_t)(n - 1u)); }
+  sn_stop();
+  return ok;
+}
+
+/* 1.3.0: does a device answer at this 7-bit address? (address byte only, then stop) */
+static bool sn_probe(uint8_t addr)
+{
+  bool ok = sn_start() && sn_write_byte((uint8_t)(addr << 1));
+  sn_stop();
+  return ok;
+}
+
+/* $I2C (1.3.0): the bus lines at rest and every address that answers, as Vitro's $I2C:
+ * [I2C:SCL=1,SDA=1,found=44] (hex). Read only: an address byte, no data written. */
+static void system_report_i2c(void)
+{
+  uint8_t a, n = 0;
+  uint32_t p;
+  sn_bus_init();
+  sn_delay();
+  p = PORTA;
+  printPgmString("[I2C:SCL="); serial_write(((p & SN_SCL) != 0u) ? '1' : '0');
+  printPgmString(",SDA="); serial_write(((p & SN_SDA) != 0u) ? '1' : '0');
+  printPgmString(",found=");
+  for (a = 0x08u; a < 0x78u; a++) {
+    if (sn_probe(a)) {
+      if (n++ > 0u) { serial_write(' '); }
+      sn_print_hex8(a);
+    }
+  }
+  if (n == 0u) { printPgmString("none"); }
+  printPgmString("]\r\n");
 }
 
 static void sn_print_hex8(uint8_t v)
@@ -398,7 +438,7 @@ static void system_light(bool on)
  * [SN:ERR=nak] (no answer on the bus) / [SN:ERR=id:<hex>] (another chip). */
 static void system_report_sensor(void)
 {
-  uint8_t id;
+  uint8_t id, d[6];
   uint16_t r, g, b;
   if (!sn_ready) {
     sn_bus_init();
@@ -408,18 +448,55 @@ static void system_report_sensor(void)
     if (!sn_reg_write(SN_REG_CONFIG1, (uint8_t)(0x05u | (sn_range ? 0x08u : 0u)))) { printPgmString("[SN:ERR=nak]\r\n"); return; }
     sn_ready = 1;
   }
-  if (!sn_read16(SN_REG_GREEN_L, &g) || !sn_read16((uint8_t)(SN_REG_GREEN_L + 2u), &r)
-      || !sn_read16((uint8_t)(SN_REG_GREEN_L + 4u), &b)) {
+  if (!sn_reg_read_n(SN_REG_GREEN_L, d, 6u)) {
     sn_ready = 0;
     printPgmString("[SN:ERR=nak]\r\n");
     return;
   }
+  g = (uint16_t)(((uint16_t)d[1] << 8) | d[0]);   /* 09/0A green, 0B/0C red, 0D/0E blue */
+  r = (uint16_t)(((uint16_t)d[3] << 8) | d[2]);
+  b = (uint16_t)(((uint16_t)d[5] << 8) | d[4]);
   printPgmString("[SN:"); print_uint32_base10(r);
   serial_write(','); print_uint32_base10(g);
   serial_write(','); print_uint32_base10(b);
   serial_write(','); serial_write(system_light_on() ? '1' : '0');
   serial_write(','); serial_write(sn_range ? '1' : '0');
   printPgmString("]\r\n");
+}
+
+/* Live encoder position (1.3.0). The encoders count 8 per GRBL step; a positive GRBL move is
+ * a negative change of rel_pos (the servo drives -rel_pos towards +counts, see hal_servo_tick).
+ * rel_pos is an aligned 32-bit word written by the encoder interrupt: one read is atomic. */
+static int enc_rel0_x, enc_rel0_y;
+static float enc_pos0_x, enc_pos0_y;
+
+void system_enc_sync(const float *position)
+{
+  enc_rel0_x = HAL_MOTOR_X.rel_pos;
+  enc_rel0_y = HAL_MOTOR_Y.rel_pos;
+  enc_pos0_x = position[X_AXIS];
+  enc_pos0_y = position[Y_AXIS];
+}
+
+void system_enc_position(float *x, float *y)
+{
+  int rx = HAL_MOTOR_X.rel_pos, ry = HAL_MOTOR_Y.rel_pos;
+  *x = enc_pos0_x - (float)(rx - enc_rel0_x) / HAL_X_COUNTS_PER_MM;
+  *y = enc_pos0_y - (float)(ry - enc_rel0_y) / HAL_Y_COUNTS_PER_MM;
+}
+
+/* Buttons held down now (1.3.0). Load and power are active low (as hal/button.c reads them);
+ * pause and logo are read as active high, as in hal/button.c and Vitro's hal_buttons(), which
+ * both leave their polarity unconfirmed: if |Pn:H or S shows without a press, it is the other way. */
+uint8_t system_buttons(void)
+{
+  uint32_t pb = PORTB, pd = PORTD, pf = PORTF;
+  uint8_t b = 0;
+  if ((pb & (1u << (BTN_PAUSE & 0x0F))) != 0u) { b |= 1u; }
+  if ((pb & (1u << (BTN_LOGO & 0x0F))) != 0u) { b |= 2u; }
+  if ((pd & (1u << (BTN_UPDOWN & 0x0F))) == 0u) { b |= 4u; }
+  if ((pf & (1u << (BTN_POWER & 0x0F))) == 0u) { b |= 8u; }
+  return b;
 }
 
 uint8_t system_execute_line(char *line)
@@ -617,7 +694,17 @@ uint8_t system_execute_line(char *line)
             }
           }
           break;
-        case 'L' : // Carriage light (1.2.0): $LIGHT report, $LIGHT=1 on, $LIGHT=0 off
+        case 'L' : // Carriage light (1.2.0): $LIGHT report, $LIGHT=1 on, $LIGHT=0 off; $LOAD (1.3.0)
+          if ((line[2] == 'O') && (line[3] == 'A') && (line[4] == 'D') && (line[5] == 0)) {
+            /* $LOAD: share of the 1 ms Timer1 tick (servo, timers, LEDs) in per mille, last and
+             * highest since the previous $LOAD. Idea from Vitro's $D [LOAD:...] (MIT). */
+            uint32_t last, peak;
+            timer_take_load(&last, &peak);
+            printPgmString("[LOAD:tick="); print_uint32_base10(last / 48u);
+            printPgmString(",peak="); print_uint32_base10(peak / 48u);
+            printPgmString("]\r\n");
+            break;
+          }
           if ((line[2] != 'I') || (line[3] != 'G') || (line[4] != 'H') || (line[5] != 'T')) { return(STATUS_INVALID_STATEMENT); }
           if (line[6] == '=') {
             if (((line[7] != '0') && (line[7] != '1')) || (line[8] != 0)) { return(STATUS_INVALID_STATEMENT); }
@@ -651,6 +738,10 @@ uint8_t system_execute_line(char *line)
         case 'I' : // Print or store build info. [IDLE/ALARM]
           if ((line[2] == 'O') && (line[3] == 0)) { // $IO (1.1.0): port and analog input diagnostics
             system_report_io();
+            break;
+          }
+          if ((line[2] == '2') && (line[3] == 'C') && (line[4] == 0)) { // $I2C (1.3.0): scan the sensor bus
+            system_report_i2c();
             break;
           }
           if ( line[++char_counter] == 0 ) {

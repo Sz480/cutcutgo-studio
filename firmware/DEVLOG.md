@@ -492,3 +492,12 @@ Vitro's own notes that touch our open problems: X wobbles "where it reverses slo
 Print then cut, as learnt there: 6 mm solid squares at the sheet corners (not crosses: the sensor spot is 2-3 mm), sweep each both ways and average (sensor lag about 12 ms), green channel only, white border around marks (orange/red read dark in green), laser printer margins cut the outer side of marks (use the inner edges), sensor about 23 mm right of the blade (measured by cutting rings around printed discs), fit through four marks for shift/turn/scale. Mat-edge detection is only a plan there, not code.
 
 Prioritised list and decision: see `docs/VITRO_COMPARISON.md`.
+
+## v1.3.0 (build id 26122901, 2026-12-29): first items from the Vitro comparison
+
+User: take over what makes sense and let it be tested. Chosen (all report/diagnostics, low risk, no motion and no interrupt setting): items 1, 2 and 12 of `docs/VITRO_COMPARISON.md` plus the `Pn:` field of item 10.
+- `system.c`: `$SN` burst read of registers 0x09..0x0E in one transaction (`sn_reg_read_n`), bus 50 kHz (`SN_HALF_BIT` 480), default range 10000 lux; `$I2C` scan (`sn_probe`, address byte only); `system_enc_sync()` / `system_enc_position()` (origin taken in `gc_sync_position()`); `system_buttons()`; `$LOAD`.
+- `report.c`: `|Enc:x,y` and `|Pn:` after `|Mat:`. `gcode.c`: `gc_sync_position()` calls `system_enc_sync()`. `hal/timer.c`: tick cost with `_CP0_GET_COUNT()` in `Timer1Handler`, `timer_take_load()`.
+- Sign of the encoder position: a positive GRBL move makes `rel_pos` smaller (the servo drives `-rel_pos` towards positive counts; `$DIRECTION_INVERT_MASK` is 0 in `DEFAULTS_GENERIC`), 94.08 / 233.12 counts per mm.
+- Built headless (XC32 4.45, DFP 1.5.259): hex sha256 `8ceb469b33c9f99d3907b457f88a7cc8f1d618f2da577eff41f38f45ddc01e53`, `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, sha256 `fad98b2f8bcef1b07876105f0078647dc81a4be5f807dcc8e16c1639a1bd940c`). Disassembly: `Timer1Handler` and `CHANGE_NOTICE_Handler` prologues `ori k1,k1,0x400` (IPL 1) as before; non-default vectors only Timer1, USB_FS, CHANGE_NOTICE.
+- To test: see `firmware/RELEASE_NOTES.md` and the test list in the session; record `$I2C`, `$SN` (light off/on, white/black), `?` with `Enc` after `$H` and jogging, `Pn` per button, `$LOAD` idle and right after a job.

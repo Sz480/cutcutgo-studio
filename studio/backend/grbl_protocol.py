@@ -37,6 +37,8 @@ _MAT = re.compile(r"^\[MAT:([01]),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$")
 _IO = re.compile(r"^\[IO:([A-G]),ANSEL=([0-9A-F]{8}),TRIS=([0-9A-F]{8}),PORT=([0-9A-F]{8})\]$")
 _SN = re.compile(r"^\[SN:(\d+),(\d+),(\d+),([01]),([01])\]$")
 _SN_ERR = re.compile(r"^\[SN:ERR=([^\]]+)\]$")
+_ENC_FIELD = re.compile(r"\|Enc:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
+_PN_FIELD = re.compile(r"\|Pn:([A-Z]*)")
 _LIGHT = re.compile(r"^\[LIGHT:([01])\]$")
 _AD = re.compile(r"^\[AD:(-?\d+(?:,-?\d+)*)\]$")
 _POS = re.compile(
@@ -139,6 +141,23 @@ def parse_mat_field(line: str | bytes) -> dict | None:
     if not m:
         return None
     return {"loaded": m.group(1) == "1", "feed_mm": float(m.group(2))}
+
+
+def parse_enc_field(line: str | bytes) -> tuple[float, float] | None:
+    """Live encoder position of a '?' report (1.3.0+): `|Enc:12.345,-3.210` -> (x, y) in mm."""
+    if isinstance(line, bytes):
+        line = line.decode("ascii", "replace")
+    m = _ENC_FIELD.search(line)
+    return (float(m.group(1)), float(m.group(2))) if m else None
+
+
+def parse_buttons(line: str | bytes) -> str:
+    """Buttons held down in a '?' report (1.3.0+): `|Pn:HU` -> "HU" (H pause, S logo,
+    U load, O power); "" when none is pressed or the field is missing."""
+    if isinstance(line, bytes):
+        line = line.decode("ascii", "replace")
+    m = _PN_FIELD.search(line)
+    return m.group(1) if m else ""
 
 
 def parse_mat(line: str) -> dict | None:

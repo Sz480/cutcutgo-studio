@@ -106,3 +106,6 @@ class PositionResponse(BaseModel):
     tool_state: str  # "up" | "pen" | "blade"
     mat_state: str = "unknown"  # "out" | "loaded" | "unknown"
     mat_feed_mm: float = 0.0
+    enc_x_mm: float | None = None  # live position from the encoders (firmware 1.3.0+)
+    enc_y_mm: float | None = None
+    buttons: str | None = None     # buttons held down: H pause, S logo, U load, O power (1.3.0+)

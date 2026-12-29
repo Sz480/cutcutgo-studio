@@ -155,6 +155,9 @@ export interface PositionResponse {
   tool_state: 'up' | 'pen' | 'blade'
   mat_state?: MatState
   mat_feed_mm?: number
+  enc_x_mm?: number | null   // live position from the encoders (firmware 1.3.0+)
+  enc_y_mm?: number | null
+  buttons?: string | null    // buttons held down: H pause, S logo, U load, O power (1.3.0+)
 }
 
 export const DEFAULT_TRACE_PARAMS: TraceParams = {

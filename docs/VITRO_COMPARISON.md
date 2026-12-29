@@ -2,7 +2,7 @@
 
 Details of the comparison: `firmware/DEVLOG.md`, section "Vitro-Media-Lab/Cricut-Maker-Servo compared with our firmware". Upstream is at `6104ab9` (0.1.7), unchanged since the first review. Code taken from there is MIT: keep the origin in the source comment and in the release notes.
 
-Status: **proposal, waiting for the user's decision.** Effort = firmware work plus machine tests.
+Status: user decision 2026-12-29 "take over what makes sense": **items 1, 2, 12 and the `Pn:` part of 10 are in firmware 1.3.0** (to be tested). Next candidates: 3 (`$SR`), 6, 5. Effort = firmware work plus machine tests.
 
 | # | Item | Gain | Effort | Risk | Verdict |
 |---|---|---|---|---|---|

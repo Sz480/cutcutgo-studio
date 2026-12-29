@@ -30,6 +30,9 @@ void timer_init(void);
 void timer_start(void);
 uint32_t timer_get_ms(void);
 void _delay_ms(uint32_t ms);
+/* Cost of the Timer1 tick in CP0 counts (48 per us): last tick, and the highest since the
+ * previous call (which resets it). 1.3.0, for $LOAD. */
+void timer_take_load(uint32_t *last, uint32_t *peak);
 
 /* Timer creation, start, stop, destruction. */
 int timer_create_timer(uint32_t interval_ms, timerslot_cb_t *p_callback, void *p_data);

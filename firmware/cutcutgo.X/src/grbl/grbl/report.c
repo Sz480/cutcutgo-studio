@@ -665,6 +665,26 @@ void report_realtime_status()
   serial_write(',');
   printFloat(sys.mat_feed_mm, 1);
 
+  /* 1.3.0: live position from the encoders (MPos is GRBL's step count, which the servo and
+   * burst drives never update) and the panel buttons held down, as Vitro-Media-Lab/
+   * Cricut-Maker-Servo reports them (MIT): H pause, S logo, U load, O power. */
+  {
+    float ex, ey;
+    uint8_t b = system_buttons();
+    system_enc_position(&ex, &ey);
+    printPgmString("|Enc:");
+    printFloat(ex, 3);
+    serial_write(',');
+    printFloat(ey, 3);
+    if (b != 0u) {
+      printPgmString("|Pn:");
+      if (b & 1u) { serial_write('H'); }
+      if (b & 2u) { serial_write('S'); }
+      if (b & 4u) { serial_write('U'); }
+      if (b & 8u) { serial_write('O'); }
+    }
+  }
+
   serial_write('>');
   report_util_line_feed();
 }

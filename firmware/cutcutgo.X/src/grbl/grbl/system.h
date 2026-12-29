@@ -207,6 +207,13 @@ float system_convert_axis_steps_to_mpos(int32_t *steps, uint8_t idx);
 // Updates a machine 'position' array based on the 'step' array sent.
 void system_convert_array_steps_to_mpos(float *position, int32_t *steps);
 
+// Live position from the encoders (1.3.0): G-code position at the last gc_sync_position()
+// plus what the encoders moved since, in mm (X, Y). Reported as |Enc:x,y in '?'.
+void system_enc_sync(const float *position);
+void system_enc_position(float *x, float *y);
+// Panel buttons as read now (1.3.0), for |Pn: in '?': bit 0 pause, 1 logo, 2 load, 3 power.
+uint8_t system_buttons(void);
+
 // CoreXY calculation only. Returns x or y-axis "steps" based on CoreXY motor steps.
 #ifdef COREXY
   int32_t system_convert_corexy_to_x_axis_steps(int32_t *steps);

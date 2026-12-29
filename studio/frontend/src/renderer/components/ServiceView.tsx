@@ -97,7 +97,15 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
       onClick={() => jog(dx * stepMm, dy * stepMm)}><PadIcon>{label}</PadIcon></button>
   )
   return (
-    <Card title="Maschine" right={<span className="text-xs text-neutral-400 tabular-nums">X {position.x_mm.toFixed(1)} · Y {position.y_mm.toFixed(1)} mm</span>}>
+    <Card title="Maschine" right={<span className="text-xs text-neutral-400 tabular-nums">
+      X {position.x_mm.toFixed(1)} · Y {position.y_mm.toFixed(1)} mm
+      {position.enc_x_mm != null && position.enc_y_mm != null && (
+        <span title="Live-Position aus den Encodern (Firmware 1.3.0+)">
+          {' '}· Encoder X {position.enc_x_mm.toFixed(2)} · Y {position.enc_y_mm.toFixed(2)}
+        </span>
+      )}
+      {position.buttons ? <span className="text-amber-500" title="Gedrückte Tasten: H Pause, S Logo, U Matte, O Power"> · Taste {position.buttons}</span> : null}
+    </span>}>
       <div className="flex gap-4 items-start">
         <div className="grid grid-cols-3 gap-1">
           <span />{pad('🔼', 0, 1, 'Y vor')}<span />

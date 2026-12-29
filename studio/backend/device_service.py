@@ -73,6 +73,8 @@ class DeviceService:
         self._tool_state: str = "up"
         self._mat_state: str = "unknown"   # "out" | "loaded" | "unknown"
         self._mat_feed_mm: float = 0.0     # how far the app pulled the mat in
+        self._enc: tuple[float, float] | None = None   # live encoder position (1.3.0+ '?' report)
+        self._buttons: str | None = None   # buttons held down (1.3.0+), None on older firmware
         self._cmd_log: deque[str] = deque(maxlen=1000)
         self.transcript_path: str | None = None   # serial transcript file of this connection
         self.firmware: dict | None = None         # parsed $I reply, see grbl_protocol.parse_version
@@ -174,6 +176,9 @@ class DeviceService:
         all use it). A load or unload, also one done with the button, syncs
         G-code Y to 0, so the tracked Y restarts at 0 when the state changes.
         """
+        enc = gp.parse_enc_field(line)
+        self._enc = enc
+        self._buttons = gp.parse_buttons(line) if enc is not None else None
         mat = gp.parse_mat_field(line)
         if mat is None:
             return
@@ -775,6 +780,9 @@ class DeviceService:
             "tool_state": self._tool_state,
             "mat_state": self._mat_state,
             "mat_feed_mm": self._mat_feed_mm if self._mat_state == "loaded" else 0.0,
+            "enc_x_mm": self._enc[0] if self._enc else None,
+            "enc_y_mm": self._enc[1] if self._enc else None,
+            "buttons": self._buttons,
         }
 
     def get_raw(self) -> CricutMaker | None:

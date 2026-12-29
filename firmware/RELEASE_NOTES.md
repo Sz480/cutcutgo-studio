@@ -2,6 +2,18 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.3.0 (build id `26122901`, 2026-12-29) - to be confirmed on the machine
+
+File: `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, UF2 sha256 `fad98b2f8bcef1b0...`, hex sha256 `8ceb469b33c9f99d...`). First things taken over from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, Elijah Davis; comparison in `docs/VITRO_COMPARISON.md`). Report and diagnostics only: no motion code, no interrupt setting changed.
+
+- **Colour sensor `$SN`:** the six data bytes (green, red, blue) are read in one I2C transaction from register 0x09, as Vitro's `core/i2c.c` `i2c_read_reg()` (1.2.0: twelve separate reads, values could come from two conversions); bus clock 50 kHz instead of about 100 kHz, as Vitro (long ribbon cable). Default range now `$SN=1` (10000 lux): with the light on the sensor reads above 20000 there, so 375 lux saturates. `$SN=0` still selects the fine range.
+- **`$I2C`** (new, read only): the bus lines at rest and every address that answers, `[I2C:SCL=1,SDA=1,found=44]` (hex). For a `[SN:ERR=nak]`: shows whether the lines are stuck low or the sensor is at another address. After Vitro's `$I2C`.
+- **Live position from the encoders:** `?` ends with `|Enc:<x>,<y>` in mm: the G-code position at the last position sync (power-on, `$H`, mat move) plus what the X and Y encoders moved since. `MPos` stays as it was (GRBL's step counter, which the drives never update).
+- **Buttons in `?`:** `|Pn:` with the buttons held down at that moment (H pause, S logo, U load, O power), as Vitro. Pause and logo are read as active high: their polarity is not confirmed (also not by Vitro). Nothing new happens when they are pressed.
+- **`$LOAD`** (new): `[LOAD:tick=<per mille>,peak=<per mille>]`, the share of the 1 ms Timer1 tick (servo, timers, LEDs) taken by the last tick and the highest since the previous `$LOAD`. Measured with the core timer inside the existing handler; idea from Vitro's `$D` `[LOAD:...]`.
+- Checked in the disassembly: Timer1 and change-notification handlers still IPL 1 (`ori k1,k1,0x400`), the same three vectors used (Timer1, USB, CN), no IPC register touched.
+- App: the service card "Maschine" shows the encoder position and pressed buttons when the firmware reports them.
+
 ## v1.2.0 (build id `26122804`, 2026-12-28) - light confirmed on the machine, `$SN` still to test
 
 File: `releases/v1.2.0_build-id-26122804_flash-me.uf2` (620 blocks, UF2 sha256 `8eb3ab67ab175e15...`, hex sha256 `3b67e495cfc3e72f...`).

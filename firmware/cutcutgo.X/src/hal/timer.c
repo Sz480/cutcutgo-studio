@@ -69,7 +69,20 @@ void timer_trigger(void)
     }
 }
 
+/* Tick cost (1.3.0, $LOAD), in CP0 counts (SYSCLK/2 = 48 MHz). Idea from Vitro-Media-Lab/
+ * Cricut-Maker-Servo hal_t1_isr (MIT): measured with the core timer, no interrupt setting changed. */
+static volatile uint32_t g_tick_last, g_tick_peak;
+
+void timer_take_load(uint32_t *last, uint32_t *peak)
+{
+    *last = g_tick_last;
+    *peak = g_tick_peak;
+    g_tick_peak = 0;    /* a tick in between may be lost from the peak: harmless */
+}
+
 void __ISR(_TIMER_1_VECTOR, ipl1SOFT) Timer1Handler (void) {
+    uint32_t c0 = _CP0_GET_COUNT();
+    uint32_t d;
 
     /* Increment our counter. */
     g_ticks_count++;
@@ -88,7 +101,11 @@ void __ISR(_TIMER_1_VECTOR, ipl1SOFT) Timer1Handler (void) {
     
     /* Clear interrupt flag for Timer1 interrupt. */
     IFS0 &= ~(1 << 4);
-} 
+
+    d = _CP0_GET_COUNT() - c0;
+    g_tick_last = d;
+    if (d > g_tick_peak) { g_tick_peak = d; }
+}
 
 
 /**
