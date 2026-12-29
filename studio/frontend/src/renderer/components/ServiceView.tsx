@@ -255,13 +255,14 @@ function GeometryCard() {
             <dt className="text-neutral-400">Stift → Messer</dt>
             <dd className="text-neutral-200">{mm1(g.pen_to_blade_mm)} mm, der Stift sitzt links vom Messer</dd>
             <dt className="text-neutral-400">Messer → Sensor</dt>
-            <dd className="text-neutral-200">{mm1(g.sensor_to_blade_mm)} mm, der Sensor sitzt rechts vom Messer</dd>
+            <dd className="text-neutral-200">{mm1(g.sensor_to_blade_mm)} mm</dd>
+            <dt className="text-neutral-400">Sensor → Stift</dt>
+            <dd className="text-neutral-200">{mm1(g.pen_to_sensor_mm)} mm (der Sensor sitzt zwischen Messer und Stift)</dd>
             <dt className="text-neutral-400">Fahrweg X</dt>
             <dd className="text-neutral-200">0 … {mm1(g.x_travel_mm)} mm bis zum Anschlag, genutzt bis {mm1(g.x_jog_max_mm)} mm</dd>
             <dt className="text-neutral-400">Arbeitsbreite</dt>
             <dd className="text-neutral-200">{mm1(Math.min(g.tools.blade.usable_width_mm, g.tools.pen.usable_width_mm))} mm (ganze 12-Zoll-Matte, Stift und Messer)</dd>
           </dl>
-          <p className="text-neutral-500">Der Farbsensor erreicht die Matte erst ab {mm1(-g.sensor.x_mm)} mm vom linken Rand.</p>
         </div>
       )}
     </Card>

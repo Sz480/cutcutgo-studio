@@ -182,4 +182,5 @@ export interface GeometryInfo {
   pen_to_blade_mm: number
   sensor: { x_mm: number; y_mm: number | null; measured: boolean; source: string }
   sensor_to_blade_mm: number
+  pen_to_sensor_mm: number
 }

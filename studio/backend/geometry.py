@@ -22,13 +22,14 @@ TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
     'pen':   (38.0, 44.0),
 }
 
-# Colour sensor (ISL29125) on the carriage: about 23 mm right of the blade, so it is over the mat
-# corner 23 mm before the blade is (offset X -23: it reaches the mat only from 23 mm on).
-# X: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by cutting rings around printed
-# discs (README "Print then cut"); every Maker 1 is built the same, so it is taken as valid here
-# (owner's decision, 2026-12-29). Y: 44 mm like the tools (owner's estimate; vitro's simulator
-# assumes the sensor 0.6 mm below the blade).
-SENSOR_OFFSET_MM: tuple[float, float | None] = (-23.0, 44.0)
+# Colour sensor (ISL29125) on the carriage, between the blade (right) and the pen (left): the
+# carriage goes 23 mm further right than for the blade to put the sensor over a point, like it goes
+# 38 mm further for the pen. X: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by
+# cutting rings around printed discs (README "Print then cut": "about 23 mm"; their code scans at
+# blade X + 24.8 in the simulator); every Maker 1 is built the same, so it is taken as valid here
+# (owner's decision, 2026-12-29). Y: 44 mm like the tools (owner's estimate).
+# (Was -23 for a few minutes: "23 mm right of the blade" read the wrong way round.)
+SENSOR_OFFSET_MM: tuple[float, float | None] = (23.0, 44.0)
 SENSOR_OFFSET_MEASURED = True
 
 
@@ -59,5 +60,6 @@ def summary() -> dict:
             'measured': SENSOR_OFFSET_MEASURED,
             'source': 'X von Vitro-Media-Lab/Cricut-Maker-Servo (am Maker 1 gemessen), Y wie die Werkzeuge',
         },
-        'sensor_to_blade_mm': blade_x - SENSOR_OFFSET_MM[0],
+        'sensor_to_blade_mm': SENSOR_OFFSET_MM[0] - blade_x,
+        'pen_to_sensor_mm': pen_x - SENSOR_OFFSET_MM[0],
     }
