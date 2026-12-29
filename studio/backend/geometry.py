@@ -24,11 +24,12 @@ TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
 
 # Colour sensor (ISL29125) on the carriage: about 23 mm right of the blade, so it is over the mat
 # corner 23 mm before the blade is (offset X -23: it reaches the mat only from 23 mm on).
-# Source: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by cutting rings around
-# printed discs (README "Print then cut"). Y was not measured there (their simulator assumes
-# 0.6 mm); not yet measured on this machine.
-SENSOR_OFFSET_MM: tuple[float, float | None] = (-23.0, None)
-SENSOR_OFFSET_MEASURED = False
+# X: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by cutting rings around printed
+# discs (README "Print then cut"); every Maker 1 is built the same, so it is taken as valid here
+# (owner's decision, 2026-12-29). Y: 44 mm like the tools (owner's estimate; vitro's simulator
+# assumes the sensor 0.6 mm below the blade).
+SENSOR_OFFSET_MM: tuple[float, float | None] = (-23.0, 44.0)
+SENSOR_OFFSET_MEASURED = True
 
 
 def usable_width_mm(tool: str, media_width_mm: float) -> float:
@@ -56,7 +57,7 @@ def summary() -> dict:
             'x_mm': SENSOR_OFFSET_MM[0],
             'y_mm': SENSOR_OFFSET_MM[1],
             'measured': SENSOR_OFFSET_MEASURED,
-            'source': 'Vitro-Media-Lab/Cricut-Maker-Servo (an deren Maker 1 gemessen)',
+            'source': 'X von Vitro-Media-Lab/Cricut-Maker-Servo (am Maker 1 gemessen), Y wie die Werkzeuge',
         },
         'sensor_to_blade_mm': blade_x - SENSOR_OFFSET_MM[0],
     }

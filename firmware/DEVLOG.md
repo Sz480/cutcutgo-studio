@@ -671,3 +671,4 @@ User: show the offsets between the tools, from zero to the mat, and the light se
 ## v1.8.0 confirmed, v1.8.1 being flashed (2026-12-29)
 
 User: Treecut 1.8.0 runs without problems (connect, homing, drawing). v1.8.1 (`$130` = 345) is being flashed; to check: `$I` = `[FW:1.8.1:26122907]`, `$$` shows `$130=345.000`, `$H` as before.
+- Sensor offset (owner, same day): every Maker 1 is built the same, so vitro's X -23 mm is taken as valid (no "not measured" mark); Y = 44 mm like the tools (owner's estimate). `SENSOR_OFFSET_MM = (-23, 44)` in `geometry.py`.

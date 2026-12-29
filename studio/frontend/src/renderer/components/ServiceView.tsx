@@ -227,10 +227,10 @@ function GeometryCard() {
   const [g, setG] = useState<GeometryInfo | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => { api.getGeometry().then(setG).catch(e => setMsg(errorText(e))) }, [])
-  const row = (name: string, sub: string, x: string, y: string, note?: string) => (
-    <tr className="border-t border-neutral-800">
+  const row = (name: string, sub: string, x: string, y: string, title?: string) => (
+    <tr className="border-t border-neutral-800" title={title}>
       <td className="py-1.5 pr-2"><div className="text-neutral-200">{name}</div><div className="text-[11px] text-neutral-500">{sub}</div></td>
-      <td className="py-1.5 px-2 text-right tabular-nums text-neutral-200">{x}{note && <sup className="text-amber-400">{note}</sup>}</td>
+      <td className="py-1.5 px-2 text-right tabular-nums text-neutral-200">{x}</td>
       <td className="py-1.5 pl-2 text-right tabular-nums text-neutral-200">{y}</td>
     </tr>
   )
@@ -248,25 +248,20 @@ function GeometryCard() {
             <tbody>
               {row('Messer', 'rechter Halter', mm1(g.tools.blade.x_mm), mm1(g.tools.blade.y_mm))}
               {row('Stift', 'linker Halter', mm1(g.tools.pen.x_mm), mm1(g.tools.pen.y_mm))}
-              {row('Farbsensor', 'am Schlitten', mm1(g.sensor.x_mm), g.sensor.y_mm == null ? '–' : mm1(g.sensor.y_mm), g.sensor.measured ? undefined : '*')}
+              {row('Farbsensor', 'am Schlitten', mm1(g.sensor.x_mm), g.sensor.y_mm == null ? '–' : mm1(g.sensor.y_mm), g.sensor.source)}
             </tbody>
           </table>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-neutral-400">Stift → Messer</dt>
             <dd className="text-neutral-200">{mm1(g.pen_to_blade_mm)} mm, der Stift sitzt links vom Messer</dd>
             <dt className="text-neutral-400">Messer → Sensor</dt>
-            <dd className="text-neutral-200">≈ {mm1(g.sensor_to_blade_mm)} mm, der Sensor sitzt rechts vom Messer</dd>
+            <dd className="text-neutral-200">{mm1(g.sensor_to_blade_mm)} mm, der Sensor sitzt rechts vom Messer</dd>
             <dt className="text-neutral-400">Fahrweg X</dt>
             <dd className="text-neutral-200">0 … {mm1(g.x_travel_mm)} mm bis zum Anschlag, genutzt bis {mm1(g.x_jog_max_mm)} mm</dd>
             <dt className="text-neutral-400">Arbeitsbreite</dt>
             <dd className="text-neutral-200">{mm1(Math.min(g.tools.blade.usable_width_mm, g.tools.pen.usable_width_mm))} mm (ganze 12-Zoll-Matte, Stift und Messer)</dd>
           </dl>
-          {!g.sensor.measured && (
-            <p className="text-amber-400/90">
-              * Sensor: Wert von {g.sensor.source}, an dieser Maschine noch nicht gemessen; Y unbekannt.
-              Er erreicht die Matte erst ab {mm1(-g.sensor.x_mm)} mm vom linken Rand.
-            </p>
-          )}
+          <p className="text-neutral-500">Der Farbsensor erreicht die Matte erst ab {mm1(-g.sensor.x_mm)} mm vom linken Rand.</p>
         </div>
       )}
     </Card>
