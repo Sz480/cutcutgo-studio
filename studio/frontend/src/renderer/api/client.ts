@@ -56,6 +56,11 @@ export const api = {
     return res.data
   },
 
+  /** Absolute move in machine coordinates (mm), tool up. */
+  async moveDevice(x_mm: number, y_mm: number): Promise<PositionResponse> {
+    const res = await axios.post(`${BASE}/api/device/move`, { x_mm, y_mm })
+    return res.data
+  },
   async jogDevice(dx_mm: number, dy_mm: number): Promise<PositionResponse> {
     const res = await axios.post(`${BASE}/api/device/jog`, { dx_mm, dy_mm })
     return res.data

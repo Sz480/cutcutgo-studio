@@ -91,6 +91,11 @@ class JogRequest(BaseModel):
     dy_mm: float
 
 
+class MoveRequest(BaseModel):
+    x_mm: float
+    y_mm: float
+
+
 class ToolRequest(BaseModel):
     action: str  # "up" | "pen" | "blade"
 

@@ -3,7 +3,7 @@ import threading
 from fastapi import APIRouter, HTTPException, Query
 
 from studio.backend.models import CutJob, JobResponse
-from studio.backend.device_service import get_device_service, DeviceBusyError
+from studio.backend.device_service import get_device_service, DeviceBusyError, X_JOG_MAX_MM
 from treecut.Treecut import JobCancelled
 from studio.backend.optimizer_service import optimize_paths
 
@@ -20,10 +20,13 @@ _TOOL_HOME_OFFSET_MM: dict[str, tuple[float, float]] = {
     'pen':   (38.0, 44.0),
 }
 
-# Usable width on the paper for both tools: 11.5 inch, as on the original machine
-# (12 inch mat minus 0.25 inch on each side). The pen sits 38 mm left of the blade,
-# so the carriage travels up to 38 + 292.1 = 330.1 mm (GRBL max travel X is 330).
-CUT_WIDTH_MM = 292.1
+# Usable width on the paper: the part of the mat the tool reaches, i.e. the carriage's range
+# (0 .. X_JOG_MAX_MM = 343 mm, end stop at 345 mm, measured 2026-12-29) minus the tool's offset.
+# Blade (offset 0): 343 mm, pen (sits 38 mm left of the blade): 305 mm; both cover the whole
+# 12 inch (304.8 mm) mat. Until 2026-12-29 this was Cricut's 11.5 inch (292.1 mm).
+def usable_width_mm(tool: str, media_width_mm: float) -> float:
+    home_x = _TOOL_HOME_OFFSET_MM.get(tool, (0.0, 0.0))[0]
+    return min(media_width_mm, X_JOG_MAX_MM - home_x)
 
 
 def _clip_box(tool: str, media_width_mm: float, media_height_mm: float,
@@ -34,7 +37,7 @@ def _clip_box(tool: str, media_width_mm: float, media_height_mm: float,
     tool's home offset and by a mat the app pulled in.
     """
     home_x, home_y = _TOOL_HOME_OFFSET_MM.get(tool, (0.0, 0.0))
-    width = home_x + min(media_width_mm, CUT_WIDTH_MM)
+    width = home_x + usable_width_mm(tool, media_width_mm)
     height = home_y - mat_feed_mm + media_height_mm
     return width, height
 

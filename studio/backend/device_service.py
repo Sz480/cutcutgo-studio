@@ -32,6 +32,8 @@ MAT_LOAD_MM = 10.0
 # Jogging stops 2 mm before it.
 X_TRAVEL_MM = 345.0
 X_JOG_MAX_MM = X_TRAVEL_MM - 2.0
+# Absolute Y moves (service view): the mat is endless, this only catches typing errors.
+Y_MOVE_MAX_MM = 700.0
 
 class DeviceBusyError(RuntimeError):
     """Raised when another operation (job, jog, home, ...) owns the serial port."""
@@ -417,6 +419,28 @@ class DeviceService:
         except Exception:
             return None
 
+    def move_to(self, x_mm: float, y_mm: float) -> None:
+        """Move the carriage to X and the mat to Y (machine coordinates, X0/Y0 after Home). Tool up.
+
+        X must be within 0 .. X_JOG_MAX_MM; Y within +-Y_MOVE_MAX_MM (the mat is an endless
+        axis, the bound only catches typing errors).
+        """
+        if not (0.0 <= x_mm <= X_JOG_MAX_MM):
+            raise ValueError(f"X muss zwischen 0 und {X_JOG_MAX_MM:g} mm liegen")
+        if not (-Y_MOVE_MAX_MM <= y_mm <= Y_MOVE_MAX_MM):
+            raise ValueError(f"Y muss zwischen -{Y_MOVE_MAX_MM:g} und {Y_MOVE_MAX_MM:g} mm liegen")
+        with self._exclusive():
+            if self._device is None:
+                raise RuntimeError("Device not connected")
+            self._move_abs(self._device, x_mm, y_mm)
+
+    def _move_abs(self, d: "CricutMaker", x_mm: float, y_mm: float) -> None:
+        cmds = d.move_mm_cmd(y_mm, x_mm)   # note: (mmy, mmx) order
+        self._send(d, cmds)
+        self._pos_x = x_mm
+        self._pos_y = y_mm
+        self._tool_state = "up"
+
     def jog(self, dx_mm: float, dy_mm: float) -> None:
         """Move by relative offset. Always raises tool.
 
@@ -430,11 +454,7 @@ class DeviceService:
                 raise RuntimeError("Device not connected")
             new_x = min(X_JOG_MAX_MM, max(0.0, self._pos_x + dx_mm))
             new_y = self._pos_y + dy_mm
-            cmds = self._device.move_mm_cmd(new_y, new_x)   # note: (mmy, mmx) order
-            self._send(self._device, cmds)
-            self._pos_x = new_x
-            self._pos_y = new_y
-            self._tool_state = "up"
+            self._move_abs(self._device, new_x, new_y)
 
     def home(self) -> None:
         """Raise tool, run homing cycle ($H), wait for completion, reset position."""

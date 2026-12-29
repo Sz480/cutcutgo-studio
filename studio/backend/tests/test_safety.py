@@ -592,15 +592,15 @@ def _plot_clip(tool, mat_feed_mm=0.0, w=304.8, h=304.8):
     return dev.hardware["width_mm"], kw["mediawidth"], kw["mediaheight"]
 
 
-def test_pen_can_use_the_full_11_5_inch_width():
+def test_pen_can_use_the_full_12_inch_width():
     hw, mw, mh = _plot_clip("pen")
-    assert hw == mw == pytest.approx(38.0 + 292.1)   # was 206: pen stopped at 168 mm
+    assert hw == mw == pytest.approx(38.0 + 304.8)   # 342.8 mm < 343 (was 206, then 11.5 in)
     assert mh == pytest.approx(44.0 + 304.8)         # whole 12 inch mat height
 
 
 def test_blade_clip_and_mat_feed():
     hw, mw, mh = _plot_clip("blade", mat_feed_mm=10.0, h=609.6)
-    assert mw == pytest.approx(292.1)
+    assert mw == pytest.approx(304.8)
     assert mh == pytest.approx(44.0 - 10.0 + 609.6)
 
 
@@ -642,3 +642,11 @@ def test_travel_lift_is_adjustable_and_never_above_z0():
     assert _travel_z({"tool": "pen", "lift": 6}) == [2.5, 8.5]
     zs = _travel_z({"tool": "pen", "pressure": 3, "lift": 8})
     assert zs == [0.0, 3.0]                 # travel at Z0 (fully up), lowered at Z-3
+
+
+def test_the_carriage_never_goes_beyond_the_jog_limit():
+    """A wider media than the mat: each tool stops where the carriage reaches 343 mm."""
+    from studio.backend.routers.job import usable_width_mm
+    for tool, offset in (("pen", 38.0), ("blade", 0.0)):
+        assert offset + usable_width_mm(tool, 500.0) == pytest.approx(343.0)
+        assert usable_width_mm(tool, 304.8) == pytest.approx(304.8)

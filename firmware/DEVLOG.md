@@ -650,3 +650,12 @@ User: after homing, X jogged to its maximum lands at 345 mm, i.e. home -> end st
 - Consequence for the mat view: the carriage could reach the whole 12 inch mat (pen: 38 + 304.8 = 342.8 mm < 345). The hatched 0.5 inch strip on the right is Cricut's own usable-width rule (Design Space also cuts at most 11.5 in on a 12 x 12 mat), not a reach limit; whether the edge can be used is untested (the pen would come within 2 mm of the stop).
 - Built: hex sha256 `eec2691d7a83a8af977aca9577966459842fab16d51cdd01045a205931491fe2`, UF2 `releases/treecut-v1.8.1_build-id-26122907_flash-me.uf2` (603 blocks, sha256 `060fd296a709e9d9bfb4df9ef4adfae7fb1a3cca65f1303c1886715ec95494fc`). Interrupt prologues as before.
 - Test: `$$` shows `$130=345.000`; `$H` works as before; jog X to the right stops at 343 mm.
+
+## Full 12 inch width, move to position, machine buttons (app, 2026-12-29)
+
+User: use the whole 12 inch mat width; the blade at X 343 is right of the mat (inside the housing), which is why the carriage travels that far. Consistent with the offsets: blade (0) is at the mat's right edge at X 304.8, the pen (38 mm left of the blade) at X 342.8.
+- Usable width is now computed from the geometry (`usable_width_mm` in `routers/job.py`): min(media width, `X_JOG_MAX_MM` 343 - tool offset) = 304.8 mm for both tools on the 12 x 12 and 12 x 24 mats; the carriage never goes past 343 mm (test). Frontend `CUT_WIDTH_MM` = 343 - 38 = 305, so no hatched strip on these mats any more. Was Cricut's 11.5 inch (292.1 mm).
+- Service view, card "Maschine": "Position anfahren (mm)" with X/Y fields, "Anfahren" and "Hier" (take the measured position); backend `POST /api/device/move` (`move_to`): X 0..343, Y +-700 mm (typing errors), tool up, absolute G-code move.
+- Machine buttons: instead of "Taste HS" in the header, a row "Tasten an der Maschine" with Power, Matte, Logo (C) and Pause as on the panel; a held button lights up; tooltips say what each does (Logo and Pause: no function yet).
+- No firmware change needed (soft limits off; `$130` = 345 since 1.8.1).
+- Test: draw a rectangle over the full width with the pen, slowly; jog/move X to 343 and beyond (refused above 343).

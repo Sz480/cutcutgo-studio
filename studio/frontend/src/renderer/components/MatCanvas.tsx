@@ -278,7 +278,7 @@ function MatBackground({ w, h, unit }: { w: number; h: number; unit: Unit }) {
           <rect x={usableW} y={0} width={w - usableW} height={h} fill="url(#noreach)" opacity={0.9} />
           <line x1={usableW} y1={0} x2={usableW} y2={h} stroke="#f59e0b" strokeWidth={1}
             strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
-          <title>Rechts davon erreicht die Maschine nichts (nutzbar 11,5 in = 292 mm)</title>
+          <title>Rechts davon erreicht der Stift nichts mehr (Schlitten höchstens 343 mm)</title>
         </g>
       )}
       <rect x={0} y={0} width={w} height={h} fill="none" stroke="#64748b" strokeWidth={1} vectorEffect="non-scaling-stroke" />

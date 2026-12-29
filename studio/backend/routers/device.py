@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from studio.backend.models import DeviceStatus, JogRequest, ToolRequest, PositionResponse, MatRequest
+from studio.backend.models import DeviceStatus, JogRequest, MoveRequest, ToolRequest, PositionResponse, MatRequest
 from studio.backend.device_service import get_device_service, DeviceBusyError
 
 router = APIRouter()
@@ -60,6 +60,23 @@ def device_jog(req: JogRequest) -> dict:
         svc.jog(req.dx_mm, req.dy_mm)
     except DeviceBusyError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return svc.get_position()
+
+
+@router.post("/move")
+def device_move(req: MoveRequest) -> dict:
+    """Move to an absolute position (machine coordinates, mm), tool up."""
+    svc = get_device_service()
+    if not svc.is_connected():
+        raise HTTPException(status_code=409, detail="Device not connected")
+    try:
+        svc.move_to(req.x_mm, req.y_mm)
+    except DeviceBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
     return svc.get_position()

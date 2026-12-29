@@ -3,8 +3,13 @@ export type Unit = 'in' | 'cm'
 
 export const MM_PER_IN = 25.4
 
-/** Usable width on the paper (same as the backend CUT_WIDTH_MM): 11.5 inch. */
-export const CUT_WIDTH_MM = 292.1
+/** Carriage range used by the app: end stop at 345 mm (measured), jogging and jobs stop at 343 mm. */
+export const X_JOG_MAX_MM = 343
+/**
+ * Usable width on the paper: what both tools reach (backend usable_width_mm: 343 mm minus the
+ * tool's offset, pen 38 mm, blade 0), at most the mat. That covers the whole 12 inch mat.
+ */
+export const CUT_WIDTH_MM = X_JOG_MAX_MM - 38
 
 export interface UnitSpec {
   unit: Unit

@@ -108,6 +108,25 @@ def test_jog_stops_x_before_the_end_stop():
     svc._device.move_mm_cmd.assert_called_once_with(0.0, 343.0)
 
 
+def test_move_to_absolute_position():
+    svc = _make_svc(pos_x=5.0, pos_y=3.0, tool_state="pen")
+    svc.move_to(120.5, -40.0)
+    assert (svc._pos_x, svc._pos_y, svc._tool_state) == (120.5, -40.0, "up")
+    svc._device.move_mm_cmd.assert_called_once_with(-40.0, 120.5)
+
+
+def test_move_to_rejects_positions_out_of_range():
+    import pytest
+    svc = _make_svc()
+    with pytest.raises(ValueError, match="X muss"):
+        svc.move_to(344.0, 0.0)
+    with pytest.raises(ValueError, match="X muss"):
+        svc.move_to(-1.0, 0.0)
+    with pytest.raises(ValueError, match="Y muss"):
+        svc.move_to(10.0, 900.0)
+    svc._device.move_mm_cmd.assert_not_called()
+
+
 def test_jog_sets_tool_state_up():
     svc = _make_svc(tool_state="pen")
     svc.jog(1.0, 0.0)

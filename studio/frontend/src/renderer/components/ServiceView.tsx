@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import { api, errorText } from '../api/client'
 import type { DeviceStatus, SensorReading, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
+import { X_JOG_MAX_MM } from '../view/units'
 import { Segmented, btnCls, inputCls } from './ui'
 
 interface Props {
@@ -88,9 +89,56 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
 
 // ── machine control ──────────────────────────────────────────────────────────
 
+/**
+ * The four buttons of the machine as on its panel. The firmware reports the ones held down in its
+ * status ('Pn:' H pause, S logo, U mat, O power, 1.3.0+); a held button lights up here.
+ */
+const MACHINE_BUTTONS: { code: string; icon: string; name: string; does: string }[] = [
+  { code: 'O', icon: '⏻', name: 'Power', does: 'Ein/Aus (lang drücken). Beim Ausschalten wird die Matte ausgeworfen.' },
+  { code: 'U', icon: '⇕', name: 'Matte', does: 'Matte einziehen oder auswerfen.' },
+  { code: 'S', icon: 'C', name: 'Logo', does: 'Noch ohne Funktion.' },
+  { code: 'H', icon: '⏸', name: 'Pause', does: 'Noch ohne Funktion.' },
+]
+
+function MachineButtons({ pressed }: { pressed: string | null }) {
+  return (
+    <div className="mt-3 pt-2 border-t border-neutral-800 flex items-center gap-2 flex-wrap">
+      <span className="text-xs text-neutral-400 mr-1"
+        title={pressed === null ? 'Diese Firmware meldet die Tasten nicht (ab 1.3.0)' : 'Leuchtet, solange die Taste gedrückt ist'}>
+        Tasten an der Maschine
+      </span>
+      {MACHINE_BUTTONS.map(b => {
+        const on = !!pressed && pressed.includes(b.code)
+        return (
+          <span key={b.code} title={`${b.name}: ${b.does}`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
+              on ? 'border-amber-500 bg-amber-500/20 text-amber-300' : 'border-neutral-700 text-neutral-400'} ${pressed === null ? 'opacity-50' : ''}`}>
+            <span aria-hidden className="font-semibold">{b.icon}</span>{b.name}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
 function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled: boolean }) {
-  const { position, stepMm, busy, setStepMm, jog, home, setTool } = machine
+  const { position, stepMm, busy, setStepMm, jog, moveTo, home, setTool } = machine
   const off = disabled || busy
+  // "Position anfahren": absolute target in machine coordinates, prefilled from the measured position
+  const [target, setTarget] = useState<{ x: string; y: string }>({ x: '', y: '' })
+  const [moveMsg, setMoveMsg] = useState<string | null>(null)
+  const here = (): { x: string; y: string } => ({
+    x: (position.enc_x_mm ?? position.x_mm).toFixed(1),
+    y: (position.enc_y_mm ?? position.y_mm).toFixed(1),
+  })
+  const go = async () => {
+    const x = Number(target.x.replace(',', '.')), y = Number(target.y.replace(',', '.'))
+    if (!Number.isFinite(x) || !Number.isFinite(y) || target.x === '' || target.y === '') {
+      setMoveMsg('Bitte X und Y als Zahl eingeben')
+      return
+    }
+    setMoveMsg(await moveTo(x, y))
+  }
   const toolText = position.tool_state === 'up' ? 'oben' : position.tool_state === 'pen' ? 'Stift unten' : 'Messer unten'
   const pad = (label: string, dx: number, dy: number, title: string) => (
     <button className={padBtn} disabled={off} title={title} aria-label={title}
@@ -109,7 +157,6 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
           X ≈ {position.x_mm.toFixed(1)} · Y ≈ {position.y_mm.toFixed(1)} mm
         </span>
       )}
-      {position.buttons ? <span className="text-amber-500" title="Gedrückte Tasten: H Pause, S Logo, U Matte, O Power"> · Taste {position.buttons}</span> : null}
     </span>}>
       <div className="flex gap-4 items-start">
         <div className="grid grid-cols-3 gap-1">
@@ -123,6 +170,21 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
           <span className="text-xs text-neutral-400">Schrittweite</span>
           <Segmented value={String(stepMm)} options={STEP_SIZES.map(s => ({ value: String(s), label: `${s} mm` }))}
             onChange={v => setStepMm(Number(v) as typeof stepMm)} />
+          <span className="text-xs text-neutral-400 mt-1">Position anfahren (mm)</span>
+          <form className="flex gap-1 items-center" onSubmit={e => { e.preventDefault(); if (!off) go() }}>
+            <label className="text-xs text-neutral-400">X</label>
+            <input className={`${inputCls} w-16 text-xs`} inputMode="decimal" value={target.x} placeholder="0"
+              title={`Schlitten, 0 bis ${X_JOG_MAX_MM} mm ab Home`}
+              onChange={e => setTarget({ ...target, x: e.target.value })} />
+            <label className="text-xs text-neutral-400 ml-1">Y</label>
+            <input className={`${inputCls} w-16 text-xs`} inputMode="decimal" value={target.y} placeholder="0"
+              title="Matte, ab der Position bei Home (vor = positiv)"
+              onChange={e => setTarget({ ...target, y: e.target.value })} />
+            <button type="submit" className={`${smallBtn} text-xs`} disabled={off}>Anfahren</button>
+            <button type="button" className={`${smallBtn} text-xs`} disabled={off} title="Aktuelle Position übernehmen"
+              onClick={() => { setTarget(here()); setMoveMsg(null) }}>Hier</button>
+          </form>
+          {moveMsg && <span className="text-xs text-red-400">{moveMsg}</span>}
           <span className="text-xs text-neutral-400 mt-1">Werkzeug: {toolText}</span>
           <div className="flex gap-1">
             <button className={`${smallBtn} flex-1 text-xs`} disabled={off} onClick={() => setTool('up')}>Hoch</button>
@@ -131,6 +193,7 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
           </div>
         </div>
       </div>
+      <MachineButtons pressed={position.buttons ?? null} />
     </Card>
   )
 }

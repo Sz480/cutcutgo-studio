@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { api } from '../api/client'
+import { api, errorText } from '../api/client'
 import type { PositionResponse } from '../types'
 
 export const STEP_SIZES = [0.1, 1, 5, 10] as const
@@ -12,6 +12,8 @@ export interface TeachPanelState {
   cmdLog: string[]
   setStepMm: (s: StepSize) => void
   jog: (dx: number, dy: number) => void
+  /** Drive to an absolute position; resolves to an error text, or null when done. */
+  moveTo: (x: number, y: number) => Promise<string | null>
   home: () => void
   setTool: (action: 'up' | 'pen' | 'blade') => void
   resetXY: () => void
@@ -61,6 +63,21 @@ export function useTeachPanel(deviceConnected: boolean): TeachPanelState {
     withBusy(() => api.jogDevice(dx, dy))
   }, [withBusy])
 
+  const moveTo = useCallback(async (x: number, y: number): Promise<string | null> => {
+    if (busyRef.current) return 'Maschine ist beschäftigt'
+    busyRef.current = true
+    setBusy(true)
+    try {
+      setPosition(await api.moveDevice(x, y))
+      return null
+    } catch (e) {
+      return errorText(e, 'Anfahren fehlgeschlagen')
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }, [])
+
   const home = useCallback(() => {
     withBusy(() => api.homeDevice())
   }, [withBusy])
@@ -73,5 +90,5 @@ export function useTeachPanel(deviceConnected: boolean): TeachPanelState {
     withBusy(() => api.resetPosition())
   }, [withBusy])
 
-  return { position, stepMm, busy, cmdLog, setStepMm, jog, home, setTool, resetXY }
+  return { position, stepMm, busy, cmdLog, setStepMm, jog, moveTo, home, setTool, resetXY }
 }
