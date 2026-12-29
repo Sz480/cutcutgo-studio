@@ -25,11 +25,11 @@ import { ImportPanel } from './components/ImportPanel'
 import { ServiceView } from './components/ServiceView'
 import { useTeachPanel } from './hooks/useTeachPanel'
 
-// Design: what is drawn. Auftrag: everything for the job (mat, tool, material, speed, advanced).
+// Design: what is drawn. Plotter: everything for the job (mat, tool, material, speed, advanced).
 type Tab = 'design' | 'job'
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'design', label: 'Design', title: 'Objekte, Position, Größe, Text und Formen' },
-  { id: 'job', label: 'Auftrag', title: 'Matte, Werkzeug, Material und Geschwindigkeit für das Zeichnen oder Schneiden' },
+  { id: 'job', label: 'Plotter', title: 'Matte, Werkzeug, Material und Geschwindigkeit für das Zeichnen oder Schneiden' },
 ]
 const PX_PER_MM_100 = 96 / 25.4
 const SERVICE_KEY = 'treecut.serviceEnabled.v1'
