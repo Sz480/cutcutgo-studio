@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Same as circle-test.svg, but the big circle starts at 6 o'clock and runs in the same direction:
-  6, 9, 12, 3, 6 (circle-test.svg: 3, 6, 9, 12, 3). Diagnostic for the Y offset at the turning points.
+  Same as circle-in-square.svg, but the big circle starts at 6 o'clock and runs in the same direction:
+  6, 9, 12, 3, 6 (circle-in-square.svg: 3, 6, 9, 12, 3). Diagnostic for the Y offset at the turning points.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">
   <g fill="none" stroke="black" stroke-width="0.2">

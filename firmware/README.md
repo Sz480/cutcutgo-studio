@@ -53,7 +53,7 @@ python firmware/tools/uf2tool.py compare firmware/build.uf2 firmware/backup/Cutc
 ```
 
 - `IDENTICAL payload`: your toolchain reproduces the official firmware exactly.
-- `DIFFERENT`: expected with another compiler version. Then flash your build once and check that the machine behaves like the official one (it should still rattle on steep moves, see `docs/PROJECT_CONTEXT.md`). Report the numbers of differing bytes so the cause can be judged.
+- `DIFFERENT`: expected with another compiler version. Then flash your build once and check that the machine behaves like the official one (it should still rattle on steep moves, see `DESIGN.md`). Report the numbers of differing bytes so the cause can be judged.
 
 ## Flash and roll back
 

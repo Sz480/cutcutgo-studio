@@ -4,7 +4,7 @@ The firmware is called **Treecut** from v1.8.0 on; up to v1.7.0 it was CutcutGo 
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
-`releases/` keeps only the current release, its predecessor and the CutcutGo 1.0 rollback image. The UF2 files of the older entries below are in the Git history (cleanup of 2026-12-29), the source of every release is its tagged commit.
+`releases/` keeps only the current release, its predecessor and the CutcutGo 1.0 rollback image. The UF2 files of the older entries below are in the Git history (cleanup of 2026-12-29), the source of a release is the commit that added its UF2.
 
 ## v1.8.1 (build id `26122907`, 2026-12-29) - confirmed on the machine
 
@@ -69,7 +69,7 @@ File: `releases/v1.4.0_build-id-26122902_flash-me.uf2` (643 blocks, UF2 sha256 `
 
 ## v1.3.0 (build id `26122901`, 2026-12-29) - confirmed on the machine (sensor, bus, encoder position, buttons, load)
 
-File: `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, UF2 sha256 `fad98b2f8bcef1b0...`, hex sha256 `8ceb469b33c9f99d...`). First things taken over from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, Elijah Davis; comparison in `docs/VITRO_COMPARISON.md`). Report and diagnostics only: no motion code, no interrupt setting changed.
+File: `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, UF2 sha256 `fad98b2f8bcef1b0...`, hex sha256 `8ceb469b33c9f99d...`). First things taken over from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, Elijah Davis; comparison summarised in `DESIGN.md` and `../docs/ROADMAP.md`). Report and diagnostics only: no motion code, no interrupt setting changed.
 
 - **Colour sensor `$SN`:** the six data bytes (green, red, blue) are read in one I2C transaction from register 0x09, as Vitro's `core/i2c.c` `i2c_read_reg()` (1.2.0: twelve separate reads, values could come from two conversions); bus clock 50 kHz instead of about 100 kHz, as Vitro (long ribbon cable). Default range now `$SN=1` (10000 lux): with the light on the sensor reads above 20000 there, so 375 lux saturates. `$SN=0` still selects the fine range.
 - **`$I2C`** (new, read only): the bus lines at rest and every address that answers, `[I2C:SCL=1,SDA=1,found=44]` (hex). For a `[SN:ERR=nak]`: shows whether the lines are stuck low or the sensor is at another address. After Vitro's `$I2C`.

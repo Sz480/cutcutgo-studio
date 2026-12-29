@@ -1,6 +1,6 @@
-# Firmware commands (Treecut 1.8.0)
+# Firmware commands (Treecut 1.8.1)
 
-Everything the Treecut firmware understands over USB since the 1.7.0 cleanup (1.8.0 only renamed it), and what each part is for. The machine shows up on USB as "Treecut (Cricut Maker 1)" (VID 0x04D8, PID 0x000A, as CutcutGo). Details and history: `RELEASE_NOTES.md`, `DEVLOG.md`.
+Everything the Treecut firmware understands over USB since the 1.7.0 cleanup (1.8.0 only renamed it), and what each part is for. The machine shows up on USB as "Treecut (Cricut Maker 1)" (VID 0x04D8, PID 0x000A, as CutcutGo). How it works: `DESIGN.md`; history: `RELEASE_NOTES.md`.
 
 **Never send** Ctrl-X (0x18), `!` or `$X` to this firmware: Ctrl-X and `!` leave GRBL in a state only a power cycle clears (red LED). The app's terminal blocks them.
 

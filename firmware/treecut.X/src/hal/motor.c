@@ -883,7 +883,7 @@ typedef struct {
 
 /* Speed and acceleration limits ($VA). 1.7.0 defaults: 50 mm/s, 300 mm/s^2, 45 % drive for both axes.
  * Faster was tested (1.5.0/1.6.0, up to 150 mm/s): the controller copes, but curves show steps and
- * the quality drops, so the defaults are set for quality (firmware/DEVLOG.md). */
+ * the quality drops, so the defaults are set for quality (firmware/DESIGN.md, Speeds). */
 hal_servo_limits_t hal_servo_lim = { 50.0f, 50.0f, 300.0f, 300.0f, 45.0f };
 
 typedef struct {

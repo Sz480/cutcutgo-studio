@@ -15,7 +15,7 @@ MIN_SERVO_BUILD = 26122724
 # Job speed choice -> $VF factor on the programmed feed. The app sends F10, which the firmware
 # clamps to F1500 = 25 mm/s: path speed = 25 mm/s x factor.
 # 1.6.0+ (encoders above the servo tick): 25 / 35 / 40 mm/s (fast was 50 in 1.7.0, quality dropped). Faster was tested (up to 150 mm/s)
-# and loses quality (steps in curves), see firmware/DEVLOG.md.
+# and loses quality (steps in curves), see firmware/DESIGN.md (Speeds).
 QUALITY_SPEED_FIRMWARE = (1, 6, 0)
 SPEED_FACTORS_QUALITY: dict[str, float] = {"slow": 1.0, "normal": 1.4, "fast": 1.6}
 

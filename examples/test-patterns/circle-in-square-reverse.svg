@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Same as circle-test.svg, but the big circle runs the other way round: start 3 o'clock, then
-  12, 9, 6, back to 3 (circle-test.svg: 3, 6, 9, 12, 3). Diagnostic for the Y offset at the
+  Same as circle-in-square.svg, but the big circle runs the other way round: start 3 o'clock, then
+  12, 9, 6, back to 3 (circle-in-square.svg: 3, 6, 9, 12, 3). Diagnostic for the Y offset at the
   turning points: if the bad spot moves from 6 to 12 o'clock it belongs to the first Y
   turning point after the start (direction/start effect); if it stays at 6 it belongs to the position.
 -->

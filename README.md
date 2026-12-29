@@ -13,7 +13,18 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 - `treecut/` — Python device driver and path strategies used by the backend (from inkscape-cutcutgo, GPLv2).
 - `firmware/` — Treecut firmware for the Cricut Maker 1 (based on CutcutGo, MIT), MPLAB X project `firmware/treecut.X`; build and flashing: [`firmware/README.md`](firmware/README.md), commands: [`firmware/COMMANDS.md`](firmware/COMMANDS.md).
 - [`docs/handbuch/`](docs/handbuch/index.html) — the user handbook in German (installation of bootloader and firmware, the app, first drawing, problems); in the app under Hilfe › Handbuch (F1). Built from `docs/handbuch/_quelle/`.
-- [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) — architecture notes, known integration risks and handover context.
+- `examples/` — test patterns for the machine and legacy sample artwork ([`examples/README.md`](examples/README.md)).
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how app, backend, driver and firmware fit together; device protocol facts |
+| [`docs/MACHINE.md`](docs/MACHINE.md) | the Cricut Maker 1: board, motors and encoders, geometry and offsets, buttons, colour sensor |
+| [`firmware/DESIGN.md`](firmware/DESIGN.md) | servo and burst drive, controller, interrupts and their rules, mat, versions and releases |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | rules, setup, checks, firmware build, handbook and logo |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | open work |
+| [`firmware/COMMANDS.md`](firmware/COMMANDS.md), [`firmware/RELEASE_NOTES.md`](firmware/RELEASE_NOTES.md) | firmware commands; what changed in which release |
 
 ## Development setup
 
@@ -31,11 +42,11 @@ cd studio/frontend
 npm ci
 ```
 
-After the one-time setup, start the desktop app with `npm run dev` from `studio/frontend`, or use `.\run.ps1` from the project root. Electron starts the backend using `.venv` automatically.
+After the one-time setup, start the desktop app with `npm run dev` from `studio/frontend`, or use `.\run.ps1` from the project root. Electron starts the backend using `.venv` automatically. Tests, firmware build and the project rules: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ## Device
 
-The target is the first-generation Cricut Maker (model CXPL301) with the main board **ATH-84-112-X3** (PIC32MX470F512L); other boards and models are not supported. The machine needs CutcutGo's UF2 bootloader (cutcutgo-bl v2.0), installed once through the 6-pin debug header on the underside of the main board with a Microchip SNAP or PICkit 3 ([CutcutGo setup guide](https://virtualabs.github.io/cutcutgo/setup.html); this erases Cricut's firmware for good). After that, the Treecut firmware from `firmware/releases/` is copied over USB. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
+The target is the first-generation Cricut Maker (model CXPL301) with the main board **ATH-84-112-X3** (PIC32MX470F512L); other boards and models are not supported. The machine needs CutcutGo's UF2 bootloader (cutcutgo-bl v2.0), installed once through the 6-pin debug header on the underside of the main board with a Microchip SNAP or PICkit 3 ([CutcutGo setup guide](https://virtualabs.github.io/cutcutgo/setup.html); this erases Cricut's firmware for good). After that, the Treecut firmware from `firmware/releases/` is copied over USB. Read [`docs/MACHINE.md`](docs/MACHINE.md) before changing device commands; never send Ctrl-X, `!` or `$X` to the machine.
 
 ## Credits and upstream projects
 
