@@ -36,7 +36,7 @@ After the one-time setup, start the desktop app with `npm run dev` from `studio/
 
 ## Device
 
-The target is the first-generation Cricut Maker (model CXPL301) with CutcutGo's UF2 bootloader and the Treecut firmware from `firmware/releases/`. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
+The target is the first-generation Cricut Maker (model CXPL301) with the main board **ATH-84-112-X3** (PIC32MX470F512L); other boards and models are not supported. The machine needs CutcutGo's UF2 bootloader (cutcutgo-bl v2.0), installed once through the 6-pin debug header on the underside of the main board with a Microchip SNAP or PICkit 3 ([CutcutGo setup guide](https://virtualabs.github.io/cutcutgo/setup.html); this erases Cricut's firmware for good). After that, the Treecut firmware from `firmware/releases/` is copied over USB. Check [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before changing device commands.
 
 ## Credits and upstream projects
 

@@ -18,7 +18,7 @@ export function AboutDialog({ appVersion, firmwareVersion, onClose }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={`Über ${APP_NAME}`}
-        className="w-[30rem] max-w-[92vw] rounded-lg border border-neutral-700 bg-neutral-900 p-6 text-sm text-neutral-200 shadow-2xl"
+        className="w-[34rem] max-w-[92vw] max-h-[90vh] overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 p-6 text-sm text-neutral-200 shadow-2xl"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-4">
           <IconMark className="h-16 w-16 flex-shrink-0" />
@@ -31,6 +31,28 @@ export function AboutDialog({ appVersion, firmwareVersion, onClose }: {
           <dt className="text-neutral-400">App</dt><dd>{appVersion ?? '–'}</dd>
           <dt className="text-neutral-400">Firmware</dt><dd>{firmwareVersion ?? 'nicht verbunden'}</dd>
         </dl>
+        <section className="mt-5 rounded border border-amber-600/50 bg-neutral-800/60 p-3 text-xs text-neutral-300">
+          <h3 className="mb-1.5 text-sm font-semibold text-neutral-100">Voraussetzung: die richtige Hauptplatine</h3>
+          <p>
+            Treecut läuft nur auf dem <span className="text-neutral-100">Cricut Maker 1</span> (Modell CXPL301) mit der
+            Hauptplatine <span className="font-mono text-neutral-100">ATH-84-112-X3</span> und dem Mikrocontroller
+            <span className="font-mono text-neutral-100"> PIC32MX470F512L</span>. Andere Platinen, Maker 3, Explore, Joy
+            und Venture werden nicht unterstützt.
+          </p>
+          <p className="mt-1.5">
+            Einmalig muss der CutcutGo-Bootloader (cutcutgo-bl v2.0) aufgespielt werden: Loch in den Gehäuseboden,
+            6-polige Stiftleiste an den Debug-Anschluss auf der Unterseite der Hauptplatine löten, Programmer
+            Microchip SNAP oder PICkit 3 mit MPLAB IPE. Das löscht die Cricut-Firmware dauerhaft (kein Design Space mehr).
+            Danach geht jedes Update per USB: Pause gedrückt halten und einschalten, die UF2-Datei auf das Laufwerk
+            „CutcutGo“ kopieren.
+          </p>
+          <p className="mt-1.5">
+            Anleitung:{' '}
+            <a className="text-blue-400 underline" href="https://virtualabs.github.io/cutcutgo/setup.html" target="_blank" rel="noreferrer">
+              virtualabs.github.io/cutcutgo/setup.html
+            </a>
+          </p>
+        </section>
         <div className="mt-5 space-y-2 text-xs text-neutral-400">
           <p>
             Treecut baut auf <span className="text-neutral-200">CutcutGo</span> von Damien Cauquil (virtualabs) auf:
