@@ -45,6 +45,28 @@ def health() -> dict:
     return {"status": "ok", "version": APP_VERSION}
 
 
+@app.post("/api/shutdown")
+def shutdown() -> dict:
+    """End this backend (called by the app on close and before it starts a new backend).
+
+    The server listens on 127.0.0.1 only. The serial port is closed first, then the process
+    exits shortly after this reply is sent.
+    """
+    import os
+    import threading
+
+    from studio.backend.device_service import get_device_service
+
+    def _exit() -> None:
+        try:
+            get_device_service().disconnect()
+        finally:
+            os._exit(0)
+
+    threading.Timer(0.3, _exit).start()
+    return {"status": "shutting down"}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("studio.backend.main:app", host="127.0.0.1", port=8765, reload=False)

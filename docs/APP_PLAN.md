@@ -62,6 +62,8 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 
 **Update (2026-12-28, user wish):** test move, job analysis and encoder counters removed from the service view (the backend endpoints stay); the terminal sits under the servo settings instead. Y direction on the jog pad swapped (▲ = +Y).
 
+**Status 2b (2026-12-29, firmware 1.7.0 cleanup):** the service view has the machine card (with live encoder position and pressed buttons), the colour sensor card (not polled while moving), the terminal and the servo table. Removed with their backend endpoints: test move, job analysis, encoder counters, speed test card, drive switch, pin diagnostics. Open: log viewer filter.
+
 ## Phase 3: design features
 
 - Text for pens with single-line fonts (Hershey); outline fonts for cutting.

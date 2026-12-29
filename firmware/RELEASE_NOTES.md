@@ -2,6 +2,18 @@
 
 Versioning from 1.1.0 on: the release is a semantic version **X.Y.Z**, the build id (yymmddNN) names one build. `$I` reports both as `[FW:X.Y.Z:<build>]`; the GRBL line `[VER:1.1h.<build>:]` stays for compatibility. The app shows only X.Y.Z (v1.0 = build 26122724 is shown as 1.0.0).
 
+## v1.7.0 (build id `26122905`, 2026-12-29) - cleanup release, to be tested on the machine
+
+File: `releases/v1.7.0_build-id-26122905_flash-me.uf2` (603 blocks, UF2 sha256 `7fa0a65023756c79...`, hex sha256 `2bd0f75dbaf56f2f...`). Fallback: `v1.6.0_build-id-26122904_flash-me.uf2`. All commands: `COMMANDS.md`.
+
+A clean state after two days of experiments: only what is used, nothing open in the firmware itself.
+
+- **Speed back to quality:** default limits 50 mm/s, 300 mm/s^2, 45 % drive on both axes (1.6.0: 100/75, 500/400, 55 %). The app's Langsam / Normal / Schnell = 25 / 35 / 50 mm/s (`$VF` 1.0 / 1.4 / 2.0). At 50 and 75 mm/s the user saw clear steps in the curves of a heart; 50 mm/s with 300 mm/s^2 was rated 1-2 in the 1.5.0 test.
+- **Kept from the last days:** encoder interrupt priority 2 above the servo tick (1.6.0, encoder losses fixed), `$VA` for the terminal, `$SN`/`$LIGHT` (50 kHz burst read), `Enc:` and `Pn:` in the status report, our servo controller.
+- **Removed:** `$VM` (job drive switch; burst stays for Z, homing and the mat), the Vitro PID and `$VK`, the test move `$VS`, the job log `$VT`, `$IO`, `$I2C`, `$LOAD`, the PORTG debug number after the state name, GRBL's own `Pn:` field (only ever `P`, a probe pin that does not exist here).
+- Interrupts as in 1.6.0, checked in the disassembly: Timer1 IPL 1, change notification IPL 2, USB IPL 4, software context save; `EVIC_Initialize` and `button_init` both set CN priority 2.
+- **App:** service view without the speed test card, the drive switch and the pin diagnostics; the colour sensor is no longer polled while the machine moves (the firmware answered `error:8`); the app ends its backend properly on close and an older backend before start (on Windows the venv's `python.exe` is a launcher, killing it left the real backend running with old code).
+
 ## v1.6.0 (build id `26122904`, 2026-12-29) - to be tested on the machine
 
 File: `releases/v1.6.0_build-id-26122904_flash-me.uf2` (649 blocks, UF2 sha256 `d98688d66ef64068...`, hex sha256 `c29bf266e5000...`). Fallback: `v1.5.0_build-id-26122903_flash-me.uf2`.

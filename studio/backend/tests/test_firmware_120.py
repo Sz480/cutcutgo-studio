@@ -12,6 +12,7 @@ def _svc(release="1.2.0") -> DeviceService:
     dev = MagicMock()
     svc._device = dev
     svc.firmware = {"version": "1.1h.26122804", "grbl": "1.1h", "build": 26122804, "release": release}
+    svc._query_state = lambda d, trace=False: "ready"     # machine at rest
     return svc
 
 
@@ -52,3 +53,13 @@ def test_set_light():
     svc._device.dev.readline.side_effect = [b"[LIGHT:1]\r\n", b"ok\r\n"]
     assert svc.set_light(True) is True
     assert b"$LIGHT=1\n" in [c.args[0] for c in svc._device.dev.write.call_args_list]
+
+
+def test_sensor_poll_skipped_while_moving():
+    """The firmware answers $SN with error:8 while moving: the poll is skipped instead (1.7.0)."""
+    from studio.backend.device_service import DeviceBusyError
+    svc = _svc()
+    svc._query_state = lambda d, trace=False: "moving"
+    with pytest.raises(DeviceBusyError):
+        svc.read_sensor()
+    assert not svc._device.dev.write.called

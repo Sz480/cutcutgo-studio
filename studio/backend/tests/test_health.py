@@ -17,3 +17,27 @@ def test_cors_header_present():
     )
     assert response.status_code in (200, 204)
     assert "access-control-allow-origin" in response.headers
+
+
+def test_shutdown_disconnects_then_exits(monkeypatch):
+    """POST /api/shutdown answers, then (after a short timer) closes the port and exits."""
+    import os
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from studio.backend import main
+    from studio.backend import device_service
+
+    timers = []
+    monkeypatch.setattr(threading, "Timer", lambda delay, fn: timers.append(fn) or type("T", (), {"start": lambda self: None})())
+    exits = []
+    monkeypatch.setattr(os, "_exit", lambda code: exits.append(code))
+    calls = []
+    monkeypatch.setattr(device_service.get_device_service(), "disconnect", lambda: calls.append("disconnect"))
+
+    r = TestClient(main.app).post("/api/shutdown")
+    assert r.status_code == 200 and r.json()["status"] == "shutting down"
+    assert len(timers) == 1 and not exits
+    timers[0]()
+    assert calls == ["disconnect"] and exits == [0]

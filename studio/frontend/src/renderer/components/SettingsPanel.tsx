@@ -4,9 +4,9 @@ import { DEFAULT_SETTINGS, MAT_SIZES, SPEED_MODES } from '../types'
 
 // Path speed per choice: firmware 1.6.0+ / older firmware (factor x 25 mm/s).
 const SPEED_HINT: Record<string, string> = {
-  slow: '50 mm/s (ältere Firmware: 20 mm/s)',
-  normal: '75 mm/s (ältere Firmware: 25 mm/s)',
-  fast: '100 mm/s (ältere Firmware: 30 mm/s)',
+  slow: '25 mm/s (ältere Firmware: 20 mm/s)',
+  normal: '35 mm/s (ältere Firmware: 25 mm/s)',
+  fast: '50 mm/s (ältere Firmware: 30 mm/s)',
 }
 import { Field, Section, Segmented, inputCls } from './ui'
 

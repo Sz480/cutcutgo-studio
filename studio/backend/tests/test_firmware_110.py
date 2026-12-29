@@ -1,5 +1,4 @@
 """Firmware 1.1.0: release name, one mat state ($MAT, Mat field), $IO."""
-import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -49,20 +48,6 @@ def test_mat_field_and_mat_reply():
         "loaded": True, "feed_mm": 10.0}
     assert gp.parse_mat_field("<Idle|MPos:0,0,0>") is None
     assert gp.parse_mat("[MAT:0,0.0,25.0]") == {"loaded": False, "feed_mm": 0.0, "load_mm": 25.0}
-
-
-def test_parse_io():
-    replies = [
-        "[IO:A,ANSEL=0000FFFF,TRIS=0000C6FF,PORT=00000010]",
-        "[IO:B,ANSEL=0000CFFF,TRIS=0000FFFF,PORT=00003000]",
-        "[AD:512,-1,1023," + ",".join(["0"] * 25) + "]",
-        "ok",
-    ]
-    io = gp.parse_io(replies)
-    assert io["ports"]["A"] == {"ansel": 0xFFFF, "tris": 0xC6FF, "port": 0x10}
-    assert io["ports"]["B"]["port"] == 0x3000
-    assert io["adc"][:3] == [512, -1, 1023] and len(io["adc"]) == 28
-    assert gp.parse_io(["error:9"]) is None
 
 
 # ── device service ────────────────────────────────────────────────────────────
@@ -121,13 +106,3 @@ def test_old_firmware_keeps_gcode_mat_moves():
     assert not any(w.startswith(b"$MAT") for w in written)
 
 
-def test_read_io_needs_new_firmware_and_is_not_logged():
-    old = _svc(release="1.0.0")
-    with pytest.raises(RuntimeError, match="1.1.0"):
-        old.read_io()
-    svc = _svc()
-    svc._device.dev.readline.side_effect = [
-        b"[IO:A,ANSEL=0000FFFF,TRIS=0000FFFF,PORT=00000000]\r\n", b"[AD:1,2,3]\r\n", b"ok\r\n"]
-    io = svc.read_io()
-    assert io["adc"] == [1, 2, 3]
-    assert not any("$IO" in line for line in svc.get_log())

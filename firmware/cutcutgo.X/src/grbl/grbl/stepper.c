@@ -751,7 +751,7 @@ void st_prep_buffer()
         n = hal_servo_take_done();
         while (n > 0 && servo_fed > 0) { n--; servo_fed--; st_plan_next_move(); }
 
-        if (hal_servo_job_enabled && (sys.state == STATE_CYCLE) && !(sys.step_control & STEP_CONTROL_EXECUTE_SYS_MOTION))
+        if ((sys.state == STATE_CYCLE) && !(sys.step_control & STEP_CONTROL_EXECUTE_SYS_MOTION))
         {
             plan_block_t *b;
             while ((b = plan_peek_block((uint8_t)servo_fed)) != NULL)

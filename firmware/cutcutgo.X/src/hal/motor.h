@@ -113,13 +113,12 @@ int hal_motor_set_mode(hal_motor_driver_t *motor, hal_motor_mode_t mode);
 int hal_motor_set_speed(hal_motor_driver_t *motor, uint32_t speed);
 int hal_motor_step(hal_motor_driver_t *motor, int steps, hal_motor_direction_t direction);
 
-/* ---- Servo drive (experimental, $VS / $VP commands) ----
+/* ---- Servo drive (X and Y of normal jobs; $VG, $VP, $VF, $VA) ----
  * Continuous drive of X and Y with a 1 kHz position loop per axis: synchronised reference from a
  * trapezoidal profile along the path, velocity feed-forward, friction (dead band) compensation,
  * PI correction. Positions are encoder counts, positive = CCW command direction. */
 #define HAL_X_COUNTS_PER_MM   94.08f
 #define HAL_Y_COUNTS_PER_MM   233.12f
-#define HAL_SERVO_LOG_MAX     300
 
 typedef struct {
     float d0;    /* dead band / friction compensation, % drive */
@@ -132,21 +131,7 @@ typedef struct {
 extern hal_servo_params_t HAL_SERVO_X;
 extern hal_servo_params_t HAL_SERVO_Y;
 
-/* Second controller for A/B tests (1.4.0, $VM=2): the PID of Vitro-Media-Lab/Cricut-Maker-Servo
- * core/servo.c (MIT, Elijah Davis), in float, same units as there ($150-$233 of vitro-servo).
- * Defaults = the settings of the author's Maker 1 (settings/author-maker1.txt). */
-typedef struct {
-    float kp;    /* % per count of error                                  ($150) */
-    float ki;    /* % per count per second                                ($160) */
-    float kd;    /* % per count/ms of error rate, filtered (alpha 1/4)    ($170) */
-    float kff;   /* % per count/ms of reference speed                     ($180) */
-    float kaff;  /* % per count/ms^2 of reference acceleration            ($190) */
-    float kfc;   /* % friction feed-forward in the direction of motion    ($200) */
-    float imax;  /* % integrator limit                                    ($210) */
-    float db;    /* counts: deadband at rest, leaves it at 2 x db         ($230) */
-} hal_servo_pid_t;
-
-/* Servo speed and acceleration limits ($VA, 1.5.0). */
+/* Servo speed and acceleration limits ($VA). */
 typedef struct {
     float vx, vy;    /* mm/s, per axis */
     float ax, ay;    /* mm/s^2, per axis */
@@ -154,26 +139,15 @@ typedef struct {
 } hal_servo_limits_t;
 extern hal_servo_limits_t hal_servo_lim;
 
-extern hal_servo_pid_t HAL_PID_X;
-extern hal_servo_pid_t HAL_PID_Y;
-
-/* Run a move of dx, dy counts at v mm/s path speed with acc mm/s^2. Blocks until done.
- * Returns the result code (1 done, 2 following error, 3 stuck, 4 timeout) or -1 (not started). */
-int hal_servo_run(float dx, float dy, float v_mm_s, float a_mm_s2, int *n_out, int *dec_out, int *time_ms);
-/* Log: 0 = X position, 1 = Y position (counts), 2 = X drive, 3 = Y drive (0.1 %). */
-const int16_t *hal_servo_log(int which);
 void hal_servo_tick(void);          /* call every 1 ms (timer interrupt) */
 /* Streaming use by the stepper (X/Y blocks of a job): queue segments, the reference runs on
  * continuously across them. */
-extern volatile int hal_servo_job_enabled;   /* $VM: 0 = old burst drive, 1 = servo with our controller, 2 = servo with the Vitro PID (1.4.0) */
 bool hal_servo_can_push(void);
 void hal_servo_push(float dx_counts, float dy_counts, float v_mm_s);
 int hal_servo_take_done(void);      /* segments finished since the last call */
 int hal_servo_take_fault(void);     /* fault code since the last call, 0 = none */
 bool hal_servo_active(void);
 extern volatile float hal_servo_vscale;   /* job speed factor ($VF), 1.0 = programmed feed rate */
-void hal_servo_joblog(int on);
-int hal_servo_log_count(void);
 void hal_servo_abort(void);
 void hal_motor_wait(hal_motor_driver_t *motor);
 hal_motor_state_t hal_motor_get_state(hal_motor_driver_t *motor);

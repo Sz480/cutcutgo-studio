@@ -32,13 +32,6 @@ def test_parse_vg():
     assert gp.parse_vg("ok") is None
 
 
-def test_parse_pos():
-    r = gp.parse_pos("[POS:X rel=-9349 th=-9349 Y rel=-10 th=-10 Xerr=1 Yerr=5]")
-    assert r == {"x_encoder": -9349, "x_target": -9349, "y_encoder": -10,
-                 "y_target": -10, "x_errors": 1, "y_errors": 5}
-    assert gp.parse_pos("[POS:garbage]") is None
-
-
 def _svc_with_replies(lines):
     svc = DeviceService()
     dev = MagicMock()

@@ -2,7 +2,9 @@
 
 Details of the comparison: `firmware/DEVLOG.md`, section "Vitro-Media-Lab/Cricut-Maker-Servo compared with our firmware". Upstream is at `6104ab9` (0.1.7), unchanged since the first review. Code taken from there is MIT: keep the origin in the source comment and in the release notes.
 
-Status: user decision 2026-12-29 "take over what makes sense": **items 1, 2, 12 and the `Pn:` part of 10 are in firmware 1.3.0** (to be tested). Next candidates: 3 (`$SR`), 6, 5. Effort = firmware work plus machine tests.
+Result (2026-12-29, firmware 1.7.0): taken over and kept: sensor burst read at 50 kHz, live encoder position, buttons in the status, encoder interrupt above the control tick. Tried and removed again: the Vitro PID (lost the A/B test), `$I2C`, `$LOAD` (served their purpose). Higher speeds were tested and dropped for quality. Still open from this list: real abort (5), backlash (8), settings in flash (9), logo button (10), pen depth test page (11); print-then-cut (3, 4) parked.
+
+Earlier status: user decision 2026-12-29 "take over what makes sense": **items 1, 2, 12 and the `Pn:` part of 10 are in firmware 1.3.0** (to be tested). Next candidates: 3 (`$SR`), 6, 5. Effort = firmware work plus machine tests.
 
 | # | Item | Gain | Effort | Risk | Verdict |
 |---|---|---|---|---|---|

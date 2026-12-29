@@ -2,7 +2,7 @@ import axios from 'axios'
 import type {
   CutJob, DeviceStatus, JobResponse, MediaPreset, TraceParams, TraceResult, PositionResponse
 } from '../types'
-import type { IoReading, LimitsInfo, SensorReading, ServoAxisParams, ServoInfo, ServoLimits } from '../types'
+import type { SensorReading, ServoAxisParams, ServoInfo } from '../types'
 
 const BASE = 'http://127.0.0.1:8765'
 
@@ -105,9 +105,6 @@ export const api = {
   async setLight(on: boolean): Promise<{ on: boolean }> {
     return (await axios.post(`${BASE}/api/device/light`, { on })).data
   },
-  async getIo(): Promise<IoReading> {
-    return (await axios.get(`${BASE}/api/device/io`)).data
-  },
   async getServo(): Promise<ServoInfo> {
     return (await axios.get(`${BASE}/api/service/servo`)).data
   },
@@ -116,25 +113,6 @@ export const api = {
   },
   async servoDefaults(): Promise<ServoInfo> {
     return (await axios.post(`${BASE}/api/service/servo/defaults`)).data
-  },
-  async setServoMode(servo: boolean): Promise<ServoInfo> {
-    return (await axios.post(`${BASE}/api/service/servo/mode`, { servo })).data
-  },
-  async getLimits(): Promise<LimitsInfo> {
-    return (await axios.get(`${BASE}/api/service/limits`)).data
-  },
-  async setLimits(l: ServoLimits): Promise<LimitsInfo> {
-    return (await axios.post(`${BASE}/api/service/limits`, l)).data
-  },
-  async limitsDefaults(): Promise<LimitsInfo> {
-    return (await axios.post(`${BASE}/api/service/limits/defaults`)).data
-  },
-  async setSpeedOverride(factor: number | null): Promise<{ speed_override: number | null }> {
-    return (await axios.post(`${BASE}/api/service/speed-override`, { factor })).data
-  },
-  /** Job drive: burst, servo with our controller, or servo with the Vitro PID (firmware 1.4.0+). */
-  async setDrive(drive: 'burst' | 'servo' | 'vitro'): Promise<ServoInfo> {
-    return (await axios.post(`${BASE}/api/service/servo/mode`, { drive })).data
   },
 }
 

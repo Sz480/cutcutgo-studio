@@ -80,15 +80,9 @@ export interface DeviceStatus {
   firmware_build?: number | null
   firmware_version?: string | null      // CutcutGo release X.Y.Z, the only version shown in the app
   sensor_firmware?: boolean             // carriage light and colour sensor ($LIGHT, $SN, 1.2.0+)
-  mat_firmware?: boolean                // firmware keeps the mat state, has $MAT and $IO (1.1.0+)
+  mat_firmware?: boolean                // firmware keeps the mat state, has $MAT (1.1.0+)
   servo?: boolean                       // firmware with servo drive (build >= 26122724)
   servo_settings?: ServoSettings | null
-}
-
-/** '$IO' reading (firmware 1.1.0+): port registers and analog inputs AN0..AN27 (-1 = not sampled). */
-export interface IoReading {
-  ports: Record<string, { ansel: number; tris: number; port: number }>
-  adc: number[]
 }
 
 /** Carriage colour sensor ('$SN', firmware 1.2.0+): 16-bit counts per channel. */
@@ -118,7 +112,6 @@ export interface ServoSettings {
   y: ServoAxisParams
   speed_factor: number
   servo_enabled: boolean
-  drive?: 'burst' | 'servo' | 'vitro'   // $VM 0/1/2 (vitro = Vitro PID, firmware 1.4.0+)
 }
 
 export interface MediaPreset {
@@ -180,18 +173,3 @@ export const MAT_SIZES = [
   { label: '12" × 24" (304.8 × 609.6 mm)', widthMm: 304.8, heightMm: 609.6 },
 ] as const satisfies readonly MatSize[]
 
-/** Servo speed/acceleration limits ($VA, firmware 1.5.0+). */
-export interface ServoLimits {
-  vx: number    // mm/s
-  vy: number
-  ax: number    // mm/s^2
-  ay: number
-  umax: number  // % drive
-}
-
-export interface LimitsInfo {
-  limits: ServoLimits | null
-  speed_override: number | null   // $VF test factor for jobs, null = material setting
-  defaults?: ServoLimits
-  base_speed?: number             // mm/s at factor 1
-}

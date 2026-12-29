@@ -128,118 +128,6 @@ void system_execute_startup(char *line)
 // since there are motions already stored in the buffer. However, this 'lag' should not
 // be an issue, since these commands are not typically used during a cycle.
 /* ---------------------------------------------------------------------------
- * $IO (1.1.0): read-only diagnostics to find the carriage sensor.
- * Prints ANSEL/TRIS/PORT of ports A..G and one raw reading (0..1023) of each
- * analog input AN0..AN27. Nothing is reconfigured: pins, ANSEL and TRIS stay
- * as they are. The ADC (not used anywhere else in this firmware) is switched
- * on for the readings and off again; polled, no interrupts. Inputs whose pin
- * the firmware uses as digital (ANSEL cleared: buttons, motor pins) are not
- * sampled and print -1 (1.1.2: also pins used as outputs).
- * ------------------------------------------------------------------------- */
-#define SYSTEM_IO_ADC_CHANNELS 28
-
-static void system_print_hex32(uint32_t v)
-{
-  int8_t i;
-  for (i = 28; i >= 0; i -= 4) {
-    uint8_t d = (uint8_t)((v >> i) & 0x0Fu);
-    serial_write((uint8_t)((d < 10u) ? ('0' + d) : ('A' + d - 10u)));
-  }
-}
-
-static void system_print_port(char name, uint32_t ansel, uint32_t tris, uint32_t port)
-{
-  printPgmString("[IO:"); serial_write((uint8_t)name);
-  printPgmString(",ANSEL="); system_print_hex32(ansel);
-  printPgmString(",TRIS="); system_print_hex32(tris);
-  printPgmString(",PORT="); system_print_hex32(port);
-  printPgmString("]\r\n");
-}
-
-/* Pin of each analog input ANx on the PIC32MX470F512L (from the device pack,
- * edc/PIC32MX470F512L.PIC): AN0..15 = RB0..15, AN16..19 = RG6..9, AN20 = RE2,
- * AN21 = RE4, AN22..23 = RE5..6, AN24..26 = RD1..3, AN27 = RE7. */
-static volatile uint32_t * const system_adc_ansel[SYSTEM_IO_ADC_CHANNELS] = {
-  &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB,
-  &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB, &ANSELB,
-  &ANSELG, &ANSELG, &ANSELG, &ANSELG,
-  &ANSELE, &ANSELE, &ANSELE, &ANSELE, &ANSELD, &ANSELD, &ANSELD, &ANSELE };
-static volatile uint32_t * const system_adc_tris[SYSTEM_IO_ADC_CHANNELS] = {
-  &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB,
-  &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB, &TRISB,
-  &TRISG, &TRISG, &TRISG, &TRISG,
-  &TRISE, &TRISE, &TRISE, &TRISE, &TRISD, &TRISD, &TRISD, &TRISE };
-static const uint8_t system_adc_bit[SYSTEM_IO_ADC_CHANNELS] = {
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-  6, 7, 8, 9,
-  2, 4, 5, 6, 1, 2, 3, 7 };
-
-/* Not sampled (1.1.2): pins the firmware uses as digital (ANSEL cleared:
- * buttons, encoders, LED) or as output (motor drivers, LEDs). */
-static bool system_adc_channel_digital(uint8_t ch)
-{
-  uint32_t m = 1u << system_adc_bit[ch];
-  return ((*system_adc_ansel[ch] & m) == 0u) || ((*system_adc_tris[ch] & m) == 0u);
-}
-
-static int32_t system_adc_read(uint8_t ch)
-{
-  uint32_t guard = 0;
-  AD1CHS = ((uint32_t)ch << 16);      /* CH0SA = ch, negative input VREFL */
-  AD1CON1CLR = _AD1CON1_DONE_MASK;
-  AD1CON1SET = _AD1CON1_SAMP_MASK;    /* sample; auto-convert after SAMC */
-  while ((AD1CON1 & _AD1CON1_DONE_MASK) == 0u) {
-    if (++guard > 200000u) { return -2; }  /* never hang the main loop */
-  }
-  return (int32_t)(ADC1BUF0 & 0x3FFu);
-}
-
-/* Two conversions, the second one counts (1.1.2): the first charges the
- * sample capacitor away from the previous channel, so a high-impedance
- * source does not show the value of its neighbour. */
-static int32_t system_adc_read2(uint8_t ch)
-{
-  int32_t v = system_adc_read(ch);
-  return (v < 0) ? v : system_adc_read(ch);
-}
-
-static void system_report_io(void)
-{
-  uint8_t ch;
-  volatile uint32_t settle;
-
-  system_print_port('A', ANSELA, TRISA, PORTA);
-  system_print_port('B', ANSELB, TRISB, PORTB);
-  system_print_port('C', ANSELC, TRISC, PORTC);
-  system_print_port('D', ANSELD, TRISD, PORTD);
-  system_print_port('E', ANSELE, TRISE, PORTE);
-  system_print_port('F', ANSELF, TRISF, PORTF);
-  system_print_port('G', ANSELG, TRISG, PORTG);
-
-  /* The ADC module is disabled at start-up (CLK_Initialize: PMD1 = 0x1101,
-   * bit 0 = AD1MD); its registers ignore writes until it is enabled. Enable
-   * it for this reading only (PMD is not locked: PMDLOCK is never set). */
-  PMD1CLR = _PMD1_AD1MD_MASK;
-  for (settle = 0; settle < 200u; settle++) { }
-  AD1CON1 = 0;                                     /* off while configuring */
-  AD1CON2 = 0;                                     /* AVDD/AVSS, no scan, 1 result */
-  AD1CON3 = _AD1CON3_ADRC_MASK | (31u << _AD1CON3_SAMC_POSITION); /* internal RC clock, 31 TAD sampling (max) */
-  AD1CON1 = (7u << _AD1CON1_SSRC_POSITION);        /* auto-convert, integer result */
-  AD1CON1SET = _AD1CON1_ON_MASK;
-  for (settle = 0; settle < 2000u; settle++) { }   /* ADC warm-up */
-
-  printPgmString("[AD:");
-  for (ch = 0; ch < SYSTEM_IO_ADC_CHANNELS; ch++) {
-    if (ch) { serial_write(','); }
-    printInteger(system_adc_channel_digital(ch) ? -1L : (long)system_adc_read2(ch));
-  }
-  printPgmString("]\r\n");
-
-  AD1CON1 = 0;                                     /* ADC off again (reset state) */
-  PMD1SET = _PMD1_AD1MD_MASK;                      /* and the module disabled, as at start-up */
-}
-
-/* ---------------------------------------------------------------------------
  * Carriage light and colour sensor (1.2.0).
  * Pins from Vitro-Media-Lab/Cricut-Maker-Servo (MIT, hal/pic32mx470), found on
  * a Maker 1 and matching the reverse-engineered CutcutGo schematic:
@@ -248,7 +136,7 @@ static void system_report_io(void)
  *   sensor  ISL29125 RGB light sensor, I2C address 0x44, on RA2 = SCL and
  *           RA3 = SDA (ribbon cable to the carriage). Bit-banged open drain:
  *           the latch stays 0, a line is pulled low by making it an output
- *           and released by making it an input. About 100 kHz, polled, no
+ *           and released by making it an input. 50 kHz (1.3.0), polled, no
  *           interrupts, main loop only.
  * ------------------------------------------------------------------------- */
 #define SN_SCL         (1u << 2)       /* RA2 */
@@ -386,36 +274,6 @@ static bool sn_reg_read_n(uint8_t reg, uint8_t *buf, uint8_t n)
   for (i = 0; ok && (i < n); i++) { buf[i] = sn_read_byte(i < (uint8_t)(n - 1u)); }
   sn_stop();
   return ok;
-}
-
-/* 1.3.0: does a device answer at this 7-bit address? (address byte only, then stop) */
-static bool sn_probe(uint8_t addr)
-{
-  bool ok = sn_start() && sn_write_byte((uint8_t)(addr << 1));
-  sn_stop();
-  return ok;
-}
-
-/* $I2C (1.3.0): the bus lines at rest and every address that answers, as Vitro's $I2C:
- * [I2C:SCL=1,SDA=1,found=44] (hex). Read only: an address byte, no data written. */
-static void system_report_i2c(void)
-{
-  uint8_t a, n = 0;
-  uint32_t p;
-  sn_bus_init();
-  sn_delay();
-  p = PORTA;
-  printPgmString("[I2C:SCL="); serial_write(((p & SN_SCL) != 0u) ? '1' : '0');
-  printPgmString(",SDA="); serial_write(((p & SN_SDA) != 0u) ? '1' : '0');
-  printPgmString(",found=");
-  for (a = 0x08u; a < 0x78u; a++) {
-    if (sn_probe(a)) {
-      if (n++ > 0u) { serial_write(' '); }
-      sn_print_hex8(a);
-    }
-  }
-  if (n == 0u) { printPgmString("none"); }
-  printPgmString("]\r\n");
 }
 
 static void sn_print_hex8(uint8_t v)
@@ -605,11 +463,11 @@ uint8_t system_execute_line(char *line)
             return(STATUS_INVALID_STATEMENT);
           }
           break;
-        case 'V' : // Servo drive: $VG (show settings), $VF=speed factor, $VM=0|1|2 (burst/servo/servo with Vitro PID), $VK (Vitro PID gains), $VA (speed/accel limits), $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy, $VS=dx,dy,v_mm_s,acc_mm_s2 (test move with trace), $VT=1|0 (job following-error log)
+        case 'V' : // Servo drive (1.7.0): $VG settings, $VP=d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy gains, $VF=factor job speed, $VA[=vx,vy,ax,ay,umax] limits
           {
             float v[8];
             int k;
-            if ((line[2] == 'G') && (line[3] == 0)) { /* $VG: current servo settings */
+            if ((line[2] == 'G') && (line[3] == 0)) { /* $VG: [VG:d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy,VF=f] */
               const hal_servo_params_t *gp[2] = { &HAL_SERVO_X, &HAL_SERVO_Y };
               printPgmString("[VG:");
               for (k = 0; k < 2; k++) {
@@ -617,13 +475,12 @@ uint8_t system_execute_line(char *line)
                 printFloat(gp[k]->kp, 3); printPgmString(","); printFloat(gp[k]->ki, 3); printPgmString(",");
               }
               printPgmString("VF="); printFloat(hal_servo_vscale, 2);
-              printPgmString(",VM="); printInteger((long)hal_servo_job_enabled);
               printPgmString("]\r\n");
               break;
             }
             if ((line[2] == 'A') && ((line[3] == 0) || (line[3] == '='))) {
-              /* $VA (1.5.0): servo limits vx,vy (mm/s), ax,ay (mm/s^2), umax (% drive); $VA=<5 values>
-               * sets them until power-off. Ranges vx 5..250, vy 5..150, ax/ay 50..3000, umax 20..80. */
+              /* $VA: servo limits vx,vy (mm/s), ax,ay (mm/s^2), umax (% drive); $VA=<5 values> sets them
+               * until power-off. Ranges vx 5..250, vy 5..150, ax/ay 50..3000, umax 20..80. */
               float av[5];
               if (line[3] == '=') {
                 if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
@@ -645,37 +502,7 @@ uint8_t system_execute_line(char *line)
               printPgmString("]\r\n");
               break;
             }
-            if ((line[2] == 'K') && ((line[3] == 0) || (line[3] == '='))) {
-              /* $VK (1.4.0): gains of the Vitro PID ($VM=2), X then Y, each kp,ki,kd,kff,kaff,kfc,imax,db
-               * (units as vitro-servo $150..$230). $VK=<16 values> sets them until power-off. */
-              hal_servo_pid_t *pp[2] = { &HAL_PID_X, &HAL_PID_Y };
-              float kv[16];
-              if (line[3] == '=') {
-                if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
-                char_counter = 4;
-                for (k = 0; k < 16; k++) {
-                  if (!read_float(line, &char_counter, &kv[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
-                  if (kv[k] < 0.0f || kv[k] > 1000.0f) { return(STATUS_INVALID_STATEMENT); }
-                  if (line[char_counter] == ',') { char_counter++; }
-                }
-                if (line[char_counter] != 0) { return(STATUS_INVALID_STATEMENT); }
-                for (k = 0; k < 2; k++) {
-                  pp[k]->kp = kv[8*k+0]; pp[k]->ki = kv[8*k+1]; pp[k]->kd = kv[8*k+2]; pp[k]->kff = kv[8*k+3];
-                  pp[k]->kaff = kv[8*k+4]; pp[k]->kfc = kv[8*k+5]; pp[k]->imax = kv[8*k+6]; pp[k]->db = kv[8*k+7];
-                }
-              }
-              printPgmString("[VK:");
-              for (k = 0; k < 2; k++) {
-                printFloat(pp[k]->kp, 3); serial_write(','); printFloat(pp[k]->ki, 3); serial_write(',');
-                printFloat(pp[k]->kd, 3); serial_write(','); printFloat(pp[k]->kff, 3); serial_write(',');
-                printFloat(pp[k]->kaff, 3); serial_write(','); printFloat(pp[k]->kfc, 3); serial_write(',');
-                printFloat(pp[k]->imax, 3); serial_write(','); printFloat(pp[k]->db, 3);
-                printPgmString((k == 0) ? "," : "]\r\n");
-              }
-              break;
-            }
-            if ((line[2] != 'P' && line[2] != 'S' && line[2] != 'M' && line[2] != 'T' && line[2] != 'F') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
-            if (line[2] == 'F') { /* $VF=factor: job speed factor (0.5..8, 1.5.0; was ..2) on the programmed feed rate (F1500 = 25 mm/s) */
+            if ((line[2] == 'F') && (line[3] == '=')) { /* $VF=factor (0.5..8) on the programmed feed (F1500 = 25 mm/s) */
               float fv;
               char_counter = 4;
               if (!read_float(line, &char_counter, &fv)) { return(STATUS_BAD_NUMBER_FORMAT); }
@@ -684,82 +511,20 @@ uint8_t system_execute_line(char *line)
               printPgmString("[VF:"); printFloat(fv, 2); printPgmString("]\r\n");
               break;
             }
-            if (line[2] == 'T') { /* $VT=1 start job log, $VT=0 stop and print it */
-              if (line[4] == '0') {
-                int n = hal_servo_log_count(), w;
-                const int16_t *lg;
-                hal_servo_joblog(0);
-                printPgmString("[VT:n="); printInteger((long)n); printPgmString(" window=50ms]\r\n");
-                for (w = 0; w < 4; w++) {
-                  lg = hal_servo_log(w);
-                  for (k = 0; k < n; k++) {
-                    if ((k % 25) == 0) { printPgmString((w == 0) ? "[EXMEAN:" : (w == 1) ? "[EYMEAN:" : (w == 2) ? "[EXMAX:" : "[EYMAX:"); }
-                    printInteger((long)lg[k]);
-                    if ((k % 25) == 24 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
-                  }
-                }
-              } else {
-                hal_servo_joblog(1);
-                printPgmString("[VT:on]\r\n");
-              }
-              break;
-            }
-            if (line[2] == 'M') { /* $VM=0|1|2: old burst drive (0), servo with our controller (1), servo with the Vitro PID (2, 1.4.0) */
-              if (((line[4] < '0') || (line[4] > '2')) || (line[5] != 0)) { return(STATUS_INVALID_STATEMENT); }
-              if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
-              hal_servo_job_enabled = line[4] - '0';
-              printPgmString("[VM:"); printInteger((long)hal_servo_job_enabled); printPgmString("]\r\n");
-              break;
-            }
+            if ((line[2] != 'P') || (line[3] != '=')) { return(STATUS_INVALID_STATEMENT); }
             if (sys.state != STATE_IDLE) { return(STATUS_IDLE_ERROR); }
-            helper_var = (line[2] == 'P') ? 8 : 4;
             char_counter = 4;
-            for (k = 0; k < helper_var; k++) {
+            for (k = 0; k < 8; k++) {
               if (!read_float(line, &char_counter, &v[k])) { return(STATUS_BAD_NUMBER_FORMAT); }
               if (line[char_counter] == ',') { char_counter++; }
             }
-            if (line[2] == 'P') {
-              HAL_SERVO_X.d0 = v[0]; HAL_SERVO_X.kff = v[1]; HAL_SERVO_X.kp = v[2]; HAL_SERVO_X.ki = v[3];
-              HAL_SERVO_Y.d0 = v[4]; HAL_SERVO_Y.kff = v[5]; HAL_SERVO_Y.kp = v[6]; HAL_SERVO_Y.ki = v[7];
-              printPgmString("[VP:");
-              for (k = 0; k < 8; k++) { printFloat(v[k], 3); printPgmString((k == 7) ? "]\r\n" : ","); }
-            } else {
-              int res, n = 0, dec = 1, tms = 0;
-              const int16_t *lg;
-              if (v[2] < 2.0f || v[2] > 60.0f || v[3] < 20.0f || v[3] > 2000.0f ||
-                  v[0] < -9000.0f || v[0] > 9000.0f || v[1] < -6000.0f || v[1] > 6000.0f) {
-                return(STATUS_INVALID_STATEMENT);
-              }
-              res = hal_servo_run(v[0], v[1], v[2], v[3], &n, &dec, &tms);
-              if (res < 0) { return(STATUS_IDLE_ERROR); }
-              printPgmString("[VS:result="); printInteger((long)res);
-              printPgmString(" n="); printInteger((long)n);
-              printPgmString(" dec="); printInteger((long)dec);
-              printPgmString(" ms="); printInteger((long)tms); printPgmString("]\r\n");
-              for (helper_var = 0; helper_var < 4; helper_var++) {
-                lg = hal_servo_log(helper_var);
-                for (k = 0; k < n; k++) {
-                  if ((k % 25) == 0) {
-                    printPgmString((helper_var == 0) ? "[XP:" : (helper_var == 1) ? "[YP:" : (helper_var == 2) ? "[XU:" : "[YU:");
-                  }
-                  printInteger((long)lg[k]);
-                  if ((k % 25) == 24 || k == n - 1) { printPgmString("]\r\n"); } else { printPgmString(","); }
-                }
-              }
-            }
+            HAL_SERVO_X.d0 = v[0]; HAL_SERVO_X.kff = v[1]; HAL_SERVO_X.kp = v[2]; HAL_SERVO_X.ki = v[3];
+            HAL_SERVO_Y.d0 = v[4]; HAL_SERVO_Y.kff = v[5]; HAL_SERVO_Y.kp = v[6]; HAL_SERVO_Y.ki = v[7];
+            printPgmString("[VP:");
+            for (k = 0; k < 8; k++) { printFloat(v[k], 3); printPgmString((k == 7) ? "]\r\n" : ","); }
           }
           break;
-        case 'L' : // Carriage light (1.2.0): $LIGHT report, $LIGHT=1 on, $LIGHT=0 off; $LOAD (1.3.0)
-          if ((line[2] == 'O') && (line[3] == 'A') && (line[4] == 'D') && (line[5] == 0)) {
-            /* $LOAD: share of the 1 ms Timer1 tick (servo, timers, LEDs) in per mille, last and
-             * highest since the previous $LOAD. Idea from Vitro's $D [LOAD:...] (MIT). */
-            uint32_t last, peak;
-            timer_take_load(&last, &peak);
-            printPgmString("[LOAD:tick="); print_uint32_base10(last / 48u);
-            printPgmString(",peak="); print_uint32_base10(peak / 48u);
-            printPgmString("]\r\n");
-            break;
-          }
+        case 'L' : // Carriage light (1.2.0): $LIGHT report, $LIGHT=1 on, $LIGHT=0 off
           if ((line[2] != 'I') || (line[3] != 'G') || (line[4] != 'H') || (line[5] != 'T')) { return(STATUS_INVALID_STATEMENT); }
           if (line[6] == '=') {
             if (((line[7] != '0') && (line[7] != '1')) || (line[8] != 0)) { return(STATUS_INVALID_STATEMENT); }
@@ -791,14 +556,6 @@ uint8_t system_execute_line(char *line)
           }
           break;
         case 'I' : // Print or store build info. [IDLE/ALARM]
-          if ((line[2] == 'O') && (line[3] == 0)) { // $IO (1.1.0): port and analog input diagnostics
-            system_report_io();
-            break;
-          }
-          if ((line[2] == '2') && (line[3] == 'C') && (line[4] == 0)) { // $I2C (1.3.0): scan the sensor bus
-            system_report_i2c();
-            break;
-          }
           if ( line[++char_counter] == 0 ) {
             settings_read_build_info(line);
             report_build_info(line);

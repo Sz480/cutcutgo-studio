@@ -525,8 +525,6 @@ void report_realtime_status()
     }
   }
 
-  /* Debug: report PORTG value */
-  print_uint32_base10(PORTG);
   
   // Report machine position
   if (bit_istrue(settings.status_report_mask,BITFLAG_RT_STATUS_POSITION_TYPE)) {

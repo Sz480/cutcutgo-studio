@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { api, errorText } from '../api/client'
-import type { DeviceStatus, IoReading, LimitsInfo, SensorReading, ServoAxisParams, ServoLimits, ServoSettings } from '../types'
+import type { DeviceStatus, SensorReading, ServoAxisParams, ServoSettings } from '../types'
 import { STEP_SIZES, type TeachPanelState } from '../hooks/useTeachPanel'
 import { Segmented, btnCls, inputCls } from './ui'
 
@@ -72,7 +72,6 @@ export function ServiceView({ device, jobBusy, machine }: Props) {
           {device.servo ? (
             <>
               <ServoCard disabled={!ready} />
-              <SpeedCard disabled={!ready} />
             </>
           ) : (
             <Card title="Regelung">
@@ -131,146 +130,22 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
   )
 }
 
-// ── colour sensor ($SN) and inputs ($IO) ────────────────────────────────────────────────────
+// ── colour sensor ($SN) ──────────────────────────────────────────────────────
 
 const SENSOR_KEY = 'cutcutgo.serviceSensor.v1'
-const PORT_NAMES = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
-/** Spread (max - min) of an analog input above which it counts as "changing". */
-const ADC_CHANGING = 24
-
-function changedBits(a: number, b: number): number[] {
-  const out: number[] = []
-  for (let i = 0; i < 32; i++) if (((a ^ b) >>> i) & 1) out.push(i)
-  return out
-}
-
-/**
- * Live view of all port pins and analog inputs ('$IO', firmware 1.1.0), polled
- * while shown. Read-only, nothing is switched. Used to find the sensor pins.
- */
-function IoDiagnostics({ disabled }: { disabled: boolean }) {
-  const [io, setIo] = useState<IoReading | null>(null)
-  const [base, setBase] = useState<IoReading | null>(null)
-  // Port bits that changed at any time since start (or the last reset).
-  const [toggled, setToggled] = useState<Record<string, number>>({})
-  const [range, setRange] = useState<{ min: number[]; max: number[] } | null>(null)
-  const [msg, setMsg] = useState<string | null>(null)
-  const reset = () => { setBase(null); setRange(null); setToggled({}) }
-
-  useEffect(() => {
-    if (disabled) return
-    let stop = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const tick = async () => {
-      try {
-        const r = await api.getIo()
-        if (stop) return
-        setIo(r)
-        setBase(b => {
-          if (b) {
-            setToggled(t => {
-              const n = { ...t }
-              for (const k of Object.keys(r.ports)) {
-                if (b.ports[k]) n[k] = (n[k] ?? 0) | ((b.ports[k].port ^ r.ports[k].port) >>> 0)
-              }
-              return n
-            })
-          }
-          return b ?? r
-        })
-        setRange(g => g && g.min.length === r.adc.length
-          ? { min: g.min.map((m, i) => Math.min(m, r.adc[i])), max: g.max.map((m, i) => Math.max(m, r.adc[i])) }
-          : { min: [...r.adc], max: [...r.adc] })
-        setMsg(null)
-      } catch (e: any) {
-        // 409: another command owns the port right now (jog, status); just try again.
-        if (!stop && e?.response?.status !== 409) setMsg(errorText(e))
-      }
-      if (!stop) timer = setTimeout(tick, 500)
-    }
-    tick()
-    return () => { stop = true; if (timer) clearTimeout(timer) }
-  }, [disabled])
-
-  return (
-    <div className="flex flex-col gap-3">
-      {!io ? (
-        <p className="text-xs text-neutral-400">{disabled ? 'Wartet, bis die Maschine frei ist …' : 'Lese …'}</p>
-      ) : (
-        <>
-          <div>
-            <div className="flex items-center text-xs text-neutral-400 mb-1">
-              <span className="flex-1">Analog-Eingänge (0…1023, min–max seit Start)</span>
-              <button className="text-blue-400 hover:text-blue-300" onClick={reset}>Zurücksetzen</button>
-            </div>
-            <div className="grid grid-cols-4 gap-1 text-[11px] tabular-nums">
-              {io.adc.map((v, i) => {
-                const lo = range?.min[i] ?? v
-                const hi = range?.max[i] ?? v
-                const changing = v >= 0 && hi - lo > ADC_CHANGING
-                return (
-                  <div key={i} title={v === -1 ? 'Pin wird digital oder als Ausgang genutzt, nicht gemessen' : v < 0 ? 'Messung fehlgeschlagen (ADC antwortet nicht)' : `min ${lo} · max ${hi}`}
-                    className={`rounded px-1.5 py-1 ${changing ? 'bg-amber-500/20 text-amber-200' : 'bg-neutral-800 text-neutral-300'}`}>
-                    <span className="text-neutral-500">AN{i}</span>{' '}
-                    {v === -1 ? <span className="text-neutral-600">–</span> : v < 0 ? <span className="text-red-400">×</span> : <span>{v}</span>}
-                    {changing && <span aria-hidden className="text-amber-300"> ↕</span>}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-          {(() => {
-            const moving = io.adc.map((v, i) => ({ i, v, lo: range?.min[i] ?? v, hi: range?.max[i] ?? v }))
-              .filter(a => a.v >= 0 && a.hi - a.lo > ADC_CHANGING)
-            return moving.length > 0 && (
-              <p className="text-xs text-amber-300 tabular-nums -mt-1">
-                Bewegt: {moving.map(a => `AN${a.i} ${a.lo}–${a.hi}`).join(' · ')}
-              </p>
-            )
-          })()}
-          <div>
-            <div className="text-xs text-neutral-400 mb-1">Digitale Ports (geänderte Pins seit Start)</div>
-            <div className="flex flex-col gap-0.5 text-[11px] font-mono">
-              {PORT_NAMES.filter(n => io.ports[n]).map(n => {
-                const p = io.ports[n]
-                const bits = changedBits(toggled[n] ?? 0, 0)
-                return (
-                  <div key={n} className="flex gap-2" title={`ANSEL ${p.ansel.toString(16).toUpperCase()} · TRIS ${p.tris.toString(16).toUpperCase()}`}>
-                    <span className="text-neutral-500 w-10">R{n}</span>
-                    <span className="text-neutral-300">{p.port.toString(16).toUpperCase().padStart(4, '0')}</span>
-                    <span className={bits.length ? 'text-amber-300' : 'text-neutral-600'}>
-                      {bits.length ? bits.map(b => `R${n}${b}`).join(', ') : '–'}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-          <Msg text={msg} />
-        </>
-      )}
-      {!io && <Msg text={msg} />}
-    </div>
-  )
-}
-
-
-const DIAG_KEY = 'cutcutgo.serviceSensorDiag.v1'
 const SN_MAX = 65535
 
 /**
  * Carriage colour sensor (ISL29125, firmware 1.2.0, '$SN') and the light
  * under the carriage ('$LIGHT'). With "Sensor anzeigen" on, red / green / blue
- * are read twice a second. The pin diagnostics ('$IO') sit below, collapsed.
+ * are read twice a second; the backend skips a reading while the machine moves.
  */
 function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: boolean }) {
   const [on, setOn] = useState(() => { try { return localStorage.getItem(SENSOR_KEY) === '1' } catch { return false } })
-  const [diag, setDiag] = useState(() => { try { return localStorage.getItem(DIAG_KEY) === '1' } catch { return false } })
   const [sn, setSn] = useState<SensorReading | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const sensor = !!device.sensor_firmware
-  const io = !!device.mat_firmware
 
   const toggle = (v: boolean) => {
     setOn(v)
@@ -279,10 +154,6 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
     if (!v && sn?.light) api.setLight(false).catch(() => {})
     if (!v) setSn(null)
   }
-  const toggleDiag = () => setDiag(o => {
-    try { localStorage.setItem(DIAG_KEY, o ? '0' : '1') } catch { /* ignore */ }
-    return !o
-  })
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true); setMsg(null)
     try { await fn() } catch (e) { setMsg(errorText(e)) } finally { setBusy(false) }
@@ -307,7 +178,7 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
 
   const toggleBox = (
     <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
-      <input type="checkbox" checked={on} disabled={!sensor && !io} onChange={e => toggle(e.target.checked)} />
+      <input type="checkbox" checked={on} disabled={!sensor} onChange={e => toggle(e.target.checked)} />
       Sensor anzeigen
     </label>
   )
@@ -326,7 +197,7 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
 
   return (
     <Card title="Farbsensor" right={toggleBox}>
-      {!sensor && !io ? (
+      {!sensor ? (
         <p className="text-xs text-amber-400">Braucht Firmware 1.2.0 oder neuer.</p>
       ) : !on ? (
         <p className="text-xs text-neutral-400">
@@ -371,18 +242,6 @@ function SensorCard({ device, disabled }: { device: DeviceStatus; disabled: bool
             </>
           )}
           <Msg text={msg} />
-          {io && (
-            <div className="border-t border-neutral-800 pt-2 flex flex-col gap-2">
-              <button onClick={toggleDiag} aria-expanded={diag}
-                className="flex items-center gap-2 text-xs text-neutral-400 hover:text-neutral-200 self-start">
-                <svg viewBox="0 0 16 16" aria-hidden className={`w-3 h-3 transition-transform ${diag ? 'rotate-90' : ''}`}>
-                  <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Pins (Diagnose)
-              </button>
-              {diag && <IoDiagnostics disabled={disabled} />}
-            </div>
-          )}
         </>
       )}
     </Card>
@@ -399,93 +258,6 @@ const PARAMS: { key: keyof ServoAxisParams; label: string; help: string }[] = [
 ]
 
 const SERVO_OPEN_KEY = 'cutcutgo.serviceServoOpen.v1'
-const SPEED_OPEN_KEY = 'cutcutgo.serviceSpeedOpen.v1'
-
-const LIMIT_FIELDS: { key: keyof ServoLimits; label: string; unit: string; step: number; help: string }[] = [
-  { key: 'vx', label: 'X max', unit: 'mm/s', step: 5, help: 'Höchstgeschwindigkeit des Schlittens (Vitro: 200)' },
-  { key: 'vy', label: 'Y max', unit: 'mm/s', step: 5, help: 'Höchstgeschwindigkeit der Matte (Vitro: 125)' },
-  { key: 'ax', label: 'X Beschl.', unit: 'mm/s²', step: 50, help: 'Beschleunigung des Schlittens (Vitro: 800)' },
-  { key: 'ay', label: 'Y Beschl.', unit: 'mm/s²', step: 50, help: 'Beschleunigung der Matte (Vitro: 500)' },
-  { key: 'umax', label: 'Antrieb max', unit: '%', step: 5, help: 'Größte Ansteuerung der Motoren (Vitro: 80)' },
-]
-
-/** Speed tests (firmware 1.5.0+): servo limits ($VA) and a test speed factor for jobs. */
-function SpeedCard({ disabled }: { disabled: boolean }) {
-  const [info, setInfo] = useState<LimitsInfo | null>(null)
-  const [edit, setEdit] = useState<ServoLimits | null>(null)
-  const [factor, setFactor] = useState(2)
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(SPEED_OPEN_KEY) === '1' } catch { return false } })
-  const toggle = () => setOpen(o => {
-    try { localStorage.setItem(SPEED_OPEN_KEY, o ? '0' : '1') } catch { /* ignore */ }
-    return !o
-  })
-  const take = (r: LimitsInfo) => {
-    setInfo(i => ({ ...i, ...r, defaults: r.defaults ?? i?.defaults, base_speed: r.base_speed ?? i?.base_speed }))
-    if (r.limits) setEdit({ ...r.limits })
-  }
-  const run = useCallback(async (fn: () => Promise<LimitsInfo>) => {
-    setBusy(true); setMsg(null)
-    try { take(await fn()) } catch (e) { setMsg(errorText(e)) } finally { setBusy(false) }
-  }, [])
-  useEffect(() => { run(api.getLimits) }, [run])
-
-  const off = disabled || busy
-  const lim = info?.limits
-  const base = info?.base_speed ?? 25
-  const changed = !!(lim && edit) && LIMIT_FIELDS.some(f => edit[f.key] !== lim[f.key])
-  const override = info?.speed_override ?? null
-  const setOverride = (f: number | null) => run(async () => ({ ...(info as LimitsInfo), ...(await api.setSpeedOverride(f)) }))
-
-  return (
-    <Card title="Geschwindigkeit (Test)" collapsible open={open} onToggle={toggle} right={
-      <button className={`${smallBtn} text-xs`} disabled={off} onClick={() => run(api.getLimits)}>Neu lesen</button>
-    }>
-      {edit && lim ? (
-        <div className="flex flex-col gap-3 text-sm">
-          <div className="flex flex-wrap gap-3">
-            {LIMIT_FIELDS.map(f => {
-              const def = info?.defaults?.[f.key]
-              const isDef = def !== undefined && Math.abs(edit[f.key] - def) < 1e-6
-              return (
-                <label key={f.key} className="flex flex-col text-xs text-neutral-400" title={f.help}>
-                  {f.label} ({f.unit})
-                  <input type="number" step={f.step} value={edit[f.key]}
-                    onChange={e => setEdit({ ...edit, [f.key]: Number(e.target.value) })}
-                    className={`${inputCls} w-24 ${isDef ? '' : 'border-amber-600'}`} />
-                </label>
-              )
-            })}
-          </div>
-          <div className="flex flex-wrap gap-2 items-center">
-            <button className={primaryBtn} disabled={off || !changed} onClick={() => run(() => api.setLimits(edit))}>Übernehmen</button>
-            <button className={smallBtn} disabled={off || !changed} onClick={() => setEdit({ ...lim })}>Verwerfen</button>
-            <button className={smallBtn} disabled={off} onClick={() => run(api.limitsDefaults)}>Standardwerte</button>
-            <span className="text-xs text-neutral-500">Gilt bis zum Ausschalten. Standard ab 1.6.0: X 100 / Y 75 mm/s, 500 / 400 mm/s², 55 %.</span>
-          </div>
-          <div className="flex flex-wrap gap-2 items-center border-t border-neutral-800 pt-3">
-            <span>Testfaktor für Jobs:</span>
-            <input type="number" step={0.25} min={0.5} max={8} value={factor}
-              onChange={e => setFactor(Number(e.target.value))} className={`${inputCls} w-20`} />
-            <span className="text-xs text-neutral-400 tabular-nums">= {(base * factor).toFixed(0)} mm/s Bahn (begrenzt durch X/Y max)</span>
-            <button className={primaryBtn} disabled={off || !(factor >= 0.5 && factor <= 8)} onClick={() => setOverride(factor)}>Für Jobs verwenden</button>
-            <button className={smallBtn} disabled={off || override === null} onClick={() => setOverride(null)}>Aus</button>
-          </div>
-          <p className={`text-xs ${override !== null ? 'text-amber-400' : 'text-neutral-500'}`}>
-            {override !== null
-              ? `Aktiv: Jobs laufen mit Faktor ${override} (${(base * override).toFixed(0)} mm/s) statt der Material-Einstellung.`
-              : 'Aus: Jobs nehmen die Geschwindigkeit aus „Material“ (ab 1.6.0: Langsam/Normal/Schnell = 50/75/100 mm/s).'}
-          </p>
-        </div>
-      ) : (
-        <Msg text={busy ? 'Lese Grenzen…' : 'Braucht Firmware 1.5.0 oder neuer.'} kind="info" />
-      )}
-      <Msg text={msg} />
-    </Card>
-  )
-}
-
 function ServoCard({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<ServoSettings | null>(null)
   const [defaults, setDefaults] = useState<{ x: ServoAxisParams; y: ServoAxisParams } | null>(null)
@@ -568,12 +340,6 @@ function ServoCard({ disabled }: { disabled: boolean }) {
           <div className="flex flex-wrap gap-6 text-sm text-neutral-300 items-center">
             <span>Geschwindigkeitsfaktor: <b className="tabular-nums">{settings.speed_factor.toFixed(2)}</b>
               <span className="text-neutral-500 text-xs"> (wird vor jedem Job aus „Material → Geschwindigkeit“ gesetzt)</span></span>
-            <span className="flex items-center gap-2">
-              Antrieb für Jobs:
-              <Segmented value={settings.drive ?? (settings.servo_enabled ? 'servo' : 'burst')}
-                options={[{ value: 'servo', label: 'Servo (eigener Regler)' }, { value: 'vitro', label: 'Servo (Vitro-Regler)' }, { value: 'burst', label: 'Alt (Burst)' }]}
-                onChange={v => !off && run(() => api.setDrive(v as 'burst' | 'servo' | 'vitro'))} />
-            </span>
           </div>
         </>
       ) : (

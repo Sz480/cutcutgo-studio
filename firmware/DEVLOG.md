@@ -606,3 +606,22 @@ Data `studio/logs/serial_20261229_101148.log`. Buttons, homing, USB fine, `$I` =
 | normal | 3 | 75 mm/s | 0 / 6 |
 
 **Encoder losses fixed:** at 100 mm/s now at most 7 instead of 46 (1.5.0), at 50 mm/s none. But the user finds 50 and 75 mm/s "very fast and not so good in quality". So the quality limit at these speeds is not the encoders: it is the dynamics the encoders cannot show (pen holder and pen bouncing at speed, carriage and mat inertia at 500/400 mm/s^2, overshoot at corners), not visible in `$POS`. The 1.5.0 run 1 (50 mm/s but 300 mm/s^2, 45 %) was rated 1-2, the original speed (25-30 mm/s) 1.
+
+## v1.7.0: cleanup release (build id 26122905, 2026-12-29)
+
+User: the heart shows clear steps in the curves at the 1.6.0 speeds (50 and 75 mm/s); back to quality, and make one clean version without open points that has only what is needed (1.6.1 and 1.7 in one step). The steps are taken as a speed effect (user's view; 50 mm/s / 300 mm/s^2 was rated 1-2 in the 1.5.0 test); `$VT`, which could have measured them, is removed with the rest.
+
+Firmware (`firmware/COMMANDS.md` lists what is left):
+- `hal_servo_lim` defaults 50, 50, 300, 300, 45.
+- Removed: `hal_servo_job_enabled`/`$VM` (stepper.c now always feeds X/Y job blocks to the servo), `HAL_PID_*`, `servo_axis_pid`, `$VK`, `hal_servo_run`/`$VS`, the job log (`hal_servo_joblog`, `sv_log`)/`$VT`, `$IO` with its ADC code, `$I2C` (`sn_probe`, `system_report_i2c`), `$LOAD` (`timer_take_load`, tick timing in `Timer1Handler`; `hal/timer.c/.h` are back to their 1.2.0 state), the `print_uint32_base10(PORTG)` debug print in the status report, GRBL's `REPORT_FIELD_PIN_STATE`.
+- Kept although unused: `hal_motor_stall_detection()` and `hal/watchdog.c` (original CutcutGo safety code, not called since `watchdog_callback()` is commented out in `Timer1Handler`). Removing the file would need the MPLAB project files; it may come back with the real job cancel.
+- Built: hex sha256 `2bd0f75dbaf56f2f7b0bd93a9e65c783fbf5065c42a2db70717881e3c9052210`, UF2 sha256 `7fa0a65023756c79b526862d83f7a5d5d265c4f71dc99c6e5cde2df488216bca` (603 blocks, 1.6.0: 649). Disassembly: vectors Timer1, USB_FS, CHANGE_NOTICE; prologues IPL 1 / 2 / 4 (`ori k1,k1,0x400/0x800/0x1000`); `EVIC_Initialize` stores 0x800 to IPC8SET; `button_init` inserts 2 into CNIP.
+- Releases folder: only `0_official-1.0_ROLLBACK`, `v1.6.0` (fallback) and `v1.7.0`; older files stay in git history.
+
+App:
+- Backend: removed `/api/service/limits*`, `/speed-override`, `/servo/mode`, `/test-move`, `/counters`, `/joblog`, `/api/device/io` and their service functions and parsers ($VA, $IO, $POS, $VS, $VT); the job no longer arms `$VT`. `parse_vg` accepts the 1.7.0 form without `VM=`. Job speeds 1.0 / 1.4 / 2.0 from firmware 1.6.0 on. `read_sensor()` asks `?` first and skips the poll while the machine moves (no more `error:8` in the log).
+- Backend lifecycle: new `POST /api/shutdown` (closes the serial port, then exits); the Electron main process calls it on close and before it starts a backend, and fails the start if its own backend exits instead of talking to an old one.
+- Frontend: service view without "Geschwindigkeit (Test)", the drive switch and "Pins (Diagnose)"; speed hints 25 / 35 / 50 mm/s.
+- Tests: 166 backend tests green (removed tests of removed functions; new: sensor poll skipped while moving, `$VG` without `VM=`, speed factors, shutdown endpoint).
+
+Test on the machine: buttons, homing, USB, `$I` = `[FW:1.7.0:26122905]`, `$VA` = `[VA:50.0,50.0,300,300,45.0]`, `?` has no `Pn:P` any more; the heart with Normal (35 mm/s) and Schnell (50 mm/s): curves without steps? Close the app and start it again: the service view must work at once (no old backend).

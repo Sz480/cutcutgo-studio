@@ -20,10 +20,8 @@ def test_mat_field_still_parsed_with_new_fields():
     assert gp.parse_mat_field(REPORT) == {"loaded": True, "feed_mm": 10.0}
 
 
-def test_vg_drive_modes():
-    base = "[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.00,VM={}]"
-    assert gp.parse_vg(base.format(0))["drive"] == "burst"
-    assert gp.parse_vg(base.format(1))["drive"] == "servo"
-    r = gp.parse_vg(base.format(2))
-    assert r["drive"] == "vitro" and r["servo_enabled"] is True
-    assert gp.vitro_pid_supported("1.4.0") and not gp.vitro_pid_supported("1.3.0")
+def test_vg_170_without_vm():
+    r = gp.parse_vg("[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.40]")
+    assert r["speed_factor"] == 1.4 and r["servo_enabled"] is True
+    old = gp.parse_vg("[VG:10.000,1.690,0.600,0.000,9.000,1.580,0.600,0.000,VF=1.00,VM=0]")
+    assert old["servo_enabled"] is False
