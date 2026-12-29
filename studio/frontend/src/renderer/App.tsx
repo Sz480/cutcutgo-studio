@@ -11,7 +11,7 @@ import { DEFAULT_TEXT, layoutText } from './design/text'
 import { CUT_WIDTH_MM } from './view/units'
 import { parseProject, serializeProject, ProjectError } from './doc/project'
 import { applyTheme, isThemeMode, loadThemeMode, saveThemeMode, type ThemeMode } from './theme'
-import { AboutDialog } from './brand/AboutDialog'
+import { AboutFirmware, AboutStudio, type AboutKind } from './brand/AboutDialog'
 import { useDevice } from './hooks/useDevice'
 import { useJob } from './hooks/useJob'
 import { useImport } from './hooks/useImport'
@@ -343,9 +343,9 @@ export default function App() {
 
   // Application menu (File / Edit). Inside a text field, undo and select-all act on the text.
   // Help > Über Treecut Studio
-  const [aboutOpen, setAboutOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState<AboutKind | null>(null)
   const [appVersion, setAppVersion] = useState<string | null>(null)
-  useEffect(() => { if (aboutOpen) api.health().then(h => setAppVersion(h.version)).catch(() => {}) }, [aboutOpen])
+  useEffect(() => { if (aboutOpen === 'studio') api.health().then(h => setAppVersion(h.version)).catch(() => {}) }, [aboutOpen])
 
   const menuActions = useRef<Record<string, () => void>>({})
   menuActions.current = {
@@ -358,7 +358,8 @@ export default function App() {
     redo: () => dispatch({ type: 'redo' }),
     'select-all': () => dispatch({ type: 'select', ids: docRef.current.objects.map(o => o.id) }),
     duplicate,
-    about: () => setAboutOpen(true),
+    about: () => setAboutOpen('studio'),
+    'about-firmware': () => setAboutOpen('firmware'),
   }
   useEffect(() => {
     return window.electron.ipcRenderer.on('menu', (_e: unknown, action: string) => {
@@ -368,7 +369,7 @@ export default function App() {
         document.execCommand(action === 'select-all' ? 'selectAll' : action)
         return
       }
-      if (action === 'about') { menuActions.current.about?.(); return }
+      if (action === 'about' || action === 'about-firmware') { menuActions.current[action]?.(); return }
       if (modeRef.current !== 'design' && ['undo', 'redo', 'select-all', 'duplicate'].includes(action)) return
       menuActions.current[action]?.()
     })
@@ -540,9 +541,10 @@ export default function App() {
         />
       )}
 
-      {aboutOpen && (
-        <AboutDialog appVersion={appVersion} firmwareVersion={deviceStatus.connected ? (deviceStatus.firmware_version ?? 'Entwicklungsstand') : null}
-          onClose={() => setAboutOpen(false)} />
+      {aboutOpen === 'studio' && <AboutStudio appVersion={appVersion} onClose={() => setAboutOpen(null)} />}
+      {aboutOpen === 'firmware' && (
+        <AboutFirmware connected={deviceStatus.connected} version={deviceStatus.firmware_version ?? null}
+          build={deviceStatus.firmware_build ?? null} onClose={() => setAboutOpen(null)} />
       )}
     </div>
   )

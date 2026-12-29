@@ -1,5 +1,5 @@
-// Help > Handbuch: the Treecut handbook (docs/handbuch, plain HTML) in its own window, or in the
-// default browser. Links to the web open in the browser, never inside the handbook window.
+// Help > Handbuch: the Treecut handbook (docs/handbuch, plain HTML) in its own window. Links to the
+// web open in the default browser, never inside the handbook window.
 import { BrowserWindow, ipcMain, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
@@ -48,10 +48,6 @@ export function openHandbook(page?: string): void {
   })
   win.on('closed', () => { win = null })
   win.loadFile(file, hash ? { hash } : undefined)
-}
-
-export function openHandbookInBrowser(): void {
-  shell.openPath(handbookTarget().file)
 }
 
 export function registerHandbookIpc(): void {

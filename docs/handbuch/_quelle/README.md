@@ -15,7 +15,7 @@ Nach einer Änderung an einem Baustein, am Stil oder am Logo das Skript erneut a
 
 ## Öffnen
 
-- In der App: **Hilfe › Handbuch** (F1), eigenes Fenster; **Hilfe › Handbuch im Browser öffnen**. Code: `studio/frontend/src/main/handbook.ts`.
+- In der App: **Hilfe › Handbuch** (F1), eigenes Fenster. Code: `studio/frontend/src/main/handbook.ts`.
 - Direkt: `docs/handbuch/index.html` im Browser.
 - GitHub Pages: Quelle „Deploy from a branch“, Ordner `/docs`; das Handbuch liegt dann unter `/handbuch/`. Ordner mit `_` (wie dieser) werden nicht veröffentlicht. Für ein privates Repository braucht GitHub Pages einen kostenpflichtigen Plan.
 

@@ -6,7 +6,7 @@ import { tmpdir } from 'os'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { startPythonBackend, stopPythonBackend } from './python_manager'
 import { registerFontIpc } from './fonts'
-import { openHandbook, openHandbookInBrowser, registerHandbookIpc } from './handbook'
+import { openHandbook, registerHandbookIpc } from './handbook'
 
 registerHandbookIpc()
 registerFontIpc()
@@ -216,9 +216,9 @@ app.whenReady().then(async () => {
         label: 'Hilfe',
         submenu: [
           { label: 'Handbuch', accelerator: 'F1', click: () => openHandbook() },
-          { label: 'Handbuch im Browser öffnen', click: () => openHandbookInBrowser() },
           { type: 'separator' },
           { label: 'Über Treecut Studio', click: send('about') },
+          { label: 'Über Treecut Firmware', click: send('about-firmware') },
         ],
       },
     ])
