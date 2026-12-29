@@ -84,6 +84,8 @@ Toolchain on the user's private notebook (2026-12-25): MPLAB X IDE 6.20 (do not 
 
 **State.** Studio app: safe job cancel, serialized device access, live status, mat load/eject, motor listening test: all confirmed on the machine (see work log). Firmware: source vendored in `firmware/`, builds reproducibly with XC32 4.45 (headless `firmware/tools/build.py`, validated byte-identical to MPLAB X), **nothing flashed yet**; the machine still runs the official release 1.0.
 
+**Firmware state (2026-12-29, night):** Treecut 1.8.0 confirmed on the machine; 1.8.1 being flashed.
+
 **Update (2026-12-29, night, later):** full 12 inch width for both tools (computed: 343 mm carriage range minus tool offset), service view can move to an entered position, machine buttons shown as Power / Matte / Logo / Pause.
 
 **Update (2026-12-29, night):** X travel measured 345 mm (home -> end stop): app jog limited to 343 mm, firmware **v1.8.1** (build `26122907`, `$130` = 345 instead of 330; to be tested). The hatched strip on the mat is Cricut's 11.5 inch usable-width rule, not a reach limit.

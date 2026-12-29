@@ -12,7 +12,7 @@ File: `releases/treecut-v1.8.1_build-id-26122907_flash-me.uf2` (603 blocks, UF2 
 - App (no firmware needed): jogging stops X at 343 mm (2 mm before the end stop).
 - Interrupts unchanged (Timer1 IPL 1, CN IPL 2, USB IPL 4).
 
-## v1.8.0 (build id `26122906`, 2026-12-29) - Treecut rename, to be tested on the machine
+## v1.8.0 (build id `26122906`, 2026-12-29) - Treecut rename, confirmed on the machine
 
 File: `releases/treecut-v1.8.0_build-id-26122906_flash-me.uf2` (603 blocks, UF2 sha256 `16ef91d36ee99db8...`, hex sha256 `d8f03f40c6f3c8cf...`). Fallback: `v1.7.0_build-id-26122905_flash-me.uf2`.
 

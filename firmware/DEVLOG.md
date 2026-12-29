@@ -667,3 +667,7 @@ User: show the offsets between the tools, from zero to the mat, and the light se
 - Colour sensor: about 23 mm right of the blade, i.e. offset X -23 mm (it reaches the mat only from 23 mm on). Source: Vitro-Media-Lab/Cricut-Maker-Servo, measured on their Maker 1 by cutting rings around printed discs (README, "Print then cut"); Y not measured (their simulator assumes 0.6 mm). Marked as not measured on this machine.
 - Service view: card "Offsets und Fahrweg" under "Maschine" (read only): blade, pen, sensor X/Y, pen -> blade 38 mm, blade -> sensor ~23 mm, X travel, usable width 304.8 mm.
 - To measure the sensor offset here later: draw a small cross with the pen, move the sensor over it with the light on and find the darkest green reading (both directions, as for registration marks).
+
+## v1.8.0 confirmed, v1.8.1 being flashed (2026-12-29)
+
+User: Treecut 1.8.0 runs without problems (connect, homing, drawing). v1.8.1 (`$130` = 345) is being flashed; to check: `$I` = `[FW:1.8.1:26122907]`, `$$` shows `$130=345.000`, `$H` as before.
