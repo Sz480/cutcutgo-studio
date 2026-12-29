@@ -594,3 +594,15 @@ Before changing the priority, every writer and the shared data were checked (rul
 - Built: hex sha256 `c29bf266e500096f56e3209af9f22ee312efdb1ba1af76501ac1ff8808894462`, UF2 sha256 `d98688d66ef64068b9fc7d0854d1fa2d1900de0cc4fc8709c25436dd324546d5` (649 blocks). Disassembly as in the release notes.
 
 Test: (1) buttons (all four, mat button loads/ejects), homing, USB, `$I` = `[FW:1.6.0:26122904]`, `$VA` = `[VA:100.0,75.0,500,400,55.0]`; (2) the star with "Normal" (75 mm/s) and "Schnell" (100 mm/s), `$POS` before/after each: expected Yerr per job near 0-10 instead of 46; (3) optional: run 3 again (`$VA` 150, 100, 700, 450, 70, test factor 6) and compare with 663. If the machine hangs or USB fails: flash `v1.5.0_build-id-26122903_flash-me.uf2`.
+
+## v1.6.0 on the machine (2026-12-29)
+
+Data `studio/logs/serial_20261229_101148.log`. Buttons, homing, USB fine, `$I` = `[FW:1.6.0:26122904]`, `$VA` = `[VA:100.0,75.0,500,400,55.0]`: the priority change runs. The star four times (Xerr/Yerr cumulative since power-on, first `$POS` after the first two jobs):
+
+| job | `$VF` | path speed | invalid X / Y in the job |
+|---|---|---|---|
+| normal + fast together | 3, 4 | 75, 100 mm/s | 0 / 7 (both jobs) |
+| slow | 2 | 50 mm/s | 0 / 0 |
+| normal | 3 | 75 mm/s | 0 / 6 |
+
+**Encoder losses fixed:** at 100 mm/s now at most 7 instead of 46 (1.5.0), at 50 mm/s none. But the user finds 50 and 75 mm/s "very fast and not so good in quality". So the quality limit at these speeds is not the encoders: it is the dynamics the encoders cannot show (pen holder and pen bouncing at speed, carriage and mat inertia at 500/400 mm/s^2, overshoot at corners), not visible in `$POS`. The 1.5.0 run 1 (50 mm/s but 300 mm/s^2, 45 %) was rated 1-2, the original speed (25-30 mm/s) 1.
