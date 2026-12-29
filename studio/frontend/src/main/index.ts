@@ -205,7 +205,7 @@ app.whenReady().then(async () => {
         submenu: [
           {
             id: 'service',
-            label: 'Service-Bereich anzeigen',
+            label: 'Service-Bereich',
             type: 'checkbox',
             accelerator: 'CmdOrCtrl+Shift+T',
             click: item => mainWindow?.webContents.send('service:set', item.checked),

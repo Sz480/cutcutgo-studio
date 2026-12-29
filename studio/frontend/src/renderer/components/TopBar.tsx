@@ -62,7 +62,7 @@ export function TopBar({
     <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
       <span className="flex items-end gap-1.5 select-none" title="Treecut Studio">
         <WordMark className="h-8 text-neutral-50" />
-        <span className="text-sm font-medium text-neutral-400 leading-none pb-[3px]">Studio</span>
+        <span className="text-sm font-medium text-neutral-400 leading-none pb-px">Studio</span>
       </span>
       <div className="w-px h-6 bg-neutral-800" />
 

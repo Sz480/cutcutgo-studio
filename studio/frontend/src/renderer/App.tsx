@@ -25,11 +25,11 @@ import { ImportPanel } from './components/ImportPanel'
 import { ServiceView } from './components/ServiceView'
 import { useTeachPanel } from './hooks/useTeachPanel'
 
-type Tab = 'design' | 'material' | 'machine'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'design', label: 'Design' },
-  { id: 'material', label: 'Material' },
-  { id: 'machine', label: 'Maschine' },
+// Design: what is drawn. Auftrag: everything for the job (mat, tool, material, speed, advanced).
+type Tab = 'design' | 'job'
+const TABS: { id: Tab; label: string; title: string }[] = [
+  { id: 'design', label: 'Design', title: 'Objekte, Position, Größe, Text und Formen' },
+  { id: 'job', label: 'Auftrag', title: 'Matte, Werkzeug, Material und Geschwindigkeit für das Zeichnen oder Schneiden' },
 ]
 const PX_PER_MM_100 = 96 / 25.4
 const SERVICE_KEY = 'treecut.serviceEnabled.v1'
@@ -453,6 +453,7 @@ export default function App() {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
+                title={t.title}
                 className={`flex-1 py-2.5 text-sm ${
                   tab === t.id ? 'text-neutral-50 border-b-2 border-blue-500' : 'text-neutral-400 hover:text-neutral-200'
                 }`}
@@ -480,24 +481,16 @@ export default function App() {
                 onBeginEdit={beginEdit}
               />
             )}
-            {tab === 'material' && (
-              <SettingsPanel settings={settings} mediaPresets={mediaPresets} onChange={setSettings} />
-            )}
-            {tab === 'machine' && (
+            {tab === 'job' && (
               <div className="flex flex-col gap-4">
                 <MatPanel
                   deviceConnected={deviceStatus.connected}
                   jobBusy={jobState === 'sending'}
                   jobState={jobState}
                 />
-                <label className="flex items-start gap-2 text-sm border-t border-neutral-800 pt-3">
-                  <input type="checkbox" className="accent-blue-500 mt-0.5" checked={serviceEnabled}
-                    onChange={e => setServiceEnabled(e.target.checked)} />
-                  <span>
-                    Service-Bereich anzeigen
-                    <span className="block text-xs text-neutral-500">Handbedienung, Terminal und Regelung. Oben erscheint dann der Umschalter Design | Service.</span>
-                  </span>
-                </label>
+                <div className="border-t border-neutral-800 pt-3">
+                  <SettingsPanel settings={settings} mediaPresets={mediaPresets} onChange={setSettings} />
+                </div>
               </div>
             )}
           </div>

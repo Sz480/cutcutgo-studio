@@ -48,7 +48,7 @@ export function ToolRail({ onOpenFile, onFit, onAddShape, onAddText }: Props) {
   }, [shapesOpen])
 
   return (
-    <nav className="w-16 flex flex-col items-center gap-1 py-2 bg-neutral-900 border-r border-neutral-800 relative z-20" aria-label="Einfügen">
+    <nav className="w-16 flex flex-col items-center gap-1 py-2 bg-neutral-900 border-r border-neutral-800 relative z-20" aria-label="Werkzeuge">
       <span className="text-[9px] uppercase tracking-wide text-neutral-500 mb-0.5">Einfügen</span>
       <button title="Bild oder SVG-Datei zum Design hinzufügen (Strg+I)" aria-label="Bild oder SVG einfügen" onClick={onOpenFile} className={railBtn()}>
         <Icon>{I.image}</Icon>Bild/SVG
@@ -70,7 +70,9 @@ export function ToolRail({ onOpenFile, onFit, onAddShape, onAddText }: Props) {
       </div>
       <button title="Text hinzufügen" aria-label="Text" onClick={onAddText} className={railBtn()}><Icon>{I.text}</Icon>Text</button>
       <div className="w-8 border-t border-neutral-800 my-1" />
-      <button title="Ganze Matte zeigen" aria-label="Ganze Matte zeigen" onClick={onFit} className={railBtn()}><Icon>{I.fit}</Icon>Ansicht</button>
+      <span className="text-[9px] uppercase tracking-wide text-neutral-500 mb-0.5">Ansicht</span>
+      <button title="Zoom so einstellen, dass die ganze Matte zu sehen ist (Mausrad: zoomen, leere Fläche ziehen: verschieben)"
+        aria-label="Ganze Matte zeigen" onClick={onFit} className={railBtn()}><Icon>{I.fit}</Icon>Ganze Matte</button>
     </nav>
   )
 }
