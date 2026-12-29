@@ -84,7 +84,7 @@ Toolchain on the user's private notebook (2026-12-25): MPLAB X IDE 6.20 (do not 
 
 **State.** Studio app: safe job cancel, serialized device access, live status, mat load/eject, motor listening test: all confirmed on the machine (see work log). Firmware: source vendored in `firmware/`, builds reproducibly with XC32 4.45 (headless `firmware/tools/build.py`, validated byte-identical to MPLAB X), **nothing flashed yet**; the machine still runs the official release 1.0.
 
-**Firmware state (2026-12-29, night):** Treecut 1.8.0 confirmed on the machine; 1.8.1 being flashed.
+**Firmware state (2026-12-29, night):** Treecut **1.8.1** (build `26122907`) on the machine and confirmed (1.8.0 confirmed before). No firmware update pending; next candidate: real job cancel and pause button (1.9).
 
 **Update (2026-12-29, night, later):** full 12 inch width for both tools (computed: 343 mm carriage range minus tool offset), service view can move to an entered position, machine buttons shown as Power / Matte / Logo / Pause.
 

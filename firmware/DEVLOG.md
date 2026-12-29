@@ -673,3 +673,7 @@ User: show the offsets between the tools, from zero to the mat, and the light se
 User: Treecut 1.8.0 runs without problems (connect, homing, drawing). v1.8.1 (`$130` = 345) is being flashed; to check: `$I` = `[FW:1.8.1:26122907]`, `$$` shows `$130=345.000`, `$H` as before.
 - Sensor offset (owner, same day): every Maker 1 is built the same, so vitro's X -23 mm is taken as valid (no "not measured" mark); Y = 44 mm like the tools (owner's estimate). `SENSOR_OFFSET_MM = (-23, 44)` in `geometry.py`.
 - Correction (owner): the sensor offset is +23, not -23. The sensor sits between blade and pen, and homing zeroes X at the left stop, so a negative position cannot exist. Vitro's code confirms it: it scans at blade X + 24.8 (simulator), i.e. the carriage goes further right, as for the pen. Their "23 mm right of the blade" had been read the wrong way round. Offsets: blade 0, sensor 23, pen 38 (X); all Y 44. The offsets live only in the app (`geometry.py`); the firmware works in machine coordinates and `T0`/`T1` only select the holder's Z motor.
+
+## v1.8.1 confirmed (2026-12-29)
+
+User: Treecut 1.8.1 runs. The app log `studio/logs/serial_20261229_135939.log` shows `[FW:1.8.1:26122907]` on connect (`$$` was not sent, so `$130=345` was not read back from the machine).
