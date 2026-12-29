@@ -506,7 +506,7 @@ export default function App() {
               ? `Design ${formatLength(visibleBox.w, unit)} × ${formatLength(visibleBox.h, unit)}`
               : 'Kein Design'}
         </span>
-        <span>{settings.tool === 'pen' ? 'Stift' : 'Messer'} · {
+        <span>{settings.tool === 'pen' ? 'Stift (A)' : 'Messer (B)'} · {
           { slow: 'Langsam', normal: 'Normal', fast: 'Schnell' }[settings.speed_mode]
         }</span>
         <span className="flex-1" />

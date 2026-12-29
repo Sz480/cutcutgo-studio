@@ -145,7 +145,7 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
     }
     setMoveMsg(await moveTo(x, y))
   }
-  const toolText = position.tool_state === 'up' ? 'oben' : position.tool_state === 'pen' ? 'Stift unten' : 'Messer unten'
+  const toolText = position.tool_state === 'up' ? 'oben' : position.tool_state === 'pen' ? 'Stift unten (A)' : 'Messer unten (B)'
   const pad = (label: string, dx: number, dy: number, title: string) => (
     <button className={padBtn} disabled={off} title={title} aria-label={title}
       onClick={() => jog(dx * stepMm, dy * stepMm)}><PadIcon>{label}</PadIcon></button>
@@ -176,8 +176,8 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
         <div className="flex flex-col gap-1.5 flex-1 min-w-0">
           <span className="text-xs text-neutral-400">Werkzeug: {toolText}</span>
           <button className={cardBtn} disabled={off} onClick={() => setTool('up')}>Hoch</button>
-          <button className={cardBtn} disabled={off} onClick={() => setTool('pen')}>Stift ab</button>
-          <button className={cardBtn} disabled={off} onClick={() => setTool('blade')}>Messer ab</button>
+          <button className={cardBtn} disabled={off} onClick={() => setTool('pen')}>Stift ab (A)</button>
+          <button className={cardBtn} disabled={off} onClick={() => setTool('blade')}>Messer ab (B)</button>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -246,23 +246,11 @@ function GeometryCard() {
               <tr className="text-neutral-500"><th className="text-left font-normal pb-1">mm</th><th className="text-right font-normal px-2 pb-1">X</th><th className="text-right font-normal pl-2 pb-1">Y</th></tr>
             </thead>
             <tbody>
-              {row('Messer', 'rechter Halter', mm1(g.tools.blade.x_mm), mm1(g.tools.blade.y_mm))}
-              {row('Stift', 'linker Halter', mm1(g.tools.pen.x_mm), mm1(g.tools.pen.y_mm))}
-              {row('Farbsensor', 'am Schlitten', mm1(g.sensor.x_mm), g.sensor.y_mm == null ? '–' : mm1(g.sensor.y_mm), g.sensor.source)}
+              {row('Messer', 'Halter B (rechts)', mm1(g.tools.blade.x_mm), mm1(g.tools.blade.y_mm))}
+              {row('Farbsensor', 'zwischen B und A', mm1(g.sensor.x_mm), g.sensor.y_mm == null ? '–' : mm1(g.sensor.y_mm), g.sensor.source)}
+              {row('Stift', 'Halter A (links)', mm1(g.tools.pen.x_mm), mm1(g.tools.pen.y_mm))}
             </tbody>
           </table>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt className="text-neutral-400">Stift → Messer</dt>
-            <dd className="text-neutral-200">{mm1(g.pen_to_blade_mm)} mm, der Stift sitzt links vom Messer</dd>
-            <dt className="text-neutral-400">Messer → Sensor</dt>
-            <dd className="text-neutral-200">{mm1(g.sensor_to_blade_mm)} mm</dd>
-            <dt className="text-neutral-400">Sensor → Stift</dt>
-            <dd className="text-neutral-200">{mm1(g.pen_to_sensor_mm)} mm (der Sensor sitzt zwischen Messer und Stift)</dd>
-            <dt className="text-neutral-400">Fahrweg X</dt>
-            <dd className="text-neutral-200">0 … {mm1(g.x_travel_mm)} mm bis zum Anschlag, genutzt bis {mm1(g.x_jog_max_mm)} mm</dd>
-            <dt className="text-neutral-400">Arbeitsbreite</dt>
-            <dd className="text-neutral-200">{mm1(Math.min(g.tools.blade.usable_width_mm, g.tools.pen.usable_width_mm))} mm (ganze 12-Zoll-Matte, Stift und Messer)</dd>
-          </dl>
         </div>
       )}
     </Card>

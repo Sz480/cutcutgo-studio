@@ -32,7 +32,7 @@ export function SettingsPanel({ settings, mediaPresets, onChange }: Props) {
       <Section title="Werkzeug">
         <Segmented
           value={settings.tool}
-          options={[{ value: 'pen', label: 'Stift (links)' }, { value: 'blade', label: 'Messer (rechts)' }]}
+          options={[{ value: 'pen', label: 'Stift (Halter A)', title: 'Linker Halter, von Cricut mit A beschriftet' }, { value: 'blade', label: 'Messer (Halter B)', title: 'Rechter Halter, von Cricut mit B beschriftet' }]}
           onChange={v => set('tool', v as CutSettings['tool'])}
         />
       </Section>
