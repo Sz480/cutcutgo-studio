@@ -501,3 +501,10 @@ User: take over what makes sense and let it be tested. Chosen (all report/diagno
 - Sign of the encoder position: a positive GRBL move makes `rel_pos` smaller (the servo drives `-rel_pos` towards positive counts; `$DIRECTION_INVERT_MASK` is 0 in `DEFAULTS_GENERIC`), 94.08 / 233.12 counts per mm.
 - Built headless (XC32 4.45, DFP 1.5.259): hex sha256 `8ceb469b33c9f99d3907b457f88a7cc8f1d618f2da577eff41f38f45ddc01e53`, `releases/v1.3.0_build-id-26122901_flash-me.uf2` (628 blocks, sha256 `fad98b2f8bcef1b07876105f0078647dc81a4be5f807dcc8e16c1639a1bd940c`). Disassembly: `Timer1Handler` and `CHANGE_NOTICE_Handler` prologues `ori k1,k1,0x400` (IPL 1) as before; non-default vectors only Timer1, USB_FS, CHANGE_NOTICE.
 - To test: see `firmware/RELEASE_NOTES.md` and the test list in the session; record `$I2C`, `$SN` (light off/on, white/black), `?` with `Enc` after `$H` and jogging, `Pn` per button, `$LOAD` idle and right after a job.
+
+## v1.3.0 on the machine (2026-12-29)
+
+Data `studio/logs/serial_20261229_085805.log`. User: tests 1-4 fine (buttons/homing/USB, `$I` = `[FW:1.3.0:26122901]`, `$I2C`, `$SN`, encoder position follows jogging).
+- `$I2C` = `[I2C:SCL=1,SDA=1,found=44]`: the ISL29125 answers, bus idle high.
+- `$SN` (range 10000 lux): light off, in the room about 160/180/90, covered about 7/7/4. **Light on, white paper: about R 13900-14400, G 16500-17100, B 12800-13300; black marker: about R 1700, G 2000, B 1600.** Green contrast white/black about 8:1, no saturation (max 65535): the range is right for print-then-cut. A reading right after switching the light shows a mix of old and new channels (the sensor converts the three colours one after another, about 100 ms each): wait a moment after `$LIGHT` before reading.
+- Sensor confirmed. Not tested yet: `Pn` per button, `$LOAD` (both optional).
