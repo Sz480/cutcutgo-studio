@@ -1,10 +1,14 @@
-// Project files (*.ccgproj): the objects on the mat plus the job settings, as JSON.
+// Project files (*.tcproj; *.ccgproj from CutCutGo Studio still open): the objects on the mat plus the
+// job settings, as JSON.
 import type { CutSettings, PathList } from '../types'
 import { newId, type DocObject, type ObjectSource } from './document'
 
-export const PROJECT_FORMAT = 'cutcutgo-studio-project'
+export const PROJECT_FORMAT = 'treecut-studio-project'
+/** Format name of the files written before the rebranding (CutCutGo Studio): read as the same format. */
+export const LEGACY_PROJECT_FORMAT = 'cutcutgo-studio-project'
 export const PROJECT_VERSION = 1
-export const PROJECT_EXT = 'ccgproj'
+export const PROJECT_EXT = 'tcproj'
+export const LEGACY_PROJECT_EXT = 'ccgproj'
 
 interface ProjectFile {
   format: string
@@ -51,7 +55,9 @@ export function parseProject(text: string): { objects: DocObject[]; settings: Pa
   } catch {
     throw new ProjectError('Die Datei ist kein gültiges Projekt (kein JSON).')
   }
-  if (!data || data.format !== PROJECT_FORMAT) throw new ProjectError('Die Datei ist kein CutCutGo-Studio-Projekt.')
+  if (!data || (data.format !== PROJECT_FORMAT && data.format !== LEGACY_PROJECT_FORMAT)) {
+    throw new ProjectError('Die Datei ist kein Treecut-Studio-Projekt.')
+  }
   if (typeof data.version !== 'number' || data.version > PROJECT_VERSION) {
     throw new ProjectError('Das Projekt stammt aus einer neueren App-Version.')
   }

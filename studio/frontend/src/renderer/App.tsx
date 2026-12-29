@@ -11,6 +11,7 @@ import { DEFAULT_TEXT, layoutText } from './design/text'
 import { CUT_WIDTH_MM } from './view/units'
 import { parseProject, serializeProject, ProjectError } from './doc/project'
 import { applyTheme, isThemeMode, loadThemeMode, saveThemeMode, type ThemeMode } from './theme'
+import { AboutDialog } from './brand/AboutDialog'
 import { useDevice } from './hooks/useDevice'
 import { useJob } from './hooks/useJob'
 import { useImport } from './hooks/useImport'
@@ -31,7 +32,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'machine', label: 'Maschine' },
 ]
 const PX_PER_MM_100 = 96 / 25.4
-const SERVICE_KEY = 'cutcutgo.serviceEnabled.v1'
+const SERVICE_KEY = 'treecut.serviceEnabled.v1'
 
 /** Name of a text object: its first line, shortened. */
 function textName(text: string): string {
@@ -300,7 +301,7 @@ export default function App() {
     const res = await window.electron.ipcRenderer.invoke('project:save', {
       content: serializeProject(st.objects, settings),
       path: saveAs ? null : project.path,
-      name: project.name?.replace(/\.ccgproj$/i, '') ?? fileName ?? 'Projekt',
+      name: project.name?.replace(/\.(tcproj|ccgproj)$/i, '') ?? fileName ?? 'Projekt',
     }) as { ok: boolean; path?: string; name?: string; error?: string; canceled?: boolean }
     if (res.ok) {
       setProject({ path: res.path ?? null, name: res.name ?? null })
@@ -341,6 +342,11 @@ export default function App() {
   }, [confirmDiscard])
 
   // Application menu (File / Edit). Inside a text field, undo and select-all act on the text.
+  // Help > Über Treecut Studio
+  const [aboutOpen, setAboutOpen] = useState(false)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+  useEffect(() => { if (aboutOpen) api.health().then(h => setAppVersion(h.version)).catch(() => {}) }, [aboutOpen])
+
   const menuActions = useRef<Record<string, () => void>>({})
   menuActions.current = {
     new: newProject,
@@ -352,6 +358,7 @@ export default function App() {
     redo: () => dispatch({ type: 'redo' }),
     'select-all': () => dispatch({ type: 'select', ids: docRef.current.objects.map(o => o.id) }),
     duplicate,
+    about: () => setAboutOpen(true),
   }
   useEffect(() => {
     return window.electron.ipcRenderer.on('menu', (_e: unknown, action: string) => {
@@ -361,6 +368,7 @@ export default function App() {
         document.execCommand(action === 'select-all' ? 'selectAll' : action)
         return
       }
+      if (action === 'about') { menuActions.current.about?.(); return }
       if (modeRef.current !== 'design' && ['undo', 'redo', 'select-all', 'duplicate'].includes(action)) return
       menuActions.current[action]?.()
     })
@@ -376,7 +384,7 @@ export default function App() {
   )
   const hasDesign = !!visibleBox
   // name of the saved project; "Unbenannt" (in the top bar) until it is saved once
-  const titleName = project.name?.replace(/\.ccgproj$/i, '') ?? null
+  const titleName = project.name?.replace(/\.(tcproj|ccgproj)$/i, '') ?? null
 
   return (
     <div className="flex flex-col h-screen bg-neutral-950 text-neutral-100">
@@ -532,6 +540,10 @@ export default function App() {
         />
       )}
 
+      {aboutOpen && (
+        <AboutDialog appVersion={appVersion} firmwareVersion={deviceStatus.connected ? (deviceStatus.firmware_version ?? 'Entwicklungsstand') : null}
+          onClose={() => setAboutOpen(false)} />
+      )}
     </div>
   )
 }

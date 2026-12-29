@@ -252,7 +252,7 @@ class DeviceService:
             except (ValueError, Exception) as exc:
                 self._device = None
                 self.port = None
-                raise RuntimeError(f"No CutCutGo device found: {exc}") from exc
+                raise RuntimeError(f"Keine Maschine gefunden (Cricut Maker mit Treecut-Firmware): {exc}") from exc
             self._read_firmware_info(self._device)
 
     def _read_firmware_info(self, d: "CricutMaker") -> None:

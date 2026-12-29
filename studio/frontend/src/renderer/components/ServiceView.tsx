@@ -132,7 +132,7 @@ function MachineCard({ machine, disabled }: { machine: TeachPanelState; disabled
 
 // ── colour sensor ($SN) ──────────────────────────────────────────────────────
 
-const SENSOR_KEY = 'cutcutgo.serviceSensor.v1'
+const SENSOR_KEY = 'treecut.serviceSensor.v1'
 const SN_MAX = 65535
 
 /**
@@ -257,7 +257,7 @@ const PARAMS: { key: keyof ServoAxisParams; label: string; help: string }[] = [
   { key: 'ki', label: 'ki', help: 'Integralanteil (0 = aus)' },
 ]
 
-const SERVO_OPEN_KEY = 'cutcutgo.serviceServoOpen.v1'
+const SERVO_OPEN_KEY = 'treecut.serviceServoOpen.v1'
 function ServoCard({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<ServoSettings | null>(null)
   const [defaults, setDefaults] = useState<{ x: ServoAxisParams; y: ServoAxisParams } | null>(null)

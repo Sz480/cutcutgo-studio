@@ -9,7 +9,7 @@
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type EffectiveTheme = 'dark' | 'light'
 
-export const THEME_KEY = 'cutcutgo.theme.v1'
+export const THEME_KEY = 'treecut.theme.v1'
 export function isThemeMode(v: unknown): v is ThemeMode {
   return v === 'dark' || v === 'light' || v === 'system'
 }

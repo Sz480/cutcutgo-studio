@@ -3,7 +3,7 @@ import type { CutSettings } from './types'
 import type { Unit } from './view/units'
 
 // Job settings survive an app restart. Stored per browser profile (Electron userData).
-const KEY = 'cutcutgo.settings.v1'
+const KEY = 'treecut.settings.v1'
 
 /** Saved settings merged over the defaults; unknown or wrongly typed fields are dropped. */
 export function loadSettings(storage: Pick<Storage, 'getItem'> | null = safeStorage()): CutSettings {
@@ -32,7 +32,7 @@ export function saveSettings(s: CutSettings, storage: Pick<Storage, 'setItem'> |
   }
 }
 
-const UNIT_KEY = 'cutcutgo.unit.v1'
+const UNIT_KEY = 'treecut.unit.v1'
 
 /** Display unit; inch by default, like the mats. */
 export function loadUnit(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Unit {

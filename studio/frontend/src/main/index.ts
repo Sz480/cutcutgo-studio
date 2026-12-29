@@ -61,14 +61,16 @@ ipcMain.handle('svg:flattenText', async (_event, svgContent: string) => {
 let mainWindow: BrowserWindow | null = null
 
 // ── Project files ────────────────────────────────────────────────────────────
-const PROJECT_FILTERS = [{ name: 'CutCutGo-Projekt', extensions: ['ccgproj'] }]
+const PROJECT_FILTERS = [{ name: 'Treecut-Projekt', extensions: ['tcproj'] }]
+// opening also accepts projects of CutCutGo Studio (the app's former name)
+const OPEN_FILTERS = [{ name: 'Treecut-Projekt', extensions: ['tcproj', 'ccgproj'] }]
 
 ipcMain.handle('project:save', async (_e, args: { content: string; path?: string | null; name?: string }) => {
   let target = args.path ?? null
   if (!target) {
     const r = await dialog.showSaveDialog(mainWindow!, {
       title: 'Projekt speichern',
-      defaultPath: `${args.name || 'Projekt'}.ccgproj`,
+      defaultPath: `${args.name || 'Projekt'}.tcproj`,
       filters: PROJECT_FILTERS,
     })
     if (r.canceled || !r.filePath) return { ok: false, canceled: true }
@@ -85,7 +87,7 @@ ipcMain.handle('project:save', async (_e, args: { content: string; path?: string
 ipcMain.handle('project:open', async () => {
   const r = await dialog.showOpenDialog(mainWindow!, {
     title: 'Projekt öffnen',
-    filters: PROJECT_FILTERS,
+    filters: OPEN_FILTERS,
     properties: ['openFile'],
   })
   if (r.canceled || r.filePaths.length === 0) return { ok: false, canceled: true }
@@ -107,7 +109,8 @@ function createWindow(): void {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'CutCutGo Studio',
+    title: 'Treecut Studio',
+    icon: join(__dirname, '../../resources', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     backgroundColor: '#0a0a14',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -131,7 +134,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(async () => {
-  electronApp.setAppUserModelId('com.cutcutgo.studio')
+  electronApp.setAppUserModelId('com.treecut.studio')
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
   try {
@@ -206,6 +209,10 @@ app.whenReady().then(async () => {
             click: item => mainWindow?.webContents.send('service:set', item.checked),
           },
         ],
+      },
+      {
+        label: 'Hilfe',
+        submenu: [{ label: 'Über Treecut Studio', click: send('about') }],
       },
     ])
   )

@@ -1,4 +1,5 @@
 import type { DeviceStatus } from '../types'
+import { WordMark } from '../brand/BrandLogo'
 import { Segmented, btnCls } from './ui'
 
 type JobState = 'idle' | 'previewing' | 'sending' | 'done' | 'error'
@@ -59,7 +60,10 @@ export function TopBar({
 
   return (
     <header className="flex items-center gap-3 h-12 px-3 bg-neutral-900 border-b border-neutral-800 text-neutral-100">
-      <span className="font-semibold tracking-tight">CutCutGo Studio</span>
+      <span className="flex items-end gap-1.5 select-none" title="Treecut Studio">
+        <WordMark className="h-7 text-neutral-50" />
+        <span className="text-sm font-medium text-neutral-400 leading-none pb-[3px]">Studio</span>
+      </span>
       <div className="w-px h-6 bg-neutral-800" />
 
       {/* Project: name and the file actions that belong to it */}
@@ -72,7 +76,7 @@ export function TopBar({
         <button onClick={onNew} className={fileBtn} title="Neues, leeres Projekt (Strg+N)">
           <FileIcon d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6" />Neu
         </button>
-        <button onClick={onOpenProject} className={fileBtn} title="Gespeichertes Projekt (.ccgproj) öffnen (Strg+O)">
+        <button onClick={onOpenProject} className={fileBtn} title="Gespeichertes Projekt (.tcproj) öffnen (Strg+O)">
           <FileIcon d="M3 7h6l2 2h10v10H3z" />Öffnen
         </button>
         <button onClick={onSave} className={fileBtn} title="Projekt speichern (Strg+S), Speichern unter: Strg+Umschalt+S">

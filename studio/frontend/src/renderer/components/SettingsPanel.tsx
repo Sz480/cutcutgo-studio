@@ -88,7 +88,7 @@ function advancedDefaults(): Pick<CutSettings, AdvancedKey> {
   return d
 }
 
-const OPEN_KEY = 'cutcutgo.settingsAdvancedOpen.v1'
+const OPEN_KEY = 'treecut.settingsAdvancedOpen.v1'
 
 /** Small (i) button; shows its explanation below the title while switched on. */
 function InfoButton({ open, onClick, about }: { open: boolean; onClick: () => void; about: string }) {

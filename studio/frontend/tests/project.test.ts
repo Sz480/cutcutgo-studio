@@ -20,8 +20,14 @@ describe('project files', () => {
 
   it('rejects other files with a clear message', () => {
     expect(() => parseProject('nope')).toThrow(ProjectError)
-    expect(() => parseProject('{"format":"x"}')).toThrow(/kein CutCutGo/)
-    expect(() => parseProject('{"format":"cutcutgo-studio-project","version":99,"objects":[]}')).toThrow(/neueren/)
+    expect(() => parseProject('{"format":"x"}')).toThrow(/kein Treecut/)
+    expect(() => parseProject('{"format":"treecut-studio-project","version":99,"objects":[]}')).toThrow(/neueren/)
+  })
+
+  it('writes the Treecut format and still reads CutCutGo Studio projects', () => {
+    expect(JSON.parse(serializeProject([], DEFAULT_SETTINGS)).format).toBe('treecut-studio-project')
+    const old = parseProject('{"format":"cutcutgo-studio-project","version":1,"settings":{"tool":"pen"},"objects":[]}')
+    expect(old.settings.tool).toBe('pen')
   })
 
   it('repairs bad object fields', () => {

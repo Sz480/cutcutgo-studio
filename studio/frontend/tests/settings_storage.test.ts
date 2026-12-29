@@ -27,7 +27,7 @@ describe('settings storage', () => {
 
   it('fills fields missing in old saved data and drops bad values', () => {
     const st = memStore()
-    st.setItem('cutcutgo.settings.v1', JSON.stringify({ tool: 'pen', speed_mode: 'turbo', multipass: 'x', foo: 1 }))
+    st.setItem('treecut.settings.v1', JSON.stringify({ tool: 'pen', speed_mode: 'turbo', multipass: 'x', foo: 1 }))
     const s = loadSettings(st)
     expect(s.tool).toBe('pen')
     expect(s.speed_mode).toBe('normal')
@@ -37,7 +37,7 @@ describe('settings storage', () => {
 
   it('survives corrupt JSON', () => {
     const st = memStore()
-    st.setItem('cutcutgo.settings.v1', '{nope')
+    st.setItem('treecut.settings.v1', '{nope')
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS)
   })
 })

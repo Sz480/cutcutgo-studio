@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
     svc.disconnect()
 
 
-app = FastAPI(title="CutCutGo-Studio API", version=APP_VERSION, lifespan=lifespan)
+app = FastAPI(title="Treecut Studio API", version=APP_VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

@@ -1,7 +1,8 @@
 {
-  "name": "cutcutgo-studio",
+  "name": "treecut-studio",
+  "productName": "Treecut Studio",
   "version": "1.0.0",
-  "description": "Standalone CutCutGo design and cutting application",
+  "description": "Treecut Studio: design, draw and cut with a Cricut Maker 1 running the Treecut firmware",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

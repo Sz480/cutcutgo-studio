@@ -20,7 +20,7 @@ export const SPEED_MODES: { value: SpeedMode; label: string; factor: number }[] 
 export interface CutSettings {
   media: number           // 1–11
   tool: 'blade' | 'pen'
-  speed: number           // unused by the CutcutGo firmware (kept for old settings)
+  speed: number           // unused by the firmware (kept for old settings)
   speed_mode: SpeedMode   // job speed: $VF 0.8 / 1.0 / 1.2
   pressure: number        // 0–18; 0 = media default
   lift: number            // mm the tool is raised while travelling (0.5–8)
@@ -78,7 +78,7 @@ export interface DeviceStatus {
   version?: string
   port?: string
   firmware_build?: number | null
-  firmware_version?: string | null      // CutcutGo release X.Y.Z, the only version shown in the app
+  firmware_version?: string | null      // firmware release X.Y.Z, the only version shown in the app
   sensor_firmware?: boolean             // carriage light and colour sensor ($LIGHT, $SN, 1.2.0+)
   mat_firmware?: boolean                // firmware keeps the mat state, has $MAT (1.1.0+)
   servo?: boolean                       // firmware with servo drive (build >= 26122724)
