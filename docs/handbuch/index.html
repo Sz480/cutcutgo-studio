@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treecut Handbuch · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html" class="active" aria-current="page">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Treecut Handbuch</h1>
+<p><strong>Treecut</strong> macht aus einem Cricut Maker 1 einen freien Plotter und Schneideplotter: ohne Konto, ohne Cloud
+und ohne Design Space. Es besteht aus zwei Teilen:</p>
+<ul>
+  <li><strong>Treecut-Firmware</strong> auf der Maschine: steuert die Motoren als Servo (ruhig und genau), kennt die Matte,
+    die Tasten, die Lampe und den Farbsensor am Schlitten.</li>
+  <li><strong>Treecut Studio</strong> auf dem Computer: Entwürfe anlegen (SVG, Bilder, Formen, Text), auf der Matte platzieren
+    und zeichnen oder schneiden.</li>
+</ul>
+
+<div class="callout warn">
+  <strong>Bitte zuerst lesen</strong>
+  <p>Die Installation ist ein Eingriff in die Maschine: Gehäuse anbohren, eine Stiftleiste anlöten und mit einem
+  Programmiergerät den Bootloader aufspielen. Danach ist die Cricut-Firmware dauerhaft gelöscht, Design Space
+  funktioniert nicht mehr. Treecut läuft nur auf einer bestimmten Hauptplatine des Maker 1.</p>
+</div>
+
+<h2 id="so-geht-es-los">So geht es los</h2>
+<div class="cards">
+  <a href="voraussetzungen.html"><b>1. Voraussetzungen</b><span>Passt die Hauptplatine? Was brauche ich?</span></a>
+  <a href="bootloader.html"><b>2. Bootloader</b><span>Einmalig: Maschine vorbereiten und Bootloader aufspielen.</span></a>
+  <a href="firmware.html"><b>3. Firmware</b><span>Treecut-Firmware per USB aufspielen, aktualisieren, zurück.</span></a>
+  <a href="app.html"><b>4. Treecut Studio</b><span>App einrichten, starten und mit der Maschine verbinden.</span></a>
+  <a href="erste-schritte.html"><b>5. Erste Zeichnung</b><span>Matte, Entwurf, Material, Vorschau, zeichnen.</span></a>
+  <a href="probleme.html"><b>6. Hilfe bei Problemen</b><span>Keine Verbindung, rote LED, ungenaue Linien.</span></a>
+</div>
+
+<h2 id="woher-treecut-kommt">Woher Treecut kommt</h2>
+<p>Treecut baut auf <a href="https://github.com/virtualabs/cutcutgo">CutcutGo</a> von Damien „virtualabs“ Cauquil auf,
+der die Maschine als Erster von Design Space befreit hat. Von dort stammen der Bootloader, die Grundlage der Firmware
+und der Gerätetreiber. Treecut hat die Motorsteuerung durch eine Servo-Regelung ersetzt und Matte, Tasten, Sensor und
+die App ergänzt. Bis Dezember 2026 hieß das Projekt selbst noch „CutCutGo Studio“.</p>
+</article>
+<nav class="pager"><span></span><a class="next" href="voraussetzungen.html">1. Voraussetzungen →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

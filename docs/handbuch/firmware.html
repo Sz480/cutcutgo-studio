@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treecut-Firmware aufspielen und aktualisieren · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html" class="active" aria-current="page">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Treecut-Firmware aufspielen und aktualisieren</h1>
+<p>Mit dem Bootloader wird jede Firmware einfach per USB aufgespielt: die Maschine meldet sich als USB-Laufwerk, und
+man kopiert eine <code>.uf2</code>-Datei darauf. Genauso funktionieren Updates und der Weg zurück.</p>
+
+<h2 id="welche-datei">Welche Datei?</h2>
+<p>Die Treecut-Firmware liegt im Projekt unter <code>firmware/releases/</code>:</p>
+<ul>
+  <li><code>treecut-v1.8.0_build-id-26122906_flash-me.uf2</code> ist die aktuelle Version (Beispiel; immer die neueste
+    <code>treecut-v…</code>-Datei nehmen),</li>
+  <li><code>v1.7.0_…</code> bzw. <code>v1.6.0_…</code> sind die Vorgänger zum Zurückgehen,</li>
+  <li><code>0_official-1.0_ROLLBACK.uf2</code> ist die Original-Firmware CutcutGo 1.0.</li>
+</ul>
+<p>Was sich von Version zu Version geändert hat, steht in <code>firmware/RELEASE_NOTES.md</code>.</p>
+
+<h2 id="firmware-aufspielen">Firmware aufspielen</h2>
+<ol class="steps">
+  <li>
+    <p>Maschine mit dem USB-Kabel am Computer anschließen und ausschalten.</p>
+    <figure class="small"><img src="img/buttons-off.jpg" alt="Bedienfeld mit den Tasten Power und Pause">
+      <figcaption>Die zwei Tasten für den nächsten Schritt: Power (oben) und Pause (rechts).</figcaption></figure>
+  </li>
+  <li>
+    <p><strong>Pause</strong> gedrückt halten und dabei <strong>Power</strong> lang drücken. Die Power-Taste leuchtet
+    <strong>rot</strong>, die Matten-Taste darunter <strong>weiß</strong>: der Bootloader wartet auf eine Firmware.</p>
+    <figure class="small"><img src="img/buttons-msd-on.jpg" alt="Bedienfeld im Bootloader: Power rot, Matten-Taste weiß">
+      <figcaption>Bootloader bereit: Power rot, Matten-Taste weiß.</figcaption></figure>
+  </li>
+  <li>
+    <p>Auf dem Computer erscheint ein USB-Laufwerk namens <strong>CutcutGo</strong> (der Bootloader stammt aus dem
+    CutcutGo-Projekt und behält seinen Namen).</p>
+    <figure class="medium"><img src="img/msd-device.png" alt="USB-Laufwerk CutcutGo im Explorer"></figure>
+  </li>
+  <li>
+    <p>Die <code>.uf2</code>-Datei auf dieses Laufwerk kopieren. Die Tasten blinken, dann startet die Maschine neu und
+    das Laufwerk verschwindet.</p>
+    <div class="callout"><p>Windows meldet eventuell, dass das Laufwerk unerwartet entfernt wurde. Das ist normal, die
+    Firmware ist trotzdem vollständig aufgespielt.</p></div>
+  </li>
+  <li>
+    <p><strong>Power</strong> lang drücken: die Power-Taste leuchtet <strong>weiß</strong>, die Firmware läuft.</p>
+    <figure class="small"><img src="img/app-running.jpg" alt="Bedienfeld mit weißer Power-Taste">
+      <figcaption>Firmware läuft: Power weiß.</figcaption></figure>
+  </li>
+</ol>
+
+<h2 id="version-prüfen">Version prüfen</h2>
+<p>In Treecut Studio steht die Firmware-Version oben rechts neben der Maschine, sobald sie verbunden ist, und unter
+<strong>Hilfe › Über Treecut Studio</strong>. Im Terminal des Service-Bereichs zeigt der Befehl <code>$I</code> die genaue
+Version samt Build, zum Beispiel <code>[FW:1.8.0:26122906]</code>. Im Windows-Geräte-Manager heißt die Maschine
+„Treecut (Cricut Maker 1)“.</p>
+
+<h2 id="update-und-zurück">Update und zurück</h2>
+<p>Ein Update ist dasselbe wie oben, nur mit der neueren Datei. Zurück geht es mit der älteren Datei oder mit
+<code>0_official-1.0_ROLLBACK.uf2</code> zur Original-CutcutGo-Firmware. Der Bootloader bleibt dabei immer erhalten.</p>
+<div class="callout warn"><p>Nur <code>.uf2</code>-Dateien kopieren. Eine <code>.hex</code>-Datei aus einem eigenen Build
+ist nicht für den Bootloader gedacht.</p></div>
+</article>
+<nav class="pager"><a class="prev" href="bootloader.html">← 2. Bootloader (einmalig)</a><a class="next" href="app.html">4. Treecut Studio einrichten →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

@@ -46,11 +46,16 @@ export function AboutDialog({ appVersion, firmwareVersion, onClose }: {
             Danach geht jedes Update per USB: Pause gedrückt halten und einschalten, die UF2-Datei auf das Laufwerk
             „CutcutGo“ kopieren.
           </p>
-          <p className="mt-1.5">
-            Anleitung:{' '}
-            <a className="text-blue-400 underline" href="https://virtualabs.github.io/cutcutgo/setup.html" target="_blank" rel="noreferrer">
-              virtualabs.github.io/cutcutgo/setup.html
-            </a>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <button className="rounded bg-neutral-700 px-2.5 py-1 text-neutral-100 hover:bg-neutral-600"
+              onClick={() => window.electron.ipcRenderer.send('help:open', 'voraussetzungen.html')}>
+              Schritt für Schritt im Handbuch
+            </button>
+            <span>Original:{' '}
+              <a className="text-blue-400 underline" href="https://virtualabs.github.io/cutcutgo/setup.html" target="_blank" rel="noreferrer">
+                CutcutGo-Anleitung
+              </a>
+            </span>
           </p>
         </section>
         <div className="mt-5 space-y-2 text-xs text-neutral-400">

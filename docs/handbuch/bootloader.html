@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bootloader aufspielen (einmalig) · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html" class="active" aria-current="page">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Bootloader aufspielen (einmalig)</h1>
+<p>Der Bootloader ist ein kleines Programm auf dem Mikrocontroller, mit dem sich danach jede Firmware per USB aufspielen
+lässt. Er kommt aus dem CutcutGo-Projekt und wird <strong>nur einmal</strong> aufgespielt, mit einem Programmer über den
+Debug-Anschluss der Hauptplatine. Alle späteren Updates gehen ohne Programmer (siehe
+<a href="firmware.html">Firmware aufspielen</a>).</p>
+
+<div class="callout warn">
+  <strong>Vorher</strong>
+  <p>Netzstecker ziehen, bevor das Gehäuse geöffnet wird. Prüfen, dass die Hauptplatine wirklich
+  <code>ATH-84-112-X3</code> ist (<a href="voraussetzungen.html">Voraussetzungen</a>).</p>
+</div>
+
+<h2 id="maschine-vorbereiten">Maschine vorbereiten</h2>
+<ol class="steps">
+  <li>
+    <p>Gehäuse unten öffnen und an der Stelle des Debug-Anschlusses ein Loch in den Gehäuseboden bohren, damit der
+    Anschluss später von außen erreichbar ist.</p>
+    <figure class="medium"><img src="img/cutting-hole.jpg" alt="Loch im Gehäuseboden des Cricut Maker">
+      <figcaption>Das Loch im Gehäuseboden, darunter liegt der Debug-Anschluss.</figcaption></figure>
+  </li>
+  <li>
+    <p>Hauptplatine ausbauen und auf ihrer Unterseite eine 6-polige Stiftleiste an den Debug-Anschluss löten.</p>
+    <figure class="medium"><img src="img/debug-connector.jpg" alt="Stiftleiste auf der Unterseite der Hauptplatine">
+      <figcaption>Die 6-polige Stiftleiste auf der Unterseite der Hauptplatine (oben links im Bild).</figcaption></figure>
+  </li>
+  <li>
+    <p>Hauptplatine wieder einbauen, festschrauben und die Maschine zusammensetzen.</p>
+    <figure class="medium"><img src="img/debug-pcb-installed.jpg" alt="Hauptplatine im Gehäuseboden verschraubt">
+      <figcaption>Die Platine sitzt wieder im Gehäuseboden, die Stiftleiste zeigt zum Loch.</figcaption></figure>
+  </li>
+</ol>
+
+<h2 id="bootloader-aufspielen">Bootloader aufspielen</h2>
+<ol class="steps">
+  <li><p><a href="https://www.microchip.com/en-us/tools-resources/develop/mplab-x-ide">MPLAB X</a> installieren
+    (dabei ist MPLAB IPE) und die Bootloader-Datei
+    <a href="https://github.com/virtualabs/cutcutgo-bl/releases/tag/v2.0">cutcutgo-bl v2.0</a> (HEX) herunterladen.</p></li>
+  <li>
+    <p>Den Programmer (SNAP oder PICkit 3) mit 6 Kabeln an die Stiftleiste anschließen.</p>
+    <figure class="medium"><img src="img/connect-snap.jpg" alt="Microchip SNAP am Debug-Anschluss">
+      <figcaption>Ein Microchip SNAP am Debug-Anschluss der Maschine.</figcaption></figure>
+  </li>
+  <li>
+    <p>Programmer per USB an den Computer stecken und <strong>MPLAB IPE</strong> starten.</p>
+    <figure class="medium"><img src="img/mplab-ipe-first-step.png" alt="MPLAB IPE nach dem Start"></figure>
+  </li>
+  <li>
+    <p>In MPLAB IPE:</p>
+    <ul>
+      <li>links auf <strong>Operate</strong> klicken,</li>
+      <li>Familie <strong>32-bit MCUs (PIC32)</strong> wählen,</li>
+      <li>Gerät <strong>PIC32MX470F512L</strong> wählen,</li>
+      <li>unter <em>Tool</em> den Programmer wählen (fehlt er, die USB-Verbindung prüfen),</li>
+      <li>auf <strong>Connect</strong> klicken. Danach heißt die Schaltfläche <strong>Disconnect</strong>.</li>
+    </ul>
+    <figure class="medium"><img src="img/mplab-ipe-second-step.png" alt="MPLAB IPE mit dem Programmer verbunden"></figure>
+  </li>
+  <li>
+    <p>Bei <strong>Source</strong> auf <strong>Browse</strong> klicken, die Bootloader-HEX-Datei wählen und auf
+    <strong>Program</strong> klicken.</p>
+    <figure class="medium"><img src="img/mplab-ipe-third-step.png" alt="Auswahl der HEX-Datei in MPLAB IPE"></figure>
+  </li>
+  <li>
+    <p>MPLAB IPE zeigt den Ablauf im Ausgabefenster. Endet er ohne Fehler, ist der Bootloader drauf.</p>
+    <figure class="medium"><img src="img/mplab-ipe-fourth-step.png" alt="Ausgabe von MPLAB IPE nach dem Programmieren"></figure>
+  </li>
+  <li><p>Programmer abziehen. Weiter mit <a href="firmware.html">Firmware aufspielen</a>.</p></li>
+</ol>
+</article>
+<nav class="pager"><a class="prev" href="voraussetzungen.html">← 1. Voraussetzungen</a><a class="next" href="firmware.html">3. Firmware aufspielen →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

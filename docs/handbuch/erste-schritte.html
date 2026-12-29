@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erste Schritte: zeichnen und schneiden · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html" class="active" aria-current="page">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Erste Schritte: zeichnen und schneiden</h1>
+<h2 id="die-oberfläche">Die Oberfläche</h2>
+<ul>
+  <li><strong>Oberleiste</strong>: Projekt (neu, öffnen, speichern), <strong>Vorschau</strong>, die grüne Schaltfläche
+    <strong>Zeichnen</strong> bzw. <strong>Schneiden</strong> und rechts die Maschine mit <strong>Verbinden</strong>.</li>
+  <li><strong>Werkzeugleiste links</strong>: <strong>Einfügen</strong> (SVG oder Bild), <strong>Formen</strong>,
+    <strong>Text</strong> und <strong>Ansicht</strong> (ganze Matte zeigen).</li>
+  <li><strong>Mitte</strong>: die Matte mit Linealen. Objekte lassen sich ziehen, an der Ecke skalieren und drehen.</li>
+  <li><strong>Seitenleiste rechts</strong> mit drei Reitern: <strong>Design</strong> (Objekte, Position, Größe),
+    <strong>Material</strong> (Werkzeug, Material, Geschwindigkeit) und <strong>Maschine</strong> (Matte).</li>
+</ul>
+
+<h2 id="zeichnen-in-sechs-schritten">Zeichnen in sechs Schritten</h2>
+<ol class="steps">
+  <li><p><strong>Werkzeug einsetzen.</strong> Einen Stift in den linken Halter, ein Messer in den rechten Halter.</p></li>
+  <li><p><strong>Material auf die Matte</strong>, oben links an die Ecke der Matte legen.</p></li>
+  <li><p><strong>Matte einziehen</strong>: mit der Matten-Taste an der Maschine oder im Reiter <strong>Maschine</strong>
+    mit <strong>▲ Einziehen</strong>. Beides benutzt denselben Zustand; beim Ausschalten wird die Matte immer ausgeworfen.</p></li>
+  <li><p><strong>Entwurf anlegen</strong>: über <strong>Einfügen</strong> eine SVG-Datei oder ein Bild laden
+    (<kbd>Strg</kbd>+<kbd>I</kbd>), eine <strong>Form</strong> wählen oder <strong>Text</strong> schreiben. Für den Stift
+    eignen sich die Einlinienschriften, fürs Messer die Umrissschriften.</p></li>
+  <li><p><strong>Material einstellen</strong> (Reiter Material): Werkzeug <em>Stift (links)</em> oder
+    <em>Messer (rechts)</em>, die Materialvorgabe und die Geschwindigkeit:</p>
+    <table>
+      <thead><tr><th>Geschwindigkeit</th><th>Bahn</th><th>wofür</th></tr></thead>
+      <tbody>
+        <tr><td>Langsam</td><td>25 mm/s</td><td>feine Details, kleine Schrift, Messer</td></tr>
+        <tr><td>Normal</td><td>35 mm/s</td><td>der Standard</td></tr>
+        <tr><td>Schnell</td><td>40 mm/s</td><td>einfache Formen, Entwürfe</td></tr>
+      </tbody>
+    </table>
+    <p>Unter <strong>Erweiterte Einstellungen</strong> stehen die Werkzeughöhe (<em>Absenkung</em>, <em>Abheben beim
+    Verfahren</em>), Versatz, Durchgänge und die Reihenfolge der Wege.</p></li>
+  <li><p><strong>Vorschau</strong> zeigt die Wege so, wie sie an die Maschine gehen. Passt alles, auf
+    <strong>Zeichnen</strong> (bzw. <strong>Schneiden</strong>) klicken. Die Maschine fährt zuerst in die Ausgangslage und
+    arbeitet dann den Auftrag ab.</p></li>
+</ol>
+
+<h2 id="nach-dem-auftrag">Nach dem Auftrag</h2>
+<p>Die Matte bleibt eingezogen. Mit <strong>▼ Ausfahren</strong> oder der Matten-Taste kommt sie heraus.
+Das Projekt mit <kbd>Strg</kbd>+<kbd>S</kbd> speichern.</p>
+
+<div class="callout warn">
+  <strong>Abbrechen</strong>
+  <p><strong>Abbrechen</strong> in der Oberleiste stoppt das Senden und hebt das Werkzeug an. Die bereits in der Maschine
+  gespeicherten Bewegungen laufen aber noch zu Ende (wenige Zentimeter). Ein sofortiges Anhalten ist geplant.</p>
+</div>
+</article>
+<nav class="pager"><a class="prev" href="app.html">← 4. Treecut Studio einrichten</a><a class="next" href="probleme.html">6. Hilfe bei Problemen →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

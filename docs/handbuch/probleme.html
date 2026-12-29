@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfe bei Problemen · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html" class="active" aria-current="page">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Hilfe bei Problemen</h1>
+<h2 id="die-app-findet-die-maschine-nicht">Die App findet die Maschine nicht</h2>
+<ul>
+  <li>Ist die Maschine eingeschaltet und leuchtet Power <strong>weiß</strong>? Rot heißt: sie ist im Bootloader
+    (siehe unten).</li>
+  <li>USB-Kabel direkt am Computer einstecken, nicht über einen Hub.</li>
+  <li>Hat ein anderes Programm die Verbindung offen (Terminal, zweite Treecut-Instanz)? Schließen und erneut
+    <strong>Verbinden</strong>.</li>
+  <li>Im Windows-Geräte-Manager muss unter <em>Anschlüsse (COM &amp; LPT)</em> ein Gerät erscheinen
+    („Treecut (Cricut Maker 1)“ bzw. ein USB-Serielles Gerät).</li>
+</ul>
+
+<h2 id="power-leuchtet-rot">Power leuchtet rot</h2>
+<ul>
+  <li><strong>Rot, Matten-Taste weiß</strong>: der Bootloader wartet auf eine Firmware. Entweder eine
+    <code>.uf2</code>-Datei kopieren (<a href="firmware.html">Firmware aufspielen</a>) oder, wenn das ungewollt war,
+    die Maschine ausschalten (notfalls Netzstecker ziehen) und ohne die Pause-Taste wieder einschalten.</li>
+  <li><strong>Rot während des Betriebs</strong>: die Firmware hat einen Fehler gemeldet. Maschine aus- und wieder
+    einschalten. Im Terminal nie <kbd>Strg</kbd>+<kbd>X</kbd>, <code>!</code> oder <code>$X</code> senden: diese Befehle
+    führen bei dieser Firmware genau dazu (die App blockiert sie im Terminal).</li>
+</ul>
+
+<h2 id="die-app-startet-nicht-richtig-oder-reagiert-nicht">Die App startet nicht richtig oder reagiert nicht</h2>
+<p>App schließen und neu starten. Treecut Studio beendet dabei einen hängengebliebenen Hintergrunddienst selbst.</p>
+
+<h2 id="linien-sind-versetzt-oder-schließen-nicht">Linien sind versetzt oder schließen nicht</h2>
+<ul>
+  <li>Lag das Material oben links an der Ecke der Matte? Rutscht die Matte unter den Rollen (alte, wenig klebende Matte)?</li>
+  <li>Bei vielen Details oder kleiner Schrift die Geschwindigkeit auf <strong>Langsam</strong> stellen.</li>
+</ul>
+
+<h2 id="der-stift-zeichnet-nicht-oder-zu-schwach">Der Stift zeichnet nicht oder zu schwach</h2>
+<p>Unter <strong>Material › Erweiterte Einstellungen › Werkzeughöhe</strong> die <em>Absenkung</em> etwas erhöhen.
+Prüfen, ob der Stift im <strong>linken</strong> Halter sitzt und das Werkzeug <em>Stift (links)</em> gewählt ist.</p>
+
+<h2 id="zurück-zu-einer-älteren-firmware">Zurück zu einer älteren Firmware</h2>
+<p>Ältere Treecut-Versionen und die Original-CutcutGo-Firmware lassen sich jederzeit wieder aufspielen, siehe
+<a href="firmware.html#update-und-zurück">Update und zurück</a>.</p>
+
+<h2 id="weitere-informationen">Weitere Informationen</h2>
+<ul>
+  <li>alle Befehle der Firmware: <code>firmware/COMMANDS.md</code> im Projekt</li>
+  <li>Änderungen je Firmware-Version: <code>firmware/RELEASE_NOTES.md</code></li>
+  <li>das Original-Projekt: <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a></li>
+</ul>
+</article>
+<nav class="pager"><a class="prev" href="erste-schritte.html">← 5. Erste Zeichnung</a><span></span></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

@@ -70,6 +70,8 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 
 **Status 2e (2026-12-29): rebranding to Treecut Studio.** Word mark in the top bar, app icon, Help > Über Treecut Studio (versions, credits), `.tcproj` files (`.ccgproj` still open), settings keys `treecut.*` with a one-time copy of the old ones (`storageMigration.ts`).
 
+**Status 2f (2026-12-29): handbook.** `docs/handbuch/` (German, plain HTML in the Treecut look, light/dark, works as GitHub Pages site): Willkommen, Voraussetzungen (board table with photos), Bootloader, Firmware, Treecut Studio, Erste Zeichnung, Hilfe bei Problemen. Installation chapters and images after the CutcutGo documentation (MIT). Opens with Hilfe › Handbuch (F1, own window, web links go to the browser) or in the browser; Über Treecut Studio links to it. Built by `docs/handbuch/_quelle/build.py`.
+
 ## Phase 3: design features
 
 - Text for pens with single-line fonts (Hershey); outline fonts for cutting.

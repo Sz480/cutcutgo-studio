@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voraussetzungen: passt meine Maschine? · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html" class="active" aria-current="page">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Voraussetzungen: passt meine Maschine?</h1>
+<p>Treecut läuft nur auf einem <strong>Cricut Maker 1</strong> (Modell <code>CXPL301</code>) mit der Hauptplatine
+<strong><code>ATH-84-112-X3</code></strong> und dem Mikrocontroller <code>PIC32MX470F512L</code>. Der Maker 1 wurde mit
+verschiedenen Platinen gebaut; die anderen haben einen anderen Chip und werden (noch) nicht unterstützt.</p>
+
+<h2 id="welche-platine-habe-ich">Welche Platine habe ich?</h2>
+<p>Sicher weiß man es erst mit geöffnetem Gehäuse: die Bezeichnung steht auf der Hauptplatine. Einen Hinweis gibt der
+erste Buchstabe der Seriennummer auf dem Typenschild: Maschinen mit <code>Q</code> hatten die passende Platine,
+Maschinen mit <code>T</code> nicht.</p>
+
+<table>
+  <thead><tr><th>Maschine</th><th>Seriennr.</th><th>Hauptplatine</th><th>Foto</th><th>Chip</th><th>Treecut</th></tr></thead>
+  <tbody>
+    <tr><td>Maker 1 (CXPL301)</td><td>Q</td><td><code>ATH-84-112-X3</code></td>
+      <td><a href="img/ATH-84-112-X3.jpg"><img src="img/ATH-84-112-X3.jpg" alt="Hauptplatine ATH-84-112-X3"></a></td>
+      <td>PIC32MX470F512L</td><td class="yes">ja</td></tr>
+    <tr><td>Maker 1 (CXPL301)</td><td>?</td><td><code>ATH-84-100-X12</code></td>
+      <td><a href="img/ATH-84-100-X12.jpg"><img src="img/ATH-84-100-X12.jpg" alt="Hauptplatine ATH-84-100-X12"></a></td>
+      <td>anderer PIC</td><td class="no">nein</td></tr>
+    <tr><td>Maker 1 (CXPL301)</td><td>T</td><td><code>ATH-84-113-X1</code></td>
+      <td><a href="img/ATH-84-113-X1.jpg"><img src="img/ATH-84-113-X1.jpg" alt="Hauptplatine ATH-84-113-X1"></a></td>
+      <td>PIC32MK1024MCF100</td><td class="no">nein</td></tr>
+    <tr><td>Maker 3 (CXPL303)</td><td>M</td><td><code>SCM-84-100-X7</code></td>
+      <td><a href="img/SCM-84-100-X7.jpg"><img src="img/SCM-84-100-X7.jpg" alt="Hauptplatine SCM-84-100-X7"></a></td>
+      <td>PIC32MK1024MCF100</td><td class="no">nein</td></tr>
+  </tbody>
+</table>
+<p>Explore, Joy und Venture haben eine ganz andere Elektronik und sind nicht vorgesehen.</p>
+
+<h2 id="was-man-braucht">Was man braucht</h2>
+<h3>Für die einmalige Installation des Bootloaders</h3>
+<ul>
+  <li>einen <strong>Programmer</strong> für PIC32: Microchip <strong>SNAP</strong> oder <strong>PICkit 3</strong></li>
+  <li><strong>MPLAB X</strong> von Microchip (kostenlos); gebraucht wird nur das Programm <strong>MPLAB IPE</strong></li>
+  <li>eine <strong>6-polige Stiftleiste</strong> (Raster 2,54 mm), Lötkolben und 6 Verbindungskabel</li>
+  <li>einen Bohrer oder Stufenbohrer für das Loch im Gehäuseboden, Schraubendreher</li>
+  <li>die Bootloader-Datei <a href="https://github.com/virtualabs/cutcutgo-bl/releases/tag/v2.0">cutcutgo-bl v2.0</a> (HEX)</li>
+</ul>
+<h3>Danach, für Treecut</h3>
+<ul>
+  <li>ein USB-Kabel zwischen Maschine und Computer</li>
+  <li>einen Windows-Computer für Treecut Studio</li>
+  <li>die Treecut-Firmware als UF2-Datei (im Projekt unter <code>firmware/releases/</code>)</li>
+</ul>
+
+<div class="callout danger">
+  <strong>Kein Weg zurück zu Cricut</strong>
+  <p>Mit dem Bootloader wird die Cricut-Firmware gelöscht. Sie lässt sich nicht wiederherstellen; Design Space und
+  Cricut-Updates funktionieren danach nicht mehr. Zwischen Treecut und der Original-CutcutGo-Firmware kann man aber
+  jederzeit per USB hin und her wechseln.</p>
+</div>
+</article>
+<nav class="pager"><a class="prev" href="index.html">← Willkommen</a><a class="next" href="bootloader.html">2. Bootloader (einmalig) →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>

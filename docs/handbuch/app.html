@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treecut Studio einrichten und starten · Treecut</title>
+<link rel="icon" href="assets/treecut-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü">
+<header class="topbar">
+  <label for="nav-toggle" class="burger" aria-hidden="true">☰</label>
+  <a href="index.html" class="topbar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"></a>
+  <span class="topbar-sub">Handbuch</span>
+</header>
+<nav class="sidebar">
+  <a href="index.html" class="sidebar-logo"><img src="assets/treecut-logo-white.svg" alt="Treecut"><span>Handbuch</span></a>
+  <ul>
+    <li><a href="index.html">Willkommen</a></li>
+    <li><a href="voraussetzungen.html">1. Voraussetzungen</a></li>
+    <li><a href="bootloader.html">2. Bootloader (einmalig)</a></li>
+    <li><a href="firmware.html">3. Firmware aufspielen</a></li>
+    <li><a href="app.html" class="active" aria-current="page">4. Treecut Studio einrichten</a></li>
+    <li><a href="erste-schritte.html">5. Erste Zeichnung</a></li>
+    <li><a href="probleme.html">6. Hilfe bei Problemen</a></li>
+  </ul>
+  <p class="sidebar-note">Für den Cricut Maker 1 mit der Hauptplatine ATH-84-112-X3.</p>
+</nav>
+<main class="content">
+<article>
+<h1>Treecut Studio einrichten und starten</h1>
+<p>Treecut Studio ist eine Desktop-App für Windows. Sie wird derzeit direkt aus dem Projektordner gestartet; ein
+Installationsprogramm gibt es noch nicht.</p>
+
+<h2 id="einmal-einrichten">Einmal einrichten</h2>
+<p>Gebraucht werden <a href="https://git-scm.com/">Git</a>, <a href="https://www.python.org/downloads/">Python 3.11</a> und
+<a href="https://nodejs.org/">Node.js</a>.</p>
+<ol class="steps">
+  <li><p>Das Projekt mit Git auf den Computer holen (klonen) und in einer PowerShell in den Projektordner wechseln.</p></li>
+  <li><p>Python-Umgebung anlegen und die Pakete installieren:</p>
+<pre><code>py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r studio\backend\requirements.txt</code></pre></li>
+  <li><p>Die Pakete der Oberfläche installieren:</p>
+<pre><code>cd studio\frontend
+npm ci</code></pre></li>
+</ol>
+
+<h2 id="starten">Starten</h2>
+<p>Im Projektordner <code>.\run.ps1</code> ausführen (oder in <code>studio\frontend</code> den Befehl <code>npm run dev</code>).
+Die App startet ihren Hintergrunddienst selbst und beendet ihn beim Schließen wieder.</p>
+
+<h2 id="mit-der-maschine-verbinden">Mit der Maschine verbinden</h2>
+<ol class="steps">
+  <li><p>Maschine per USB anschließen und einschalten (Power weiß).</p></li>
+  <li><p>Oben rechts auf <strong>Verbinden</strong> klicken. Danach steht dort die Firmware-Version.</p></li>
+</ol>
+<div class="callout"><p>Nur ein Programm kann die Maschine gleichzeitig nutzen. Ein anderes Programm mit offener
+Verbindung (zum Beispiel ein serielles Terminal) vorher schließen.</p></div>
+
+<h2 id="gut-zu-wissen">Gut zu wissen</h2>
+<ul>
+  <li><strong>Ansicht › Farbschema</strong>: Dunkel, Hell oder wie das System.</li>
+  <li><strong>Extras › Service-Bereich anzeigen</strong> (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>T</kbd>): manuelle
+    Bedienung, Farbsensor, Regler-Einstellungen und ein Terminal. Für den normalen Betrieb nicht nötig.</li>
+  <li><strong>Hilfe › Handbuch</strong> (<kbd>F1</kbd>) öffnet dieses Handbuch, <strong>Hilfe › Über Treecut Studio</strong>
+    zeigt Versionen und Herkunft.</li>
+  <li>Projekte werden als <code>.tcproj</code> gespeichert; ältere <code>.ccgproj</code>-Projekte aus CutCutGo Studio
+    lassen sich weiter öffnen.</li>
+</ul>
+</article>
+<nav class="pager"><a class="prev" href="firmware.html">← 3. Firmware aufspielen</a><a class="next" href="erste-schritte.html">5. Erste Zeichnung →</a></nav>
+<footer>
+  <p>Treecut Studio und Treecut-Firmware. Installationsschritte und Bilder nach der
+  <a href="https://virtualabs.github.io/cutcutgo/">CutcutGo-Dokumentation</a> von Damien „virtualabs“ Cauquil (MIT-Lizenz),
+  angepasst für Treecut.</p>
+  <p>Kein Produkt von Cricut, Inc. „Cricut“ und „Cricut Maker“ sind Marken ihres Inhabers.</p>
+</footer>
+</main>
+</body>
+</html>
