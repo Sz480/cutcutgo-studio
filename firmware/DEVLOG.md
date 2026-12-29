@@ -567,3 +567,18 @@ Test plan (one drawing, e.g. the star, always our controller `$VM=1`; per step: 
 3. X 150, Y 100, 700, 450, 70 %; factor 6 (150 mm/s).
 4. X 200, Y 125, 800, 500, 80 %; factor 8 (200 mm/s) = vitro-servo's values.
 Stop at the first step that draws visibly worse, sounds worse than 2-3, raises Xerr/Yerr clearly or ends with a fault; the last good step becomes the new default.
+
+## v1.5.0 speed test (2026-12-29)
+
+Data `studio/logs/serial_20261229_095035.log`, the star, our controller, backend restarted first (the old backend process from 09:30 had kept running and did not know `/api/service/limits`; the app reused it).
+
+| run | `$VA` (vx, vy, ax, ay, umax) | `$VF` | path speed | invalid X / Y transitions in the job | user (1 = like the original) |
+|---|---|---|---|---|---|
+| 1 | 50, 50, 300, 300, 45 | 2 | 50 mm/s | 0 / 6 | 1-2 |
+| 2 | 100, 75, 500, 400, 55 | 4 | 100 mm/s (Y max 75) | 17 / 46 | 2 |
+| 3 | 150, 100, 700, 450, 70 | 6 | 150 mm/s (Y max 100) | 5 / **663** | 3, slight loss of quality |
+| 4 | not run | | | | |
+
+User: the controller itself copes with every speed (no fault, no alarm); quality drops slightly from run 3 on.
+
+Reading: the quality drop goes with the invalid Y transitions (6 -> 46 -> 663). Each one is a lost encoder edge, so the servo's idea of Y drifts from the real Y: that is a drawing error, not a control problem. Y has 233 counts/mm: at 100 mm/s the edges come every 43 us. The change-notification (encoder) interrupt has the **same priority (1) as Timer1**, whose tick takes up to about 200 us (`$LOAD` peak 18-20 %); during a tick the encoder interrupt waits, and two edges of the same channel in that time lose one. vitro-servo runs the encoder interrupt at priority 7 for exactly this reason ("never late, or edges are lost"). So the next limit is not the controller but the encoder interrupt priority (the Build 23 topic, to be done the careful way), or a shorter tick.
