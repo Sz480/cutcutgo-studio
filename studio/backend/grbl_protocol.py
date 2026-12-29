@@ -14,10 +14,10 @@ MIN_SERVO_BUILD = 26122724
 
 # Job speed choice -> $VF factor on the programmed feed. The app sends F10, which the firmware
 # clamps to F1500 = 25 mm/s: path speed = 25 mm/s x factor.
-# 1.6.0+ (encoders above the servo tick): 25 / 35 / 50 mm/s. Faster was tested (up to 150 mm/s)
+# 1.6.0+ (encoders above the servo tick): 25 / 35 / 40 mm/s (fast was 50 in 1.7.0, quality dropped). Faster was tested (up to 150 mm/s)
 # and loses quality (steps in curves), see firmware/DEVLOG.md.
 QUALITY_SPEED_FIRMWARE = (1, 6, 0)
-SPEED_FACTORS_QUALITY: dict[str, float] = {"slow": 1.0, "normal": 1.4, "fast": 2.0}
+SPEED_FACTORS_QUALITY: dict[str, float] = {"slow": 1.0, "normal": 1.4, "fast": 1.6}
 
 SPEED_FACTORS: dict[str, float] = {
     "slow": 0.8,
@@ -114,7 +114,7 @@ def sensor_supported(release: str | None) -> bool:
 
 
 def speed_factor(speed_mode: str, release: str | None) -> float:
-    """$VF for a speed choice: 25/35/50 mm/s on 1.6.0+, 20/25/30 mm/s before."""
+    """$VF for a speed choice: 25/35/40 mm/s on 1.6.0+, 20/25/30 mm/s before."""
     t = release_tuple(release)
     table = SPEED_FACTORS_QUALITY if (t is not None and t >= QUALITY_SPEED_FIRMWARE) else SPEED_FACTORS
     return table[speed_mode]

@@ -625,3 +625,7 @@ App:
 - Tests: 166 backend tests green (removed tests of removed functions; new: sensor poll skipped while moving, `$VG` without `VM=`, speed factors, shutdown endpoint).
 
 Test on the machine: buttons, homing, USB, `$I` = `[FW:1.7.0:26122905]`, `$VA` = `[VA:50.0,50.0,300,300,45.0]`, `?` has no `Pn:P` any more; the heart with Normal (35 mm/s) and Schnell (50 mm/s): curves without steps? Close the app and start it again: the service view must work at once (no old backend).
+
+## 1.7.0 on the machine: "Schnell" lowered to 40 mm/s (2026-12-29)
+
+User: at "Schnell" (50 mm/s) the quality already drops. App only (no new firmware): Langsam / Normal / Schnell = 25 / 35 / 40 mm/s (`$VF` 1.0 / 1.4 / 1.6) from firmware 1.6.0 on. The firmware limit stays 50 mm/s as the ceiling for the terminal (`$VF`, `$VA`).

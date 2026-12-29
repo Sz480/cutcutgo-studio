@@ -30,7 +30,7 @@ GRBL's own `Pn:` (probe and limit pins of the AVR original) is switched off sinc
 | `$SN`, `$SN=0`, `$SN=1` | `[SN:<r>,<g>,<b>,<light>,<range>]` or `[SN:ERR=nak]` | colour sensor (ISL29125), range 0 = 375 lux, 1 = 10000 lux (default). Only when idle (`error:8` otherwise). |
 | `$VG` | `[VG:d0x,kffx,kpx,kix,d0y,kffy,kpy,kiy,VF=<f>]` | servo controller settings and the job speed factor |
 | `$VP=<8 values>` | `[VP:...]` | set the servo gains (d0, kff, kp, ki for X, then Y) until power-off |
-| `$VF=<f>` | `[VF:<f>]` | job speed factor 0.5..8: path speed = 25 mm/s x f. The app sets 1.0 / 1.4 / 2.0 (Langsam / Normal / Schnell) before every job. |
+| `$VF=<f>` | `[VF:<f>]` | job speed factor 0.5..8: path speed = 25 mm/s x f. The app sets 1.0 / 1.4 / 1.6 (Langsam / Normal / Schnell = 25 / 35 / 40 mm/s) before every job. |
 | `$VA`, `$VA=vx,vy,ax,ay,umax` | `[VA:50.0,50.0,300,300,45.0]` | servo limits: top speed X/Y (mm/s), acceleration X/Y (mm/s^2), drive limit (%), until power-off. Terminal only. |
 | `$POS` | `[POS:X rel=.. th=.. Y rel=.. th=.. Xerr=.. Yerr=..]` | encoder counters; `Xerr`/`Yerr` = invalid encoder transitions since power-on |
 | `$$`, `$#`, `$G`, `$N`, `$RST=...`, `$J=...`, `$C` | | standard GRBL 1.1 |

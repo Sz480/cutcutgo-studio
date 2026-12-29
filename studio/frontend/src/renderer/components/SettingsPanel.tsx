@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS, MAT_SIZES, SPEED_MODES } from '../types'
 const SPEED_HINT: Record<string, string> = {
   slow: '25 mm/s (ältere Firmware: 20 mm/s)',
   normal: '35 mm/s (ältere Firmware: 25 mm/s)',
-  fast: '50 mm/s (ältere Firmware: 30 mm/s)',
+  fast: '40 mm/s (ältere Firmware: 30 mm/s)',
 }
 import { Field, Section, Segmented, inputCls } from './ui'
 
