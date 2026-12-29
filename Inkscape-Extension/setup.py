@@ -16,7 +16,7 @@ with open(path.join(this_directory, '..', 'README.md'), encoding='utf-8') as f:
 m = re.match(r'(.*)\s+<(.*)>', __author__)
 
 
-setup(name='inkscape-cutcutgo',
+setup(name='inkscape-treecut',
       version=__version__,
       description='Inkscape extension for driving a Cricut Maker 1',
       author=m.groups()[0],
@@ -31,8 +31,8 @@ setup(name='inkscape-cutcutgo',
       #               glob.glob('misc/*') +
       #               glob.glob('misc/*/*')),
 
-      packages=['cutcutgo'],
-      package_dir={'cutcutgo': '../cutcutgo'},
+      packages=['treecut'],
+      package_dir={'treecut': '../treecut'},
       license='GPL-2.0',
       classifiers=[
           'License :: OSI Approved :: GNU General Public License v2 (GPLv2)',

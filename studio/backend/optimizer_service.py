@@ -7,10 +7,10 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 # StrategyMinTraveling exposes a module-level sort() function (no class).
-import cutcutgo.StrategyMinTraveling as _smt  # type: ignore[import]
+import treecut.StrategyMinTraveling as _smt  # type: ignore[import]
 
 # Strategy.py contains class MatFree with an apply() method.
-from cutcutgo.Strategy import MatFree  # type: ignore[import]
+from treecut.Strategy import MatFree  # type: ignore[import]
 
 from studio.backend.models import CutSettings, PathList
 

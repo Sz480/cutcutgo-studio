@@ -12,7 +12,7 @@ _REPO_ROOT = Path(__file__).parent.parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from cutcutgo.Cutcutgo import CricutMaker, JobCancelled  # type: ignore[import]
+from treecut.Treecut import CricutMaker, JobCancelled  # type: ignore[import]
 
 from studio.backend.serial_log import SerialTranscript
 from studio.backend import grbl_protocol as gp

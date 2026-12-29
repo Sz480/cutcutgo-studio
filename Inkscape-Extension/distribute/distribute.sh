@@ -10,7 +10,7 @@ test "$VERSION" = "$INX_VERSION" || ( echo "Error: python source and .inx versio
 
 
 
-name=inkscape-cutcutgo
+name=inkscape-treecut
 if [ -d $name ]
 then
 	echo "Removing leftover files"
@@ -20,7 +20,7 @@ echo "Copying contents ..."
 mkdir $name
 cp ../README.md $name/README
 cp ../LICENSE* $name/
-cp -a ../cutcutgo $name/
+cp -a ../treecut $name/
 cp ../sendto_cricut.py ../*.inx $name/
 cp -a ../locale $name/
 

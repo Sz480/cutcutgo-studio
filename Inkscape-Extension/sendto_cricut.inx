@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<inkscape-extension translationdomain="inkscape-cutcutgo" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+<inkscape-extension translationdomain="inkscape-treecut" xmlns="http://www.inkscape.org/namespace/inkscape/extension">
   <name>Send to Cricut</name>
-  <id>com.github.fablabnbg.inkscape-cutcutgo.sendto_cricut</id>
+  <id>com.github.fablabnbg.inkscape-treecut.sendto_cricut</id>
   <dependency type="extension">org.inkscape.output.svg.inkscape</dependency>
   <dependency type="executable" location="inx">sendto_cricut.py</dependency>
   <param name="active-tab" type="notebook">
@@ -131,7 +131,7 @@ Always use the least amount of blade possible.
       <label>Correct value for the Cricut blade is 0.9mm</label>
     </page>
     <page name='about' gui-text='About'>
-      <label translatable="no">inkscape-cutcutgo extension</label>
+      <label translatable="no">inkscape-treecut extension (based on inkscape-cutcutgo)</label>
       <label translatable="no" appearance="url" indent="1">https://github.com/virtualabs/inkscape-cutcutgo</label>
       <label translatable="no">by Damien Cauquil [dcauquil@gmail.com] and contributors</label>
       <label translatable="no">based on inkscape-silhouette by Jürgen Weigert [juergen@fabmail.org] and contributors</label>

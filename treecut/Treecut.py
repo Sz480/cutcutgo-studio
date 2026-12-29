@@ -1,9 +1,9 @@
-# Driver for Cricut Maker 1 devices running CutcutGo
+# Driver for Cricut Maker 1 devices running the Treecut firmware (based on CutcutGo, virtualabs)
 # 
 # Roadmap
 # -------
 #
-# [ ] Automatic detection of CutcutGo firmware 
+# [ ] Automatic detection of the Treecut firmware
 
 import math
 import os
@@ -615,7 +615,7 @@ class CricutMaker:
 
   def get_version(self):
     """Retrieve the firmware version string from the device."""
-    return 'CutcutGo v1.0'
+    return 'Treecut'
 
   def set_boundary(self, top, left, bottom, right):
     """ Sets boundary box """

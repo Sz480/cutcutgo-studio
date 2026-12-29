@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from studio.backend.models import CutJob, JobResponse
 from studio.backend.device_service import get_device_service, DeviceBusyError
-from cutcutgo.Cutcutgo import JobCancelled
+from treecut.Treecut import JobCancelled
 from studio.backend.optimizer_service import optimize_paths
 
 router = APIRouter()

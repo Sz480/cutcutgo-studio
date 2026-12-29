@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from cutcutgo.Cutcutgo import CricutMaker, JobCancelled, split_long_moves
+from treecut.Treecut import CricutMaker, JobCancelled, split_long_moves
 from studio.backend.device_service import (
     DeviceBusyError,
     DeviceService,

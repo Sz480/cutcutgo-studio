@@ -1,9 +1,9 @@
 # a simple makefile to pull a tar ball.
 
 PREFIX?=/usr
-DISTNAME=inkscape-cutcutgo
+DISTNAME=inkscape-treecut
 EXCL=--exclude \*.orig --exclude \*.pyc
-ALL=../README.md *.png *.sh *.rules *.py *.inx ../examples misc ../cutcutgo locale
+ALL=../README.md *.png *.sh *.rules *.py *.inx ../examples misc ../treecut locale
 VERS=$$(python3 ./sendto_cricut.py --version)
 
 ## echo python3 ./sendto_silhouette.py
@@ -44,7 +44,7 @@ dist: mo # Genearate OS specific packagings and install files (Windows, Linux Di
 install: mo # Install is used by dist or use this with this command `sudo make install` to install for all users
 	mkdir -p $(DEST)
 	@# CAUTION: cp -a does not work under fakeroot. Use cp -r instead.
-	cp -r ../cutcutgo $(DEST)
+	cp -r ../treecut $(DEST)
 	install -m 755 sendto_cricut.py $(DEST)
 	install -m 644 *.inx $(DEST)
 	cp -r locale $(LOCALE)
@@ -53,7 +53,7 @@ install: mo # Install is used by dist or use this with this command `sudo make i
 install-local: mo # Use this with `make install-local` to install just in your user account
 	mkdir -p $(DESTLOCAL)
 	@# CAUTION: cp -a does not work under fakeroot. Use cp -r instead.
-	cp -r ../cutcutgo $(DESTLOCAL)
+	cp -r ../treecut $(DESTLOCAL)
 	install -m 755 sendto_cricut.py $(DESTLOCAL)
 	install -m 644 *.inx $(DESTLOCAL)
 	cp -r locale $(DESTLOCAL)
@@ -82,17 +82,17 @@ clean: # Cleanup generated/compiled files and restore project back to nominal st
 generate_pot: # Updates Portable Object Template
 	mkdir -p po/its
 	curl -s -o po/its/inx.its https://gitlab.com/inkscape/inkscape/-/raw/master/po/its/inx.its
-	xgettext --its po/its/inx.its --no-wrap -o po/inkscape-cutcutgo.pot *.inx
-	xgettext --no-wrap -j -o po/inkscape-cutcutgo.pot sendto_cricut.py
+	xgettext --its po/its/inx.its --no-wrap -o po/inkscape-treecut.pot *.inx
+	xgettext --no-wrap -j -o po/inkscape-treecut.pot sendto_cricut.py
 
 .PHONY: update_po
 update_po: # Updates localised translation/internationalisation with any new UI language entries from the main Portable Object Template file ./po/inkscape-silhouette.pot
 	$(foreach po, $(wildcard po/*.po), \
-		msgmerge -q --update --no-wrap $(po) po/inkscape-cutcutgo.pot; )
+		msgmerge -q --update --no-wrap $(po) po/inkscape-treecut.pot; )
 
 .PHONY: mo
 mo: # Compile transations for different human languages into binary .mo file for internationalisation and localisation purposes. (e.g. ./po/de.po)
 	mkdir -p locale
 	$(foreach po, $(wildcard po/*.po), \
 		mkdir -p locale/$(basename $(notdir $(po)))/LC_MESSAGES; \
-		msgfmt -c -o locale/$(basename $(notdir $(po)))/LC_MESSAGES/inkscape-cutcutgo.mo $(po); )
+		msgfmt -c -o locale/$(basename $(notdir $(po)))/LC_MESSAGES/inkscape-treecut.mo $(po); )

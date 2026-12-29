@@ -35,7 +35,7 @@ import copy     # deepcopy
 import math     # sqrt
 import sys      # maxsize
 
-from cutcutgo.Geometry import *
+from treecut.Geometry import *
 
 
 presets = {

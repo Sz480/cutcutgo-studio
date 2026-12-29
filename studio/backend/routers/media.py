@@ -9,7 +9,7 @@ if str(_REPO_ROOT) not in sys.path:
 from fastapi import APIRouter, HTTPException
 from studio.backend.models import MediaPreset
 
-from cutcutgo.Cutcutgo import MEDIA  # type: ignore[import]
+from treecut.Treecut import MEDIA  # type: ignore[import]
 
 router = APIRouter()
 

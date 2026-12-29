@@ -2,7 +2,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Make repo-root importable so 'cutcutgo' package is on the path
+# Make repo-root importable so the 'treecut' driver package is on the path
 _REPO_ROOT = Path(__file__).parent.parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))

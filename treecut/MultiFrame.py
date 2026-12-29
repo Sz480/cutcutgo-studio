@@ -7,9 +7,9 @@ from wx.lib.embeddedimage import PyEmbeddedImage
 import xmltodict
 from collections import OrderedDict
 
-from cutcutgo.ColorSeparation import ColorSeparation
+from treecut.ColorSeparation import ColorSeparation
 
-from cutcutgo.Dialog import Dialog
+from treecut.Dialog import Dialog
 
 small_up_arrow = PyEmbeddedImage(
     "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYA"
