@@ -339,7 +339,7 @@ function ServoCard({ disabled }: { disabled: boolean }) {
           </div>
           <div className="flex flex-wrap gap-6 text-sm text-neutral-300 items-center">
             <span>Geschwindigkeitsfaktor: <b className="tabular-nums">{settings.speed_factor.toFixed(2)}</b>
-              <span className="text-neutral-500 text-xs"> (wird vor jedem Job aus „Material → Geschwindigkeit“ gesetzt)</span></span>
+              <span className="text-neutral-500 text-xs"> (wird vor jedem Job aus „Auftrag → Geschwindigkeit“ gesetzt)</span></span>
           </div>
         </>
       ) : (
