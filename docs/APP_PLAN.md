@@ -64,6 +64,8 @@ Hidden behind a switch in the settings (or a key combination); never needed for 
 
 **Status 2b (2026-12-29, firmware 1.7.0 cleanup):** the service view has the machine card (with live encoder position and pressed buttons), the colour sensor card (not polled while moving), the terminal and the servo table. Removed with their backend endpoints: test move, job analysis, encoder counters, speed test card, drive switch, pin diagnostics. Open: log viewer filter.
 
+**Status 2c (2026-12-29): colour scheme and menu.** Dark / light / follow the system (`src/renderer/theme.ts`, button in the top bar, menu Ansicht > Farbschema, remembered). The neutral/gray Tailwind scale is a set of CSS variables; the class `light` on `<html>` mirrors it, so no component had to be rewritten (`text-white` on page colours became `text-neutral-50/100`, white stays on coloured buttons; canvas rulers use `fill-/stroke-neutral-*`, the mat stays light in both schemes). The Electron menu is German: Datei, Bearbeiten, Ansicht (Farbschema, Vergrößern, Verkleinern, Originalgröße, Vollbild, in development also Entwicklerwerkzeuge), Extras (Service-Bereich). The default English Window menu (minimise, close) was dropped, the title bar does that. Not yet checked by eye in light mode: contrast of coloured badges and the canvas.
+
 ## Phase 3: design features
 
 - Text for pens with single-line fonts (Hershey); outline fonts for cutting.

@@ -28,7 +28,7 @@ function Card({ title, children, right, collapsible, open = true, onToggle }: {
       <header className="flex items-center gap-2">
         {collapsible ? (
           <button onClick={onToggle} aria-expanded={open}
-            className="flex items-center gap-2 text-sm font-semibold text-neutral-100 hover:text-white">
+            className="flex items-center gap-2 text-sm font-semibold text-neutral-100 hover:text-neutral-50">
             <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
               <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

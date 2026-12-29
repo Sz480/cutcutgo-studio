@@ -56,12 +56,12 @@ export function ImportPanel({
       <div className="bg-gray-900 border border-gray-700 rounded-lg shadow-2xl w-[800px] max-h-[90vh] flex flex-col">
 
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700">
-          <h2 className="text-white font-semibold">Bild importieren — {file.name}</h2>
-          <button onClick={onCancel} className="text-gray-400 hover:text-white text-xl leading-none">×</button>
+          <h2 className="text-neutral-50 font-semibold">Bild importieren — {file.name}</h2>
+          <button onClick={onCancel} className="text-gray-400 hover:text-neutral-50 text-xl leading-none">×</button>
         </div>
 
         <div className="flex flex-1 overflow-hidden">
-          <div className="w-56 flex-shrink-0 flex flex-col gap-4 p-4 border-r border-gray-700 overflow-y-auto text-sm text-white">
+          <div className="w-56 flex-shrink-0 flex flex-col gap-4 p-4 border-r border-gray-700 overflow-y-auto text-sm text-neutral-100">
 
             <div>
               <p className="text-gray-400 uppercase text-xs mb-2">Modus</p>
@@ -178,7 +178,7 @@ export function ImportPanel({
               )}
               {loading && (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                  <span className="text-white text-sm">Tracen…</span>
+                  <span className="text-neutral-100 text-sm">Tracen…</span>
                 </div>
               )}
               {!loading && result && result.paths.length === 0 && (
@@ -196,7 +196,7 @@ export function ImportPanel({
           <div className="flex gap-2">
             <button
               onClick={onCancel}
-              className="px-4 py-1.5 rounded bg-gray-700 hover:bg-gray-600 text-white text-sm"
+              className="px-4 py-1.5 rounded bg-gray-700 hover:bg-gray-600 text-neutral-100 text-sm"
             >
               Abbrechen
             </button>

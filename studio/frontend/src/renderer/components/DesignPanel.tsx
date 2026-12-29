@@ -186,9 +186,9 @@ function ObjectList({ objects, selected, onSelect, onUpdate, onReorder }: Props)
                 {o.visible ? '●' : '○'}
               </button>
               <span className={`flex-1 truncate ${o.visible ? '' : 'text-neutral-500 line-through'}`} title={o.name}>{o.name}</span>
-              <button className="px-1 text-neutral-400 hover:text-white" title="Nach vorne"
+              <button className="px-1 text-neutral-400 hover:text-neutral-50" title="Nach vorne"
                 onClick={e => { e.stopPropagation(); onReorder(o.id, 1) }}>▲</button>
-              <button className="px-1 text-neutral-400 hover:text-white" title="Nach hinten"
+              <button className="px-1 text-neutral-400 hover:text-neutral-50" title="Nach hinten"
                 onClick={e => { e.stopPropagation(); onReorder(o.id, -1) }}>▼</button>
             </li>
           )

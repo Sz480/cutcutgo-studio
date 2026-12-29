@@ -295,15 +295,15 @@ function Rulers({ view, w, h, unit }: { view: View; w: number; h: number; unit: 
   const label = (mm: number) => `${Math.round(mm / unitMm)}`
   return (
     <svg className="absolute inset-0 pointer-events-none" width={w + RULER} height={h + RULER}>
-      <rect x={0} y={0} width={w + RULER} height={RULER} fill="#262626" />
-      <rect x={0} y={0} width={RULER} height={h + RULER} fill="#262626" />
+      <rect x={0} y={0} width={w + RULER} height={RULER} className="fill-neutral-800" />
+      <rect x={0} y={0} width={RULER} height={h + RULER} className="fill-neutral-800" />
       {tickIndices(x0, x1, minor).map(k => {
         const t = k * minor
         const x = RULER + view.ox + t * view.scale
         return (
           <g key={`rx${k}`}>
-            <line x1={x} y1={RULER - len(t)} x2={x} y2={RULER} stroke="#737373" strokeWidth={1} />
-            {isMultiple(t, major) && <text x={x + 3} y={10} fontSize={10} fill="#a3a3a3">{label(t)}</text>}
+            <line x1={x} y1={RULER - len(t)} x2={x} y2={RULER} className="stroke-neutral-500" strokeWidth={1} />
+            {isMultiple(t, major) && <text x={x + 3} y={10} fontSize={10} className="fill-neutral-400">{label(t)}</text>}
           </g>
         )
       })}
@@ -312,17 +312,17 @@ function Rulers({ view, w, h, unit }: { view: View; w: number; h: number; unit: 
         const y = RULER + view.oy + t * view.scale
         return (
           <g key={`ry${k}`}>
-            <line x1={RULER - len(t)} y1={y} x2={RULER} y2={y} stroke="#737373" strokeWidth={1} />
+            <line x1={RULER - len(t)} y1={y} x2={RULER} y2={y} className="stroke-neutral-500" strokeWidth={1} />
             {isMultiple(t, major) && (
               // Rotated like the X labels: the number starts just after its tick (below it).
-              <text x={10} y={y + 3} fontSize={10} fill="#a3a3a3" textAnchor="end"
+              <text x={10} y={y + 3} fontSize={10} className="fill-neutral-400" textAnchor="end"
                 transform={`rotate(-90 10 ${y + 3})`}>{label(t)}</text>
             )}
           </g>
         )
       })}
-      <rect x={0} y={0} width={RULER} height={RULER} fill="#1f1f1f" />
-      <text x={4} y={14} fontSize={9} fill="#a3a3a3">{unit}</text>
+      <rect x={0} y={0} width={RULER} height={RULER} className="fill-neutral-900" />
+      <text x={4} y={14} fontSize={9} className="fill-neutral-400">{unit}</text>
     </svg>
   )
 }

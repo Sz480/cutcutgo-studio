@@ -49,10 +49,10 @@ export function MatPanel({ deviceConnected, jobBusy, jobState }: Props) {
     <button
       onClick={() => press(action)}
       disabled={disabled}
-      className={`flex-1 px-2 py-2 rounded text-white disabled:opacity-40 ${
+      className={`flex-1 px-2 py-2 rounded disabled:opacity-40 ${
         recommended === action
-          ? 'bg-blue-600 hover:bg-blue-500'
-          : 'bg-gray-600 hover:bg-gray-500'
+          ? 'bg-blue-600 hover:bg-blue-500 text-white'
+          : 'bg-gray-600 hover:bg-gray-500 text-neutral-100'
       }`}
     >
       {busy ? '…' : label}
@@ -60,7 +60,7 @@ export function MatPanel({ deviceConnected, jobBusy, jobState }: Props) {
   )
 
   return (
-    <aside className="w-full flex flex-col gap-2 text-sm text-white">
+    <aside className="w-full flex flex-col gap-2 text-sm text-neutral-100">
       <h2 className="font-semibold text-base">Matte</h2>
       <p className="text-xs text-gray-400">
         Status: <span className="text-gray-200">{MAT_STATE_LABEL[matState]}</span>
@@ -83,7 +83,7 @@ export function MatPanel({ deviceConnected, jobBusy, jobState }: Props) {
             const v = Number(e.target.value)
             if (v > 0 && v <= 50) setLoadMm(v)
           }}
-          className="w-16 bg-gray-700 rounded px-2 py-1 text-white"
+          className="w-16 bg-gray-700 rounded px-2 py-1 text-neutral-100"
         />
       </label>
 

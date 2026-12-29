@@ -153,7 +153,7 @@ function Advanced({ settings, set, onReset }: {
           <svg viewBox="0 0 16 16" aria-hidden className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${open ? 'rotate-90' : ''}`}>
             <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="text-sm font-semibold text-neutral-100 group-hover:text-white whitespace-nowrap">Erweiterte Einstellungen</span>
+          <span className="text-sm font-semibold text-neutral-100 group-hover:text-neutral-50 whitespace-nowrap">Erweiterte Einstellungen</span>
         </button>
         {changed > 0 && (
           <span className="ml-auto whitespace-nowrap text-[11px] px-1.5 py-0.5 rounded bg-amber-600/20 text-amber-300" title="Von der Vorgabe abweichende Werte">

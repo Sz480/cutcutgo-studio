@@ -1,4 +1,5 @@
 import type { DeviceStatus } from '../types'
+import { THEME_MODES, nextThemeMode, type ThemeMode } from '../theme'
 import { Segmented, btnCls } from './ui'
 
 type JobState = 'idle' | 'previewing' | 'sending' | 'done' | 'error'
@@ -24,6 +25,8 @@ interface Props {
   onModeChange: (m: 'design' | 'service') => void
   /** The Design | Service switch is only shown when the service area is switched on. */
   serviceEnabled: boolean
+  theme: ThemeMode
+  onThemeChange: (m: ThemeMode) => void
 }
 
 const fileBtn = `${btnCls} flex items-center gap-1.5 bg-transparent hover:bg-neutral-800 text-neutral-200`
@@ -52,7 +55,7 @@ const STATE_DOT: Record<string, string> = {
 
 export function TopBar({
   fileName, dirty, onSave, jobState, hasDesign, tool, device, deviceLoading, deviceError,
-  onNew, onOpenProject, onPreview, onSend, onCancel, onConnect, onDisconnect, mode, onModeChange, serviceEnabled,
+  onNew, onOpenProject, onPreview, onSend, onCancel, onConnect, onDisconnect, mode, onModeChange, serviceEnabled, theme, onThemeChange,
 }: Props) {
   const busy = jobState === 'previewing' || jobState === 'sending'
   const action = tool === 'pen' ? 'Zeichnen' : 'Schneiden'
@@ -110,6 +113,14 @@ export function TopBar({
       )}
 
       <div className="w-px h-6 bg-neutral-800" />
+
+      <button
+        onClick={() => onThemeChange(nextThemeMode(theme))}
+        className={`${btnCls} bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs`}
+        title={`Farbschema: ${THEME_MODES.find(m => m.value === theme)?.label}. Klicken zum Wechseln (Dunkel, Hell, Wie System).`}
+        aria-label="Farbschema wechseln">
+        {THEME_MODES.find(m => m.value === theme)?.icon} {THEME_MODES.find(m => m.value === theme)?.label}
+      </button>
 
       {serviceEnabled && (
         <div className="w-40">

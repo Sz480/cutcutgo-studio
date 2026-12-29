@@ -10,3 +10,43 @@ body {
   margin: 0;
   overflow: hidden;
 }
+
+/* Colour scheme: the neutral/gray scale as variables (tailwind.config.js). Dark is Tailwind's own
+   scale, `light` on <html> mirrors it (950 <-> 50, 900 <-> 100, ...). See src/renderer/theme.ts. */
+:root {
+  --n-50: 250 250 250;
+  --n-100: 245 245 245;
+  --n-200: 229 229 229;
+  --n-300: 212 212 212;
+  --n-400: 163 163 163;
+  --n-500: 115 115 115;
+  --n-600: 82 82 82;
+  --n-700: 64 64 64;
+  --n-800: 38 38 38;
+  --n-900: 23 23 23;
+  --n-950: 10 10 10;
+}
+:root.light {
+  --n-50: 10 10 10;
+  --n-100: 23 23 23;
+  --n-200: 38 38 38;
+  --n-300: 64 64 64;
+  --n-400: 82 82 82;
+  --n-500: 115 115 115;
+  --n-600: 163 163 163;
+  --n-700: 212 212 212;
+  --n-800: 229 229 229;
+  --n-900: 245 245 245;
+  --n-950: 250 250 250;
+}
+
+/* Coloured text that is bright on dark needs a darker tone on a light page. */
+:root.light .text-red-300, :root.light .text-red-400 { color: #b91c1c; }
+:root.light .text-amber-100, :root.light .text-amber-300, :root.light .text-amber-400 { color: #b45309; }
+:root.light .text-amber-500 { color: #92400e; }
+:root.light .text-green-400 { color: #15803d; }
+:root.light .text-blue-300, :root.light .text-blue-400 { color: #1d4ed8; }
+:root.light .text-orange-400 { color: #c2410c; }
+:root.light .text-yellow-400 { color: #a16207; }
+:root.light .bg-red-900\/60, :root.light .bg-red-950\/70 { background-color: rgb(254 202 202 / 0.8); }
+:root.light .border-red-900, :root.light .border-amber-900 { border-color: #fca5a5; }

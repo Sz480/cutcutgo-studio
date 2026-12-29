@@ -10,6 +10,7 @@ import { DEFAULT_SINGLE_FONT, listOutlineFonts, loadFont, type FontInfo, type Fo
 import { DEFAULT_TEXT, layoutText } from './design/text'
 import { CUT_WIDTH_MM } from './view/units'
 import { parseProject, serializeProject, ProjectError } from './doc/project'
+import { applyTheme, isThemeMode, loadThemeMode, saveThemeMode, type ThemeMode } from './theme'
 import { useDevice } from './hooks/useDevice'
 import { useJob } from './hooks/useJob'
 import { useImport } from './hooks/useImport'
@@ -82,6 +83,26 @@ export default function App() {
   useEffect(() => {
     return window.electron.ipcRenderer.on('service:set', (_e: unknown, on: boolean) => setServiceEnabled(!!on))
   }, [setServiceEnabled])
+
+  // Colour scheme: dark / light / follow the system. The menu (View > Farbschema) and the button in
+  // the top bar both end here; the main process is told so the menu radio and the window follow.
+  const [theme, setThemeState] = useState<ThemeMode>(loadThemeMode)
+  const setTheme = useCallback((m: ThemeMode) => {
+    setThemeState(m)
+    saveThemeMode(m)
+  }, [])
+  useEffect(() => {
+    const eff = applyTheme(theme)
+    window.electron.ipcRenderer.send('theme:state', theme, eff)
+    if (theme !== 'system') return
+    const mq = window.matchMedia('(prefers-color-scheme: light)')
+    const onChange = () => window.electron.ipcRenderer.send('theme:state', theme, applyTheme(theme))
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [theme])
+  useEffect(() => {
+    return window.electron.ipcRenderer.on('theme:set', (_e: unknown, m: unknown) => { if (isThemeMode(m)) setTheme(m) })
+  }, [setTheme])
 
   useEffect(() => {
     api.listMedia().then(setMediaPresets).catch(() => {})
@@ -379,6 +400,8 @@ export default function App() {
         mode={mode}
         onModeChange={setMode}
         serviceEnabled={serviceEnabled}
+        theme={theme}
+        onThemeChange={setTheme}
       />
 
       {(svgWarning || jobError) && (
@@ -424,7 +447,7 @@ export default function App() {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 className={`flex-1 py-2.5 text-sm ${
-                  tab === t.id ? 'text-white border-b-2 border-blue-500' : 'text-neutral-400 hover:text-neutral-200'
+                  tab === t.id ? 'text-neutral-50 border-b-2 border-blue-500' : 'text-neutral-400 hover:text-neutral-200'
                 }`}
               >
                 {t.label}

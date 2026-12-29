@@ -629,3 +629,4 @@ Test on the machine: buttons, homing, USB, `$I` = `[FW:1.7.0:26122905]`, `$VA` =
 ## 1.7.0 on the machine: "Schnell" lowered to 40 mm/s (2026-12-29)
 
 User: at "Schnell" (50 mm/s) the quality already drops. App only (no new firmware): Langsam / Normal / Schnell = 25 / 35 / 40 mm/s (`$VF` 1.0 / 1.4 / 1.6) from firmware 1.6.0 on. The firmware limit stays 50 mm/s as the ceiling for the terminal (`$VF`, `$VA`).
+- Confirmed: the heart with "Schnell" at 40 mm/s looks good (user). Speeds 25 / 35 / 40 mm/s stay.

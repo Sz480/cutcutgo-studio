@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, ipcMain, Menu, dialog } from 'electron'
+import { app, BrowserWindow, shell, ipcMain, Menu, dialog, nativeTheme } from 'electron'
 import { basename, join } from 'path'
 import { execFile } from 'child_process'
 import { writeFileSync, readFileSync, unlinkSync } from 'fs'
@@ -99,6 +99,7 @@ ipcMain.handle('project:open', async () => {
 
 /** Menu entries are forwarded to the page, which decides (e.g. text undo inside a field). */
 const send = (action: string) => () => mainWindow?.webContents.send('menu', action)
+const setTheme = (mode: 'dark' | 'light' | 'system') => mainWindow?.webContents.send('theme:set', mode)
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -172,8 +173,28 @@ app.whenReady().then(async () => {
           { label: 'Duplizieren', accelerator: 'CmdOrCtrl+D', click: send('duplicate') },
         ],
       },
-      { role: 'viewMenu' },
-      { role: 'windowMenu' },
+      {
+        // Own German View menu instead of Electron's default (zoom, full screen, developer tools).
+        // The default Window menu (minimise, close) is dropped: the title bar does that.
+        label: 'Ansicht',
+        submenu: [
+          {
+            label: 'Farbschema',
+            submenu: [
+              { id: 'theme-dark', label: 'Dunkel', type: 'radio', checked: true, click: () => setTheme('dark') },
+              { id: 'theme-light', label: 'Hell', type: 'radio', click: () => setTheme('light') },
+              { id: 'theme-system', label: 'Wie System', type: 'radio', click: () => setTheme('system') },
+            ],
+          },
+          { type: 'separator' },
+          { role: 'zoomIn', label: 'Vergrößern' },
+          { role: 'zoomOut', label: 'Verkleinern' },
+          { role: 'resetZoom', label: 'Originalgröße' },
+          { type: 'separator' },
+          { role: 'togglefullscreen', label: 'Vollbild' },
+          ...(is.dev ? [{ type: 'separator' as const }, { role: 'toggleDevTools' as const, label: 'Entwicklerwerkzeuge' }] : []),
+        ],
+      },
       {
         label: 'Extras',
         submenu: [
@@ -188,6 +209,15 @@ app.whenReady().then(async () => {
       },
     ])
   )
+
+  // the renderer owns the colour scheme; mirror it in the menu radio and in the native parts
+  // (window background, scroll bars, dialogs)
+  ipcMain.on('theme:state', (_e, mode: string, effective: string) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(`theme-${mode}`)
+    if (item) item.checked = true
+    nativeTheme.themeSource = mode === 'light' || mode === 'dark' ? mode : 'system'
+    mainWindow?.setBackgroundColor(effective === 'light' ? '#fafafa' : '#0a0a14')
+  })
 
   // the renderer remembers whether the service area is on; mirror it in the menu
   ipcMain.on('service:state', (_e, on: boolean) => {
