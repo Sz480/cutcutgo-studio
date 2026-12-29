@@ -1,6 +1,6 @@
-"""Builds the Treecut handbook (docs/handbuch/*.html) from the page fragments in this folder.
+"""Builds the Treecut handbook (docs/manual/*.html) from the page fragments in this folder.
 
-    python docs/handbuch/_quelle/build.py
+    python docs/manual/_source/build.py
 
 Each page is a fragment `<name>.html` (only the content). The template adds the side bar with the
 logo, the navigation, previous/next and the footer. The result is plain HTML + CSS: it opens from
@@ -23,12 +23,12 @@ FONT = ROOT / "studio" / "frontend" / "resources" / "fonts" / "montserrat"
 # file, menu title, page title
 PAGES = [
     ("index", "Willkommen", "Treecut Handbuch"),
-    ("voraussetzungen", "1. Voraussetzungen", "Voraussetzungen: passt meine Maschine?"),
+    ("requirements", "1. Voraussetzungen", "Voraussetzungen: passt meine Maschine?"),
     ("bootloader", "2. Bootloader (einmalig)", "Bootloader aufspielen (einmalig)"),
     ("firmware", "3. Firmware aufspielen", "Treecut-Firmware aufspielen und aktualisieren"),
     ("app", "4. Treecut Studio einrichten", "Treecut Studio einrichten und starten"),
-    ("erste-schritte", "5. Erste Zeichnung", "Erste Schritte: zeichnen und schneiden"),
-    ("probleme", "6. Hilfe bei Problemen", "Hilfe bei Problemen"),
+    ("first-drawing", "5. Erste Zeichnung", "Erste Schritte: zeichnen und schneiden"),
+    ("troubleshooting", "6. Hilfe bei Problemen", "Hilfe bei Problemen"),
 ]
 
 TEMPLATE = """<!doctype html>

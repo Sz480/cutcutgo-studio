@@ -8,7 +8,6 @@ Setup, everyday commands and the rules of this project. Architecture: [`ARCHITEC
 - **Interrupt changes only with a check in the disassembly**, following the rules in [`../firmware/DESIGN.md`](../firmware/DESIGN.md#rules-for-interrupt-changes) (Build 23 bricked the application).
 - **Never commit** the five files MPLAB X rewrites under `firmware/treecut.X/nbproject/` on every IDE build (host paths, line endings; `git restore firmware/treecut.X/nbproject`), nor `firmware/backup/` (git-ignored).
 - Small steps, each tested on the machine before the next. Machine tests: tool raised and no material for motor changes, hand near the power button.
-- Personal-use fonts in `studio/frontend/resources/fonts-local/` are in git only because the repository is private: remove them (and their history if needed) before anything is made public (see `studio/frontend/resources/README.md`).
 - No secrets in the repository.
 
 ## Setup (Windows)
@@ -57,12 +56,12 @@ python firmware/tools/uf2tool.py hex2uf2 firmware/build/treecut.X.production.hex
 - Disassembly check: `xc32-objdump -d` on the ELF in `firmware/build/`; see `firmware/DESIGN.md` for what to look at.
 - Release steps and versioning: `firmware/DESIGN.md`; build details, flashing and rollback: `firmware/README.md`.
 
-## Handbook
+## User manual
 
-German user handbook in `docs/handbuch/`, built from `docs/handbuch/_quelle/` (see the README there):
+German user manual in `docs/manual/`, built from `docs/manual/_source/` (see the README there):
 
 ```powershell
-python docs/handbuch/_quelle/build.py
+python docs/manual/_source/build.py
 ```
 
 Commit the generated pages together with the sources.
@@ -75,7 +74,7 @@ node scripts/brand.mjs          # SVG logo, icon and logoPaths.ts from one share
 python scripts/brand_raster.py  # PNG and ICO (Edge headless + Pillow)
 ```
 
-The handbook copies the logo, so rebuild it afterwards.
+The manual copies the logo, so rebuild it afterwards.
 
 ## Repository layout
 
@@ -85,5 +84,5 @@ The handbook copies the logo, so rebuild it afterwards.
 | `studio/backend/` | FastAPI backend and its tests |
 | `treecut/` | Python driver and path strategies (from inkscape-cutcutgo, GPLv2) |
 | `firmware/` | Treecut firmware (MPLAB X project `treecut.X`, `releases/`, `tools/`) |
-| `docs/` | these documents and the handbook |
+| `docs/` | these documents and the user manual (`docs/manual`) |
 | `examples/` | a few SVGs to try (pen test, line/circle tests, sample motifs) |

@@ -1,10 +1,11 @@
-// Outline fonts for text objects: the fonts shipped with the app (resources/fonts, free licences,
-// in git; resources/fonts-local, personal-use fonts, NOT in git) and the installed ones (Windows:
-// the font list in the registry). The renderer gets the list and may then read exactly these
-// files, nothing else.
+// Outline fonts for text objects: the fonts shipped with the app (resources/fonts, the same on
+// every system) and the installed ones (Windows: the font list in the registry; macOS and Linux:
+// the usual font folders). The renderer gets the list and may then read exactly these files,
+// nothing else.
 import { app, ipcMain } from 'electron'
 import { execFile } from 'child_process'
 import { readdirSync, readFileSync } from 'fs'
+import { homedir } from 'os'
 import { extname, isAbsolute, join } from 'path'
 
 export interface InstalledFont {
@@ -23,23 +24,37 @@ function labelFromFile(file: string): string {
     .trim()
 }
 
-/** Fonts that come with the app: every .ttf/.otf below resources/fonts and resources/fonts-local.
+/** Every .ttf/.otf below the given folders (recursive; missing folders are skipped).
  *  Variable fonts ("VariableFont") are skipped: the parser draws only their default weight. */
-function bundledFonts(): InstalledFont[] {
+function fontsIn(dirs: string[]): InstalledFont[] {
   const fonts: InstalledFont[] = []
-  const walk = (dir: string): void => {
+  const walk = (dir: string, depth: number): void => {
     let entries: import('fs').Dirent[]
     try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
     for (const e of entries) {
       const p = join(dir, e.name)
-      if (e.isDirectory()) walk(p)
+      if (e.isDirectory()) { if (depth < 4) walk(p, depth + 1) }
       else if (FONT_EXT.has(extname(e.name).toLowerCase()) && !/VariableFont/i.test(e.name)) {
         fonts.push({ label: labelFromFile(e.name), path: p })
       }
     }
   }
-  for (const sub of ['fonts', 'fonts-local']) walk(join(app.getAppPath(), 'resources', sub))
+  for (const d of dirs) walk(d, 0)
   return fonts
+}
+
+/** Fonts that come with the app: everything below resources/fonts. */
+function bundledFonts(): InstalledFont[] {
+  return fontsIn([join(app.getAppPath(), 'resources', 'fonts')])
+}
+
+/** Installed fonts on macOS and Linux, from the usual font folders. */
+function folderFonts(): InstalledFont[] {
+  const home = homedir()
+  const dirs = process.platform === 'darwin'
+    ? ['/System/Library/Fonts', '/Library/Fonts', join(home, 'Library', 'Fonts')]
+    : ['/usr/share/fonts', '/usr/local/share/fonts', join(home, '.local', 'share', 'fonts'), join(home, '.fonts')]
+  return fontsIn(dirs)
 }
 
 function regQuery(key: string): Promise<string> {
@@ -61,25 +76,28 @@ function parseReg(out: string, baseDir: string): InstalledFont[] {
   return fonts
 }
 
-async function findFonts(): Promise<InstalledFont[]> {
-  const bundled = bundledFonts()
-  if (process.platform !== 'win32') return bundled
+async function windowsFonts(): Promise<InstalledFont[]> {
   const winFonts = join(process.env.WINDIR || 'C:\\Windows', 'Fonts')
   const userFonts = join(process.env.LOCALAPPDATA || '', 'Microsoft', 'Windows', 'Fonts')
   const key = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts'
-  let fonts = [
-    ...bundled,   // first: a bundled font wins over an installed one of the same name
+  const fonts = [
     ...parseReg(await regQuery(`HKLM\\${key}`), winFonts),
     ...parseReg(await regQuery(`HKCU\\${key}`), userFonts),
   ]
-  if (fonts.length === bundled.length) {
-    // no registry access: fall back to the file names in the fonts folder
-    try {
-      fonts = readdirSync(winFonts)
-        .filter(f => FONT_EXT.has(extname(f).toLowerCase()))
-        .map(f => ({ label: f.replace(/\.[^.]+$/, ''), path: join(winFonts, f) }))
-    } catch { /* ignore */ }
-  }
+  if (fonts.length > 0) return fonts
+  // no registry access: fall back to the file names in the fonts folder
+  try {
+    return readdirSync(winFonts)
+      .filter(f => FONT_EXT.has(extname(f).toLowerCase()))
+      .map(f => ({ label: f.replace(/\.[^.]+$/, ''), path: join(winFonts, f) }))
+  } catch { return [] }
+}
+
+async function findFonts(): Promise<InstalledFont[]> {
+  const fonts = [
+    ...bundledFonts(),   // first: a bundled font wins over an installed one of the same name
+    ...(process.platform === 'win32' ? await windowsFonts() : folderFonts()),
+  ]
   const seen = new Set<string>()
   return fonts
     .filter(f => { const k = f.label.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })

@@ -12,7 +12,7 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 - `studio/backend/` — FastAPI service for device control, image tracing and cut jobs.
 - `treecut/` — Python device driver and path strategies used by the backend (from inkscape-cutcutgo, GPLv2).
 - `firmware/` — Treecut firmware for the Cricut Maker 1 (based on CutcutGo, MIT), MPLAB X project `firmware/treecut.X`; build and flashing: [`firmware/README.md`](firmware/README.md), commands: [`firmware/COMMANDS.md`](firmware/COMMANDS.md).
-- [`docs/handbuch/`](docs/handbuch/index.html) — the user handbook in German (installation of bootloader and firmware, the app, first drawing, problems); in the app under Hilfe › Handbuch (F1). Built from `docs/handbuch/_quelle/`.
+- [`docs/manual/`](docs/manual/index.html) — the user manual in German (installation of bootloader and firmware, the app, first drawing, problems); in the app under Hilfe › Handbuch (F1). Built from `docs/manual/_source/`.
 - `examples/` — a few SVGs to try: pen test, line and circle tests, and sample motifs.
 
 ## Documentation
@@ -22,7 +22,7 @@ Treecut was called *CutCutGo Studio* until 2026-12-29. Projects of that name (`.
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how app, backend, driver and firmware fit together; device protocol facts |
 | [`docs/MACHINE.md`](docs/MACHINE.md) | the Cricut Maker 1: board, motors and encoders, geometry and offsets, buttons, colour sensor |
 | [`firmware/DESIGN.md`](firmware/DESIGN.md) | servo and burst drive, controller, interrupts and their rules, mat, versions and releases |
-| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | rules, setup, checks, firmware build, handbook and logo |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | rules, setup, checks, firmware build, user manual and logo |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | open work |
 | [`firmware/COMMANDS.md`](firmware/COMMANDS.md), [`firmware/RELEASE_NOTES.md`](firmware/RELEASE_NOTES.md) | firmware commands; what changed in which release |
 

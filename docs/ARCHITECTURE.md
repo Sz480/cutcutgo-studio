@@ -18,8 +18,8 @@ Treecut firmware (firmware/treecut.X)          GRBL 1.1h + servo drive on the Ma
 
 - `python_manager.ts` starts `studio/backend/main.py` with the project's `.venv` interpreter. Before starting it asks any backend still listening on the port to shut down (`POST /api/shutdown`), and fails the start if its own backend exits instead of silently talking to an old one. On close it shuts the backend down the same way (the backend closes the serial port, then exits).
 - German application menu: Datei, Bearbeiten, Ansicht (Farbschema, zoom, full screen; developer tools only in development), Extras (Service-Bereich), Hilfe (Handbuch F1, Über Treecut Studio, Über Treecut Firmware).
-- `fonts.ts`: lists the Windows fonts (registry, `.ttf`/`.otf`) and the bundled ones (`resources/fonts`, `resources/fonts-local`); the renderer can read only files from that list.
-- `handbook.ts`: opens `docs/handbuch` in its own window; web links go to the browser.
+- `fonts.ts`: lists the bundled fonts (`resources/fonts`, on every system) and the installed ones (Windows registry; macOS and Linux font folders, `.ttf`/`.otf`); the renderer can read only files from that list.
+- `handbook.ts`: opens `docs/manual` in its own window; web links go to the browser.
 
 ## Renderer
 

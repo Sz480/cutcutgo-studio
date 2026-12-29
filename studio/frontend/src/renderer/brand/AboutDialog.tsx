@@ -58,7 +58,7 @@ export function AboutStudio({ appVersion, onClose }: { appVersion: string | null
       </p>
       <p className="mt-3 flex flex-wrap gap-2">
         <button className={handbookBtn} onClick={() => openHandbook('app.html')}>Handbuch: Treecut Studio</button>
-        <button className={handbookBtn} onClick={() => openHandbook('erste-schritte.html')}>Handbuch: Erste Zeichnung</button>
+        <button className={handbookBtn} onClick={() => openHandbook('first-drawing.html')}>Handbuch: Erste Zeichnung</button>
       </p>
       <div className="mt-5 space-y-2 text-xs text-neutral-400">
         <p>
@@ -106,7 +106,7 @@ export function AboutFirmware({ connected, version, build, onClose }: {
           „CutcutGo“ kopieren.
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-2">
-          <button className={handbookBtn} onClick={() => openHandbook('voraussetzungen.html')}>Handbuch: Voraussetzungen</button>
+          <button className={handbookBtn} onClick={() => openHandbook('requirements.html')}>Handbuch: Voraussetzungen</button>
           <button className={handbookBtn} onClick={() => openHandbook('bootloader.html')}>Handbuch: Bootloader</button>
           <button className={handbookBtn} onClick={() => openHandbook('firmware.html')}>Handbuch: Firmware aufspielen</button>
         </p>

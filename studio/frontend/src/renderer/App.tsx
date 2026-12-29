@@ -229,7 +229,9 @@ export default function App() {
     // pen: single-line font; blade: an outline font (Arial if installed)
     let font: FontRef = DEFAULT_SINGLE_FONT
     if (settings.tool === 'blade') {
-      const f = outlineFonts.find(x => x.label === 'Arial') ?? outlineFonts[0]
+      const f = outlineFonts.find(x => x.label === 'Arial')
+        ?? outlineFonts.find(x => x.label === 'Montserrat Regular')   // bundled, on every system
+        ?? outlineFonts[0]
       if (f) font = { kind: f.kind, id: f.id }
     }
     const source: ObjectSource = { type: 'text', text: { ...DEFAULT_TEXT, font } }
