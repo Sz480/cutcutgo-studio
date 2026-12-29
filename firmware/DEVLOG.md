@@ -539,3 +539,16 @@ Speeds: vitro-servo draws up to 200 mm/s on X with 800 mm/s^2; ours is limited t
 v1.4.0: `servo_axis_pid()` in `hal/motor.c` (float port of vitro `servo_update()`, holder-only parts left out), selected in `hal_servo_tick()` by `hal_servo_job_enabled == 2`; gains `HAL_PID_X/Y`, `$VK`, `$VM=0|1|2` (idle only, strict). State cleared at every servo start. Hex sha256 `acf072ca36f97f6cea03f3fbb8336756ece075d489c582211a9643a2a158b543`, UF2 sha256 `feca23b4d4a53ed52f9c80dfc2402904ff02e8909733431a8295af6bbfc7c379` (643 blocks). Disassembly: Timer1 and CN handlers `ori k1,k1,0x400` (IPL 1), vectors Timer1, USB_FS, CHANGE_NOTICE only.
 
 Test plan: same drawing (e.g. `pen-test-mixed.svg` or the star), same `$VF`, once with "Servo (eigener Regler)" and once with "Servo (Vitro-Regler)"; listen (note 1-5), photo, `$POS` before/after (Xerr/Yerr), `$LOAD` after. Watch for buzzing at rest and ringing at corners with the Vitro PID; if it rings: lower Kd with `$VK`.
+
+## v1.4.0 A/B test: our controller vs the Vitro PID (2026-12-29)
+
+Data `studio/logs/serial_20261229_093045.log`, same drawing twice, `$VF=1.20`, each started with `$H`. User: drawings identical (no photo), noise note **ours 1, Vitro PID 2-3**.
+
+| | ours (`$VM=1`) | Vitro PID (`$VM=2`) |
+|---|---|---|
+| `$H` to last line sent | 34.5 s | 32.1 s |
+| new invalid X transitions | 0 | 1 |
+| new invalid Y transitions | 8 | **114** |
+| noise (user, 1 = best) | 1 | 2-3 |
+
+Reading: same speed and same result on paper, but the Vitro PID is louder and makes about 14x more invalid Y encoder transitions. With P 1.6 and D 8.2 on Y the drive changes hard from tick to tick; the Y motor most likely chatters (small back-and-forth around encoder edges), which is both the noise and the extra invalid edges. Their gains were tuned on another machine with their own planner (and their encoder decoder counts a missed edge as two steps instead of dropping it, so their machine hides this). **Decision basis: our controller stays the default.** No reason to tune the Vitro PID further unless a later problem calls for damping; the remaining real advantage of vitro-servo is speed (200 mm/s, 800 mm/s^2), a separate step.
